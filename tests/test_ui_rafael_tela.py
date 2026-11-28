@@ -137,3 +137,35 @@ tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
     assert valores[TXT["finops_kpi_tokens"]] == "755"
     assert valores[TXT["finops_kpi_cost"]] == "$0.000044"
     assert valores[TXT["finops_kpi_savings"]] == "1"
+
+
+def test_rafael_drift_curadoria_respeita_rbac_calibrar_ia(eventos_regras, itens_regras):
+    script_permitido = """
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['PT'], pode_calibrar=True)
+"""
+    script_bloqueado = """
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['PT'], pode_calibrar=False)
+"""
+    for script, esperado in ((script_permitido, True), (script_bloqueado, False)):
+        with ExitStack() as pilha:
+            pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos_regras))
+            pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch(
+                    "src.ui_rafael.carregar_config",
+                    return_value={"ativas": list(LEITURAS), "aprovacoes": []},
+                )
+            )
+            at = AppTest.from_string(script)
+            at.run(timeout=10)
+
+        assert not at.exception
+        rotulos_metricas = [m.label for m in at.metric]
+        assert (TXT["drift_kpi_psi_intent"] in rotulos_metricas) is esperado
+        assert (TXT["drift_kpi_disagree"] in rotulos_metricas) is esperado

@@ -258,6 +258,7 @@ def main() -> None:
                         agente=usuario_atual.username,
                         finops=finops_sessao,
                         pode_ver_finops=usuario_atual.tem_permissao("ver_finops"),
+                        pode_calibrar=usuario_atual.tem_permissao("calibrar_ia"),
                     )
             finally:
                 _acumular_finops_sessao(obter_resumo_finops())

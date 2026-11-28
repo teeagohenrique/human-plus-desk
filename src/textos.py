@@ -291,6 +291,23 @@ I18N: dict[str, dict[str, Any]] = {
         "finops_col_model": "Modelo",
         "finops_col_in": "Entrada (USD / 1M)",
         "finops_col_out": "Saída (USD / 1M)",
+        "drift_title": "Detector de Drift (PSI) e Curadoria Ativa",
+        "drift_caption": (
+            "Monitora a estabilidade das intenções e urgências (PSI) e a taxa de intervenção humana. "
+            "A exportação JSONL reaplica a máscara LGPD em todos os textos."
+        ),
+        "drift_kpi_psi_intent": "PSI · Intenção",
+        "drift_kpi_psi_urgency": "PSI · Urgência",
+        "drift_kpi_disagree": "Discordância urgência",
+        "drift_kpi_intervention": "Intervenção na resposta",
+        "drift_status_estavel": "Estável (< 0.10)",
+        "drift_status_moderado": "Moderado (0.10–0.24)",
+        "drift_status_critico": "Crítico (>= 0.25)",
+        "drift_insufficient": (
+            "Informação insuficiente para calcular PSI entre janelas: {total} de {minimo} decisões."
+        ),
+        "drift_export_btn": "Baixar dataset de curadoria (JSONL mascarado · {n} registros)",
+        "drift_export_empty": "Ainda não há decisões auditadas elegíveis para exportação.",
         "autonomy_title": "Visão futura (desligado no MVP): Portão de Autonomia",
         "autonomy_info": (
             "No MVP (v2), todas as decisões permanecem 100% humanas. O módulo `src/autonomia.py` "
@@ -582,6 +599,23 @@ I18N: dict[str, dict[str, Any]] = {
         "finops_col_model": "Model",
         "finops_col_in": "Input (USD / 1M)",
         "finops_col_out": "Output (USD / 1M)",
+        "drift_title": "Drift Detector (PSI) & Active Curation",
+        "drift_caption": (
+            "Monitors intent and urgency distribution stability (PSI) and human intervention rate. "
+            "JSONL export re-applies LGPD masking to every text field."
+        ),
+        "drift_kpi_psi_intent": "PSI · Intent",
+        "drift_kpi_psi_urgency": "PSI · Urgency",
+        "drift_kpi_disagree": "Urgency disagreement",
+        "drift_kpi_intervention": "Reply intervention",
+        "drift_status_estavel": "Stable (< 0.10)",
+        "drift_status_moderado": "Moderate (0.10–0.24)",
+        "drift_status_critico": "Critical (>= 0.25)",
+        "drift_insufficient": (
+            "Insufficient data to compute window PSI: {total} of {minimo} decisions."
+        ),
+        "drift_export_btn": "Download curation dataset (masked JSONL · {n} records)",
+        "drift_export_empty": "No audited decisions eligible for export yet.",
         "autonomy_title": "Future vision (disabled in MVP): Autonomy Gate",
         "autonomy_info": (
             "In the MVP (v2), all decisions remain 100% human. The `src/autonomia.py` module "

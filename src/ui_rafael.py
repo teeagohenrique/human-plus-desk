@@ -21,6 +21,11 @@ from src.calibracao import (
     carregar_config,
     propor_reducao,
 )
+from src.drift_curadoria import (
+    MINIMO_AMOSTRA_DRIFT,
+    avaliar_drift,
+    exportar_dataset_curadoria,
+)
 from src.finops import TABELA_PRECOS_USD_POR_1M, ResumoFinOps
 from src.llm import modelo_padrao_provider, obter_resumo_finops
 from src.painel import calibracao_triagem, gerar_simulado, marcador_reabertura, metricas
@@ -414,6 +419,71 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
         st.table(tabela_tarifas, hide_index=True, width="stretch")
 
 
+def _expander_drift_curadoria(
+    eventos: list[dict],
+    usar_sim: bool,
+    txt: dict,
+    exibir_metricas: bool = True,
+) -> None:
+    """Detector de Drift (PSI) e exportação JSONL mascarada para Curadoria Ativa."""
+    relatorio = avaliar_drift(eventos)
+    rotulos_status = {
+        "estavel": txt["drift_status_estavel"],
+        "moderado": txt["drift_status_moderado"],
+        "critico": txt["drift_status_critico"],
+    }
+    with st.expander(txt["drift_title"], expanded=False):
+        st.caption(txt["drift_caption"])
+        if relatorio.amostra_insuficiente:
+            st.info(
+                txt["drift_insufficient"].format(
+                    total=relatorio.total_decisoes,
+                    minimo=MINIMO_AMOSTRA_DRIFT,
+                )
+            )
+        if exibir_metricas:
+            cols = st.columns(4)
+            cols[0].metric(
+                txt["drift_kpi_psi_intent"],
+                f"{relatorio.psi_intencao:.3f}",
+                help=rotulos_status[relatorio.status_intencao],
+            )
+            cols[1].metric(
+                txt["drift_kpi_psi_urgency"],
+                f"{relatorio.psi_urgencia:.3f}",
+                help=rotulos_status[relatorio.status_urgencia],
+            )
+            cols[2].metric(
+                txt["drift_kpi_disagree"],
+                f"{relatorio.taxa_discordancia_urgencia:.0%}",
+            )
+            cols[3].metric(
+                txt["drift_kpi_intervention"],
+                f"{relatorio.taxa_intervencao_resposta:.0%}",
+            )
+
+        textos_por_chamado = {
+            cid: str(tk.get("texto_mascarado") or "")
+            for cid, tk in repositorio.estado(repositorio.DATASET_FILA).items()
+        }
+        jsonl_dados, qtd = exportar_dataset_curadoria(
+            eventos,
+            textos_por_chamado=textos_por_chamado,
+            incluir_simulados=usar_sim,
+        )
+        if qtd > 0:
+            st.download_button(
+                txt["drift_export_btn"].format(n=qtd),
+                data=jsonl_dados,
+                file_name="curadoria_human_desk.jsonl",
+                mime="application/x-ndjson",
+                key="btn_download_curadoria",
+                width="stretch",
+            )
+        else:
+            st.caption(txt["drift_export_empty"])
+
+
 def tela_rafael(
     provider: str,
     escuro: bool,
@@ -421,6 +491,7 @@ def tela_rafael(
     agente: str = "Rafael",
     finops: ResumoFinOps | None = None,
     pode_ver_finops: bool = True,
+    pode_calibrar: bool = True,
 ) -> None:
     st.markdown(f'<span class="hpd-eyebrow">{txt["eyebrow_rafael"]}</span>', unsafe_allow_html=True)
     st.title(txt["title_rafael"])
@@ -466,6 +537,10 @@ def tela_rafael(
         st.divider()
         resumo_finops = finops if finops is not None else obter_resumo_finops()
         _expander_finops(resumo_finops, txt, exibir_metricas=(m["total"] > 0 or resumo_finops.chamadas > 0))
+
+    if pode_calibrar:
+        st.divider()
+        _expander_drift_curadoria(eventos, usar_sim, txt, exibir_metricas=(m["total"] > 0))
 
     st.divider()
     with st.expander(txt["autonomy_title"]):
