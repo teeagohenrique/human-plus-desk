@@ -15,7 +15,7 @@ TXT = I18N["PT"]
 SCRIPT = """
 from src.ui_rafael import tela_rafael
 from src.textos import I18N
-tela_rafael('regras', False, I18N['PT'])
+tela_rafael('regras', False, I18N['PT'], pode_ver_finops=True, pode_calibrar=True)
 """
 
 

@@ -120,7 +120,7 @@ Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git; 
 
 * **Login local (`AUTH_SEED_USUARIOS`):** nenhuma conta ou senha fica fixa no código. Sem `AUTH_SEED_USUARIOS` definido no `.env`, nenhuma conta é criada e o login permanece fechado (*fail-closed*). Defina uma lista JSON de usuários com `username`, `nome_exibicao`, `papel` (`analista`, `gerente` ou `admin`) e `senha` conforme o modelo em `.env.example`.
 * **Google Gemini:** defina `GEMINI_API_KEY` e `GEMINI_MODEL`. Sem chave, o sistema permanece em `regras`.
-* **AWS Bedrock:** defina `LLM_PROVIDER=bedrock` (ou selecione na interface), `AWS_REGION` (padrão `us-east-1`) e `BEDROCK_MODEL_ID` (padrão `amazon.nova-micro-v1:0`). Em produção na AWS, recomenda-se IAM Role sem chaves estáticas no `.env`.
+* **AWS Bedrock:** defina `LLM_PROVIDER=bedrock` (ou selecione na interface), `AWS_REGION` e `BEDROCK_MODEL_ID`. Em desenvolvimento, a interface exibe `us-east-1` e `amazon.nova-micro-v1:0` apenas como referência; em `APP_ENV=producao` ambos são obrigatórios e a ausência fecha o processo (*fail-closed*). Em produção na AWS, recomenda-se IAM Role sem chaves estáticas no `.env`.
 
 ---
 

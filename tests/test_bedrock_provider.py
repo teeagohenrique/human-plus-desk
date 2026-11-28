@@ -391,6 +391,13 @@ def test_config_e_apelidos_bedrock(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "bedrock")
     monkeypatch.setenv("APP_ENV", "producao")
     monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+
+    # Sem AWS_REGION explícito, produção falha fechado.
+    cfg_sem_regiao = resolver_config()
+    with pytest.raises(RuntimeError, match="AWS_REGION"):
+        cfg_sem_regiao.validar_producao()
+
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
     cfg = resolver_config()
     assert cfg.llm_provider == "bedrock"
     # Em produção na AWS via IAM Role (sem AWS_ACCESS_KEY_ID no .env), deve passar:

@@ -30,8 +30,9 @@ class Config:
     gemini_model: str
     llm_provider: str
     ambiente: str
-    aws_region: str = "us-east-1"
-    bedrock_model_id: str = "amazon.nova-micro-v1:0"
+    # Vazios por padrão: em produção, validar_producao() exige explicitação.
+    aws_region: str = ""
+    bedrock_model_id: str = ""
 
     @property
     def segura(self) -> bool:
@@ -106,8 +107,8 @@ def resolver_config() -> Config:
         gemini_model=os.getenv("GEMINI_MODEL", ""),
         llm_provider=llm_provider,
         ambiente=_normalizar_ambiente(os.getenv("APP_ENV", "dev")),
-        aws_region=os.getenv("AWS_REGION", "us-east-1"),
-        bedrock_model_id=os.getenv("BEDROCK_MODEL_ID", "amazon.nova-micro-v1:0"),
+        aws_region=os.getenv("AWS_REGION", ""),
+        bedrock_model_id=os.getenv("BEDROCK_MODEL_ID", ""),
     )
 
 

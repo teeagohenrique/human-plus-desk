@@ -490,8 +490,9 @@ def tela_rafael(
     txt: dict,
     agente: str = "Rafael",
     finops: ResumoFinOps | None = None,
-    pode_ver_finops: bool = True,
-    pode_calibrar: bool = True,
+    # Fail-closed: o chamador precisa conceder cada área explicitamente.
+    pode_ver_finops: bool = False,
+    pode_calibrar: bool = False,
 ) -> None:
     st.markdown(f'<span class="hpd-eyebrow">{txt["eyebrow_rafael"]}</span>', unsafe_allow_html=True)
     st.title(txt["title_rafael"])
