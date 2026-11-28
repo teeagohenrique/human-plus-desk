@@ -115,7 +115,11 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
             return {"arquivo": Path(caminho).name, "provider": ativo, "n": 0,
                     "acertos_intencao": 0, "acertos_urgencia": 0,
                     "origem": origem, "fallback_motivos": motivos}
-    print(f"Origem: gemini={origem['gemini']} | regras={origem['regras']} | fallback={origem['fallback']}")
+    extra_bedrock = f" | bedrock={origem['bedrock']}" if "bedrock" in origem else ""
+    print(
+        f"Origem: gemini={origem['gemini']}{extra_bedrock} "
+        f"| regras={origem['regras']} | fallback={origem['fallback']}"
+    )
     detalhes = ", ".join(f"{motivo}={qtd}" for motivo, qtd in motivos.items() if qtd) or "nenhum"
     print(f"Fallbacks: {detalhes}")
     print(f"Arquivo: {Path(caminho).name} | Provider: {ativo} | "
@@ -138,7 +142,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         default=None,
-        help="Adaptador de IA: regras (padrão) ou gemini",
+        help="Adaptador de IA: regras (padrão), gemini ou bedrock",
     )
     return parser.parse_args(argv)
 

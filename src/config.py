@@ -21,29 +21,42 @@ class Config:
     """Configuração resolvida, tipada e validada.
 
     ``gemini_api_key`` pode estar vazia até que o ambiente principal defina a
-    chave. Em ``producao``, ``validar_producao()`` garante fail-closed: não se
-    deve subir com a chave de exemplo, sob pena de enviar texto não mascarado.
+    chave. Em ``producao``, ``validar_producao()`` garante fail-closed conforme
+    o provedor configurado (Gemini exige chave válida; Bedrock aceita IAM Role
+    mas exige região/modelo válidos e recusa placeholders).
     """
 
     gemini_api_key: str
     gemini_model: str
     llm_provider: str
     ambiente: str
+    aws_region: str = "us-east-1"
+    bedrock_model_id: str = "amazon.nova-micro-v1:0"
 
     @property
     def segura(self) -> bool:
-        """Chave presente, não vazia e diferente do placeholder."""
+        """Chave Gemini presente, não vazia e diferente do placeholder."""
         return bool(self.gemini_api_key and self.gemini_api_key != PLACEHOLDER_CHAVE)
 
     def validar_producao(self) -> None:
-        """Recusa ambiente de produção com chave de exemplo ou ausente."""
+        """Recusa ambiente de produção com credenciais inválidas ou placeholders."""
         if self.ambiente != "producao":
             return
-        if not self.segura:
+        if self.llm_provider == "gemini" and not self.segura:
             raise RuntimeError(
                 "APP_ENV=producao e GEMINI_API_KEY está ausente ou é o "
                 "placeholder de exemplo. Corrija o arquivo .env ou rode em dev."
             )
+        if self.llm_provider == "bedrock":
+            if not self.aws_region.strip() or not self.bedrock_model_id.strip():
+                raise RuntimeError(
+                    "APP_ENV=producao com LLM_PROVIDER=bedrock exige AWS_REGION "
+                    "e BEDROCK_MODEL_ID definidos."
+                )
+            if os.getenv("AWS_ACCESS_KEY_ID", "").strip() == PLACEHOLDER_CHAVE:
+                raise RuntimeError(
+                    "APP_ENV=producao e AWS_ACCESS_KEY_ID contém placeholder de exemplo."
+                )
 
 
 def carregar_env(caminho: Path) -> None:
@@ -82,7 +95,7 @@ def _normalizar_ambiente(raw: str) -> str:
 def resolver_config() -> Config:
     """Resolve e valida a configuração a partir do shell e do ``.env``."""
     llm_provider = os.getenv("LLM_PROVIDER", "regras").strip().lower()
-    if llm_provider not in ("regras", "gemini"):
+    if llm_provider not in ("regras", "gemini", "bedrock"):
         logger.warning(
             "config: LLM_PROVIDER=%r inválido; cairá em 'regras'",
             llm_provider,
@@ -93,6 +106,8 @@ def resolver_config() -> Config:
         gemini_model=os.getenv("GEMINI_MODEL", ""),
         llm_provider=llm_provider,
         ambiente=_normalizar_ambiente(os.getenv("APP_ENV", "dev")),
+        aws_region=os.getenv("AWS_REGION", "us-east-1"),
+        bedrock_model_id=os.getenv("BEDROCK_MODEL_ID", "amazon.nova-micro-v1:0"),
     )
 
 

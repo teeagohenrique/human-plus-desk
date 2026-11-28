@@ -1,40 +1,47 @@
-"""Camada de adaptadores LLM com fallback determinístico para regras.
+"""Camada de adaptadores LLM (Regras, Gemini e AWS Bedrock) com fallback determinístico.
 
 Princípios:
 - As funções puras (`src.triagem.triar`, `src.redator.gerar_rascunho`) permanecem
   intactas; este módulo injeta o adaptador sem quebrar os testes offline.
-- Import do SDK (`google.genai`) é LAZY (dentro da função do adaptador).
-- Se `LLM_PROVIDER` estiver ausente ou `GEMINI_API_KEY` não estiver definida,
-  seleciona o adaptador `regras` silenciosamente.
-- `validar_trechos` vale para TODOS os adaptadores (regras e LLM): compara cada
-  trecho exatamente (normalizando apenas espaços) contra o texto MASCARADO.
+- Import dos SDKs (`google.genai`, `boto3`) é LAZY (dentro da função do adaptador).
+- Se `LLM_PROVIDER` estiver ausente ou `GEMINI_API_KEY` não estiver definida para
+  o provedor Gemini, seleciona o adaptador `regras` silenciosamente.
+- `validar_trechos` vale para TODOS os adaptadores (regras, Gemini e Bedrock):
+  compara cada trecho exatamente (normalizando apenas espaços) contra o texto MASCARADO.
 - O adaptador Gemini espaça chamadas e aplica backoff limitado: 3 tentativas
   para 429 (respeitando o `retryDelay`) e 5 para 503 (picos de demanda).
-- O cliente é inicializado uma única vez por chave e reutilizado nas chamadas.
-- `CONTADOR_TRIAGEM` registra a origem de cada triagem: `gemini`, `regras` ou
-  `fallback` (Gemini pedido, mas respondido pelas regras).
+- O adaptador AWS Bedrock usa a Converse API (`client.converse`), padronizando
+  Amazon Nova e Anthropic Claude com contabilização nativa de tokens para FinOps.
+- `CONTADOR_TRIAGEM` registra a origem de cada triagem (`gemini`, `bedrock`,
+  `regras` ou `fallback`).
 - `CONTADOR_FALLBACK` separa o MOTIVO de cada fallback efetivo (SDK ausente,
   cliente indisponível, erro de API por status, schema inválido, trecho inválido,
-  guardrail e marcadores faltantes). Assim a medição distingue falha de API de
-  falha de validação sem depender de log externo.
-- O espaçamento entre chamadas é global e sincronizado: a cota é por chave/modelo,
-  compartilhada por todas as sessões. `usar_contadores()` isola apenas as métricas,
-  que são observacionais e não podem misturar sessões ou medições.
+  guardrail, marcadores faltantes, configuração inválida e máscara incompleta).
+- `usar_contadores()` isola métricas de origem, fallback e FinOps no contexto atual.
 - `triagem_com_origem` e `rascunho_com_origem` devolvem `(objeto, origem)` para
   que o painel mostre o selo de procedência em cada chamado.
 """
+import json
 import logging
 import os
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.config import esconde_chave
+from src.finops import (
+    TABELA_PRECOS_LLM,
+    TABELA_PRECOS_USD_POR_1M,
+    ResumoFinOps,
+    calcular_custo_usd,
+)
 from src.redator import (
     PEND_PRAZO,
     PEND_PROVISORIA,
@@ -44,6 +51,38 @@ from src.redator import (
 )
 from src.triagem import Triagem, triar
 
+__all__ = [
+    "AWS_REGION_PADRAO",
+    "BEDROCK_MODEL_PADRAO",
+    "CONTADOR_FALLBACK",
+    "CONTADOR_TRIAGEM",
+    "MOTIVOS_FALLBACK",
+    "PROVIDERS",
+    "TABELA_PRECOS_LLM",
+    "TABELA_PRECOS_USD_POR_1M",
+    "Contadores",
+    "RespostaLLM",
+    "ResumoFinOps",
+    "calcular_custo_usd",
+    "chamar_bedrock",
+    "extrair_json_limpo",
+    "gerar_resposta_roteada",
+    "modelo_padrao_provider",
+    "obter_contador_fallback",
+    "obter_contador_triagem",
+    "obter_resumo_finops",
+    "rascunho_com_llm",
+    "rascunho_com_origem",
+    "resolver_provider",
+    "triagem_com_llm",
+    "triagem_com_origem",
+    "usar_contadores",
+    "validar_trechos",
+    "validar_triagem_trechos",
+    "zerar_contador_triagem",
+    "zerar_contadores",
+]
+
 logger = logging.getLogger(__name__)
 
 # Timeout da requisição HTTP para o adaptador Gemini. O SDK (google-genai) aplica
@@ -51,7 +90,27 @@ logger = logging.getLogger(__name__)
 # configuração, permitindo redefini-la via .env sem tocar no código.
 TIMEOUT_S = 30
 
-PROVIDERS = ("regras", "gemini")
+PROVIDERS = ("regras", "gemini", "bedrock")
+PROVIDERS_EXTERNOS = ("gemini", "bedrock")
+PROVIDERS_CASCATA = ("regras", "ml_local", "gemini", "bedrock")
+
+BEDROCK_MODEL_PADRAO = "amazon.nova-micro-v1:0"
+AWS_REGION_PADRAO = "us-east-1"
+GEMINI_MODEL_ROTEADOR_PADRAO = "gemini-2.5-flash-lite"
+
+
+@dataclass(frozen=True)
+class RespostaLLM:
+    """Envelope imutável de resposta Multi-Provider com telemetria FinOps."""
+
+    texto: str
+    provider: str
+    modelo: str
+    tokens_entrada: int = 0
+    tokens_saida: int = 0
+    custo_usd: float = 0.0
+    via_cache: bool = False
+    fallback_acionado: bool = False
 
 # A camada gratuita do Gemini limita a 15 requisições por minuto, por modelo.
 # O espaçamento abaixo vale somente para o adaptador Gemini; o modo regras
@@ -74,6 +133,7 @@ _CLIENTES_GEMINI: dict[str, Any] = {}
 _TRAVA_CLIENTE = threading.Lock()
 
 CONTADOR_TRIAGEM = {"gemini": 0, "regras": 0, "fallback": 0}
+_CHAVES_BASE_TRIAGEM = ("gemini", "regras", "fallback")
 
 MOTIVOS_FALLBACK = (
     "sdk_indisponivel",
@@ -91,7 +151,18 @@ MOTIVOS_FALLBACK = (
 CONTADOR_FALLBACK = {motivo: 0 for motivo in MOTIVOS_FALLBACK}
 
 
+def _finops_inicial() -> dict[str, int | float]:
+    return {
+        "chamadas": 0,
+        "tokens_entrada": 0,
+        "tokens_saida": 0,
+        "custo_usd": 0.0,
+        "hits_cache": 0,
+        "fallbacks": 0,
+    }
 
+
+_CONTADOR_FINOPS: dict[str, int | float] = _finops_inicial()
 
 
 @dataclass
@@ -104,6 +175,7 @@ class Contadores:
     fallback: dict[str, int] = field(
         default_factory=lambda: {motivo: 0 for motivo in MOTIVOS_FALLBACK}
     )
+    finops: dict[str, int | float] = field(default_factory=_finops_inicial)
 
 
 _CONTEXT_CONTADORES: ContextVar[Contadores | None] = ContextVar(
@@ -113,7 +185,7 @@ _CONTEXT_CONTADORES: ContextVar[Contadores | None] = ContextVar(
 
 @contextmanager
 def usar_contadores() -> Iterator[Contadores]:
-    """Isola origem e motivos de fallback no contexto atual.
+    """Isola origem, motivos de fallback e telemetria FinOps no contexto atual.
 
     Fora dele, as funções de contagem continuam usando as variáveis globais de
     sempre — nenhuma assinatura pública mudou.
@@ -133,23 +205,34 @@ def _contadores() -> tuple[dict[str, int], dict[str, int]]:
     return CONTADOR_TRIAGEM, CONTADOR_FALLBACK
 
 
+def _contador_finops() -> dict[str, int | float]:
+    ativo = _CONTEXT_CONTADORES.get()
+    if ativo is not None:
+        return ativo.finops
+    return _CONTADOR_FINOPS
+
+
 def zerar_contador_triagem() -> None:
     """Zera as categorias antes de uma medição.
 
     API legada mantida apenas para os testes; a CLI usa `zerar_contadores()`.
     """
     triagem, _ = _contadores()
-    for chave in triagem:
+    triagem.clear()
+    for chave in _CHAVES_BASE_TRIAGEM:
         triagem[chave] = 0
 
 
 def zerar_contadores() -> None:
-    """Zera origem e motivos antes de uma medição completa."""
+    """Zera origem, motivos e telemetria FinOps antes de uma medição completa."""
     triagem, fallback = _contadores()
-    for chave in triagem:
+    triagem.clear()
+    for chave in _CHAVES_BASE_TRIAGEM:
         triagem[chave] = 0
     for chave in fallback:
         fallback[chave] = 0
+    finops = _contador_finops()
+    finops.update(_finops_inicial())
 
 
 def obter_contador_triagem() -> dict[str, int]:
@@ -162,8 +245,34 @@ def obter_contador_fallback() -> dict[str, int]:
     return dict(_contadores()[1])
 
 
+def obter_resumo_finops() -> ResumoFinOps:
+    """Devolve o acumulado imutável de tokens e custo estimado em USD."""
+    fin = _contador_finops()
+    return ResumoFinOps(
+        chamadas=int(fin["chamadas"]),
+        tokens_entrada=int(fin["tokens_entrada"]),
+        tokens_saida=int(fin["tokens_saida"]),
+        custo_usd=round(float(fin["custo_usd"]), 8),
+        hits_cache=int(fin["hits_cache"]),
+        fallbacks=int(fin["fallbacks"]),
+    )
+
+
+def _registrar_uso_llm(resposta: RespostaLLM) -> None:
+    fin = _contador_finops()
+    fin["chamadas"] = int(fin["chamadas"]) + 1
+    fin["tokens_entrada"] = int(fin["tokens_entrada"]) + resposta.tokens_entrada
+    fin["tokens_saida"] = int(fin["tokens_saida"]) + resposta.tokens_saida
+    fin["custo_usd"] = round(float(fin["custo_usd"]) + resposta.custo_usd, 8)
+    if resposta.via_cache:
+        fin["hits_cache"] = int(fin["hits_cache"]) + 1
+    if resposta.fallback_acionado:
+        fin["fallbacks"] = int(fin["fallbacks"]) + 1
+
+
 def _registrar_triagem(categoria: str) -> None:
-    _contadores()[0][categoria] += 1
+    triagem = _contadores()[0]
+    triagem[categoria] = triagem.get(categoria, 0) + 1
 
 
 def _registrar_fallback(motivo: str) -> None:
@@ -187,11 +296,25 @@ def _pausar_entre_chamadas() -> None:
 
 
 def _status_erro(exc: Exception) -> int | None:
-    """Status HTTP exposto pelo SDK (`code`) ou por clientes alternativos."""
+    """Status HTTP exposto pelo SDK Gemini (`code`), HTTP ou `ClientError` do boto3."""
     for nome in ("code", "status_code"):
         valor = getattr(exc, nome, None)
         if isinstance(valor, int):
             return valor
+    resposta_aws = getattr(exc, "response", None)
+    if isinstance(resposta_aws, dict):
+        meta = resposta_aws.get("ResponseMetadata")
+        if isinstance(meta, dict):
+            http_status = meta.get("HTTPStatusCode")
+            if isinstance(http_status, int):
+                return http_status
+        erro_aws = resposta_aws.get("Error")
+        if isinstance(erro_aws, dict):
+            codigo_aws = str(erro_aws.get("Code") or "")
+            if codigo_aws in {"ThrottlingException", "TooManyRequestsException"}:
+                return 429
+            if codigo_aws in {"ServiceUnavailableException", "ModelNotReadyException"}:
+                return 503
     return None
 
 
@@ -302,6 +425,9 @@ _APELIDOS_PROVIDER = {
     "rule engine (offline)": "regras",
     "rules": "regras",
     "gemini (api)": "gemini",
+    "aws bedrock": "bedrock",
+    "aws bedrock (api)": "bedrock",
+    "bedrock (api)": "bedrock",
 }
 
 
@@ -319,6 +445,42 @@ def resolver_provider(provider: str | None = None) -> str:
     if escolhido == "gemini" and not os.getenv("GEMINI_API_KEY"):
         return "regras"
     return escolhido
+
+
+def modelo_padrao_provider(provider: str | None = None) -> str:
+    """Devolve o modelo configurado no ambiente para o provedor escolhido."""
+    ativo = resolver_provider(provider)
+    if ativo == "gemini":
+        return os.getenv("GEMINI_MODEL", "").strip()
+    if ativo == "bedrock":
+        return (os.getenv("BEDROCK_MODEL_ID") or BEDROCK_MODEL_PADRAO).strip()
+    return ""
+
+
+def extrair_json_limpo(texto_bruto: str) -> dict[str, Any]:
+    """Extrai objeto JSON mesmo se o LLM envolver em blocos ```json ... ```."""
+    texto = texto_bruto.strip()
+    bloco = re.search(r"```(?:json)?\s*(\{.*\})\s*```", texto, flags=re.DOTALL)
+    if bloco:
+        texto = bloco.group(1)
+    else:
+        inicio = texto.find("{")
+        fim = texto.rfind("}")
+        if inicio != -1 and fim != -1 and fim > inicio:
+            texto = texto[inicio : fim + 1]
+    dados = json.loads(texto)
+    if not isinstance(dados, dict):
+        raise ValueError("O JSON extraído não é um objeto (dict).")
+    return dados
+
+
+def _extrair_tokens_gemini(resp: Any) -> tuple[int, int]:
+    uso = getattr(resp, "usage_metadata", None)
+    bruto_in = getattr(uso, "prompt_token_count", 0)
+    bruto_out = getattr(uso, "candidates_token_count", 0)
+    tokens_in = bruto_in if isinstance(bruto_in, int) and bruto_in > 0 else 0
+    tokens_out = bruto_out if isinstance(bruto_out, int) and bruto_out > 0 else 0
+    return tokens_in, tokens_out
 
 
 def _cliente_gemini() -> Any:
@@ -344,28 +506,225 @@ def _modelo_gemini(model: str | None = None) -> str:
     return escolhido
 
 
-def _triagem_gemini(
-    texto_mascarado: str,
-    model: str | None = None,
-    max_tentativas: int = 2,
-) -> tuple[Triagem, str]:
-    try:
-        from google.genai import types
-    except ImportError:
-        _registrar_fallback("sdk_indisponivel")
-        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+def _modelo_bedrock(model: str | None = None) -> str:
+    return (model or os.getenv("BEDROCK_MODEL_ID") or BEDROCK_MODEL_PADRAO).strip()
+
+
+def _regiao_bedrock(regiao: str | None = None) -> str:
+    return (regiao or os.getenv("AWS_REGION") or AWS_REGION_PADRAO).strip()
+
+
+def _chamar_gemini(
+    prompt_usuario: str,
+    prompt_sistema: str = "",
+    modelo: str | None = None,
+    temperatura: float = 0.1,
+) -> RespostaLLM:
+    """Invoca Google Gemini via SDK oficial com reuso de cliente, pacer e backoff."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY não configurada no ambiente.")
 
     try:
-        modelo = _modelo_gemini(model)
-    except ValueError:
-        _registrar_fallback("configuracao_invalida")
-        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+        from google.genai import types
+    except ImportError as exc:
+        raise RuntimeError(
+            "Pacote 'google-genai' não instalado. Rode: pip install google-genai"
+        ) from exc
+
+    modelo_efetivo = (
+        modelo or os.getenv("GEMINI_MODEL") or GEMINI_MODEL_ROTEADOR_PADRAO
+    ).strip()
+    client = _cliente_gemini()
+    config = types.GenerateContentConfig(
+        temperature=temperatura,
+        system_instruction=prompt_sistema or None,
+    )
+    resp = _chamar_api_gemini(client, modelo_efetivo, prompt_usuario, config)
+    texto_saida = resp.text or ""
+    tokens_in, tokens_out = _extrair_tokens_gemini(resp)
+    custo = calcular_custo_usd(modelo_efetivo, tokens_in, tokens_out)
+    resultado = RespostaLLM(
+        texto=texto_saida,
+        provider="gemini",
+        modelo=modelo_efetivo,
+        tokens_entrada=tokens_in,
+        tokens_saida=tokens_out,
+        custo_usd=custo,
+    )
+    _registrar_uso_llm(resultado)
+    return resultado
+
+
+def chamar_bedrock(
+    prompt_usuario: str,
+    prompt_sistema: str = "",
+    modelo_id: str | None = None,
+    regiao: str | None = None,
+    temperatura: float = 0.1,
+    max_tokens: int = 800,
+    *,
+    modelo: str | None = None,
+    cliente: Any | None = None,
+) -> RespostaLLM:
+    """Invoca modelos no AWS Bedrock via Converse API (baixo custo com Amazon Nova Micro)."""
+    if cliente is None:
+        try:
+            import boto3
+        except ImportError as exc:
+            raise RuntimeError(
+                "Pacote 'boto3' não instalado. Rode: pip install -e \".[aws]\""
+            ) from exc
+        regiao_efetiva = _regiao_bedrock(regiao)
+        client = boto3.client("bedrock-runtime", region_name=regiao_efetiva)
+    else:
+        client = cliente
+
+    model_id_efetivo = _modelo_bedrock(modelo_id or modelo)
+
+    kwargs: dict[str, Any] = {
+        "modelId": model_id_efetivo,
+        "messages": [
+            {
+                "role": "user",
+                "content": [{"text": prompt_usuario}],
+            }
+        ],
+        "inferenceConfig": {
+            "temperature": temperatura,
+            "maxTokens": max_tokens,
+        },
+    }
+    if prompt_sistema:
+        kwargs["system"] = [{"text": prompt_sistema}]
+
+    resposta = client.converse(**kwargs)
+    blocos = resposta.get("output", {}).get("message", {}).get("content", [])
+    partes_texto = [
+        bloco["text"]
+        for bloco in blocos
+        if isinstance(bloco, dict) and isinstance(bloco.get("text"), str)
+    ]
+    texto_saida = partes_texto[0] if len(partes_texto) == 1 else "\n".join(partes_texto)
+
+    uso = resposta.get("usage", {})
+    tokens_in = int(uso.get("inputTokens", 0) or 0) if isinstance(uso, dict) else 0
+    tokens_out = int(uso.get("outputTokens", 0) or 0) if isinstance(uso, dict) else 0
+    custo = calcular_custo_usd(model_id_efetivo, tokens_in, tokens_out)
+
+    resultado = RespostaLLM(
+        texto=texto_saida,
+        provider="bedrock",
+        modelo=model_id_efetivo,
+        tokens_entrada=tokens_in,
+        tokens_saida=tokens_out,
+        custo_usd=custo,
+    )
+    _registrar_uso_llm(resultado)
+    return resultado
+
+
+_chamar_bedrock = chamar_bedrock
+
+
+def gerar_resposta_roteada(
+    prompt_usuario: str,
+    prompt_sistema: str = "",
+    provider: str | None = None,
+    modelo: str | None = None,
+    temperatura: float = 0.1,
+    fallback_offline_fn: Callable[[str], str] | None = None,
+    cache_lookup_fn: Callable[[str], str | None] | None = None,
+    cache_store_fn: Callable[[str, str], None] | None = None,
+    validador_saida_fn: Callable[[str], bool] | None = None,
+) -> RespostaLLM:
+    """Executa a cascata: Cache Semântico -> Provider Escolhido -> Fallback Offline."""
+    bruto = (provider or os.getenv("LLM_PROVIDER") or "regras").strip().lower()
+    provider_efetivo = _APELIDOS_PROVIDER.get(bruto, bruto)
+    if provider_efetivo not in PROVIDERS_CASCATA:
+        raise ValueError(
+            f"Provider LLM desconhecido: {provider_efetivo!r}. "
+            f"Use um de: {PROVIDERS_CASCATA}"
+        )
+
+    # 1. Camada de Cache Semântico (custo zero)
+    if cache_lookup_fn is not None:
+        hit = cache_lookup_fn(prompt_usuario)
+        if hit:
+            res_cache = RespostaLLM(
+                texto=hit,
+                provider="cache_semantico",
+                modelo="cache-semantico",
+                tokens_entrada=0,
+                tokens_saida=0,
+                custo_usd=0.0,
+                via_cache=True,
+            )
+            _registrar_uso_llm(res_cache)
+            return res_cache
+
+    # 2. Execução direta offline quando configurado para regras ou ml_local
+    if provider_efetivo in {"regras", "ml_local"}:
+        if fallback_offline_fn is None:
+            raise ValueError(
+                f"Provider '{provider_efetivo}' requer 'fallback_offline_fn'."
+            )
+        texto_local = fallback_offline_fn(prompt_usuario)
+        modelo_local = (
+            "ml-local-tfidf-lr"
+            if provider_efetivo == "ml_local"
+            else "regras-deterministicas-v2"
+        )
+        res_local = RespostaLLM(
+            texto=texto_local,
+            provider=provider_efetivo,
+            modelo=modelo_local,
+            custo_usd=0.0,
+        )
+        _registrar_uso_llm(res_local)
+        return res_local
+
+    # 3. Chamada aos provedores em nuvem (Gemini ou Bedrock) com Fail-Safe
     try:
-        client = _cliente_gemini()
+        if provider_efetivo == "gemini":
+            resultado = _chamar_gemini(
+                prompt_usuario=prompt_usuario,
+                prompt_sistema=prompt_sistema,
+                modelo=modelo,
+                temperatura=temperatura,
+            )
+        else:
+            resultado = chamar_bedrock(
+                prompt_usuario=prompt_usuario,
+                prompt_sistema=prompt_sistema,
+                modelo=modelo,
+                temperatura=temperatura,
+            )
+
+        if validador_saida_fn is not None and not validador_saida_fn(resultado.texto):
+            raise ValueError("Resposta reprovada pelo validador de domínio.")
+
+        if cache_store_fn is not None and resultado.texto:
+            cache_store_fn(prompt_usuario, resultado.texto)
+
+        return resultado
     except Exception:
-        _registrar_fallback("cliente_indisponivel")
-        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
-    prompt_base = (
+        if fallback_offline_fn is not None:
+            texto_fallback = fallback_offline_fn(prompt_usuario)
+            res_fallback = RespostaLLM(
+                texto=texto_fallback,
+                provider="regras",
+                modelo="regras-deterministicas-v2",
+                custo_usd=0.0,
+                fallback_acionado=True,
+            )
+            _registrar_uso_llm(res_fallback)
+            return res_fallback
+        raise
+
+
+def _prompt_triagem(texto_mascarado: str) -> str:
+    return (
         "Você é um classificador de chamados de service desk. Sua tarefa é analisar "
         "o chamado abaixo e extrair intenção, urgência e motivos.\n\n"
         "### Formato de saída (JSON estrito, sem texto fora do JSON)\n"
@@ -421,6 +780,54 @@ def _triagem_gemini(
         f"Chamado mascarado a classificar:\n{texto_mascarado}"
     )
 
+
+def _prompt_rascunho(
+    texto_mascarado: str,
+    triagem: Triagem,
+    palpites: list | None = None,
+    leitura: str | None = None,
+) -> str:
+    contexto_palpites = (
+        "; ".join(getattr(p, "hipotese", str(p)) for p in (palpites or [])) or "nenhum"
+    )
+    return (
+        "Escreva um rascunho curto de resposta de service desk em português no estilo OARS "
+        "(reflexão, afirmação, resumo e pergunta aberta).\n"
+        "Regras obrigatórias (verificadas por guardrail determinístico):\n"
+        f"1. Nunca prometa prazo ou compromisso; inclua os marcadores {PEND_PRAZO} e {PEND_PROVISORIA}.\n"
+        "2. Nunca rotule a pessoa (ex.: 'você está nervoso'); fale apenas de sinais do texto.\n"
+        "3. Nunca invente números que não estejam no chamado mascarado.\n"
+        "4. Nunca inclua dados pessoais sem máscara.\n\n"
+        f"Chamado mascarado: {texto_mascarado}\n"
+        f"Triagem: intencao={triagem.intencao}, urgencia={triagem.urgencia}, recorrente={triagem.recorrente}\n"
+        f"Leitura escolhida: {leitura or 'nenhuma'}\n"
+        f"Palpites: {contexto_palpites}"
+    )
+
+
+def _triagem_gemini(
+    texto_mascarado: str,
+    model: str | None = None,
+    max_tentativas: int = 2,
+) -> tuple[Triagem, str]:
+    try:
+        from google.genai import types
+    except ImportError:
+        _registrar_fallback("sdk_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    try:
+        modelo = _modelo_gemini(model)
+    except ValueError:
+        _registrar_fallback("configuracao_invalida")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+    try:
+        client = _cliente_gemini()
+    except Exception:
+        _registrar_fallback("cliente_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+    prompt_base = _prompt_triagem(texto_mascarado)
+
     feedback = ""
     motivo_falha = "schema_invalido"
     motivo_api: str | None = None
@@ -442,6 +849,17 @@ def _triagem_gemini(
             # quebrar. Sai do loop e devolve a triagem determinística.
             motivo_api = _registrar_erro_api(exc)
             break
+        tokens_in, tokens_out = _extrair_tokens_gemini(resp)
+        _registrar_uso_llm(
+            RespostaLLM(
+                texto="",
+                provider="gemini",
+                modelo=modelo,
+                tokens_entrada=tokens_in,
+                tokens_saida=tokens_out,
+                custo_usd=calcular_custo_usd(modelo, tokens_in, tokens_out),
+            )
+        )
         triagem = resp.parsed
         if isinstance(triagem, Triagem):
             ok, invalidos = validar_triagem_trechos(triagem, texto_mascarado)
@@ -494,20 +912,7 @@ def _rascunho_gemini(
     except Exception:
         _registrar_fallback("cliente_indisponivel")
         return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
-    contexto_palpites = "; ".join(getattr(p, "hipotese", str(p)) for p in (palpites or [])) or "nenhum"
-    prompt_base = (
-        "Escreva um rascunho curto de resposta de service desk em português no estilo OARS "
-        "(reflexão, afirmação, resumo e pergunta aberta).\n"
-        "Regras obrigatórias (verificadas por guardrail determinístico):\n"
-        f"1. Nunca prometa prazo ou compromisso; inclua os marcadores {PEND_PRAZO} e {PEND_PROVISORIA}.\n"
-        "2. Nunca rotule a pessoa (ex.: 'você está nervoso'); fale apenas de sinais do texto.\n"
-        "3. Nunca invente números que não estejam no chamado mascarado.\n"
-        "4. Nunca inclua dados pessoais sem máscara.\n\n"
-        f"Chamado mascarado: {texto_mascarado}\n"
-        f"Triagem: intencao={triagem.intencao}, urgencia={triagem.urgencia}, recorrente={triagem.recorrente}\n"
-        f"Leitura escolhida: {leitura or 'nenhuma'}\n"
-        f"Palpites: {contexto_palpites}"
-    )
+    prompt_base = _prompt_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura)
 
     feedback = ""
     motivo_falha = "guardrail"
@@ -525,6 +930,17 @@ def _rascunho_gemini(
             motivo_api = _registrar_erro_api(exc)
             break
         texto = (resp.text or "").strip()
+        tokens_in, tokens_out = _extrair_tokens_gemini(resp)
+        _registrar_uso_llm(
+            RespostaLLM(
+                texto=texto,
+                provider="gemini",
+                modelo=modelo,
+                tokens_entrada=tokens_in,
+                tokens_saida=tokens_out,
+                custo_usd=calcular_custo_usd(modelo, tokens_in, tokens_out),
+            )
+        )
         ok, retorno = validar_rascunho(texto, texto_mascarado)
         # Exigir os dois marcadores impede que o modelo decida o prazo no lugar
         # da analista: o guardrail sozinho remove os placeholders e não bloqueia.
@@ -560,6 +976,163 @@ def _rascunho_gemini(
     return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
 
 
+def _triagem_bedrock(
+    texto_mascarado: str,
+    model: str | None = None,
+    max_tentativas: int = 2,
+) -> tuple[Triagem, str]:
+    try:
+        import boto3
+    except ImportError:
+        _registrar_fallback("sdk_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    modelo = _modelo_bedrock(model)
+    regiao = _regiao_bedrock()
+    try:
+        client = boto3.client("bedrock-runtime", region_name=regiao)
+    except Exception:
+        _registrar_fallback("cliente_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    prompt_base = _prompt_triagem(texto_mascarado)
+    feedback = ""
+    motivo_falha = "schema_invalido"
+    motivo_api: str | None = None
+    for _ in range(max_tentativas):
+        prompt = (
+            prompt_base
+            if not feedback
+            else f"{prompt_base}\n\nCorrija o erro anterior: {feedback}"
+        )
+        try:
+            resp = chamar_bedrock(
+                prompt_usuario=prompt,
+                prompt_sistema="Responda exclusivamente com JSON válido seguindo o esquema Triagem.",
+                modelo_id=modelo,
+                regiao=regiao,
+                temperatura=0.0,
+                cliente=client,
+            )
+        except Exception as exc:
+            motivo_api = _registrar_erro_api(exc)
+            break
+
+        try:
+            dados = extrair_json_limpo(resp.texto)
+            triagem = Triagem.model_validate(dados)
+        except (json.JSONDecodeError, ValueError, ValidationError):
+            motivo_falha = "schema_invalido"
+            feedback = "A resposta não seguiu o esquema JSON Pydantic Triagem."
+            continue
+
+        ok, invalidos = validar_triagem_trechos(triagem, texto_mascarado)
+        if ok:
+            return triagem, "bedrock"
+        motivo_falha = "trecho_invalido"
+        feedback = (
+            "Os seguintes trechos não aparecem literalmente no chamado mascarado: "
+            f"{invalidos}."
+        )
+
+    if motivo_api is None:
+        _registrar_fallback(motivo_falha)
+        logger.warning(
+            "llm: triagem bedrock caindo em fallback (modelo=%s, regiao=%s, motivo=%s)",
+            modelo,
+            regiao,
+            motivo_falha,
+        )
+    else:
+        logger.info(
+            "llm: triagem bedrock atingiu fallback por falha de API (modelo=%s, motivo=%s)",
+            modelo,
+            motivo_api,
+        )
+    return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+
+def _rascunho_bedrock(
+    texto_mascarado: str,
+    triagem: Triagem,
+    palpites: list | None = None,
+    leitura: str | None = None,
+    model: str | None = None,
+    max_tentativas: int = 2,
+) -> tuple[Rascunho, str]:
+    try:
+        import boto3
+    except ImportError:
+        _registrar_fallback("sdk_indisponivel")
+        return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+    modelo = _modelo_bedrock(model)
+    regiao = _regiao_bedrock()
+    try:
+        client = boto3.client("bedrock-runtime", region_name=regiao)
+    except Exception:
+        _registrar_fallback("cliente_indisponivel")
+        return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+    prompt_base = _prompt_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura)
+    feedback = ""
+    motivo_falha = "guardrail"
+    motivo_api: str | None = None
+    for _ in range(max_tentativas):
+        prompt = (
+            prompt_base
+            if not feedback
+            else f"{prompt_base}\n\nCorrija a violação de guardrail: {feedback}"
+        )
+        try:
+            resp = chamar_bedrock(
+                prompt_usuario=prompt,
+                modelo_id=modelo,
+                regiao=regiao,
+                temperatura=0.2,
+                cliente=client,
+            )
+        except Exception as exc:
+            motivo_api = _registrar_erro_api(exc)
+            break
+
+        texto = resp.texto.strip()
+        ok, retorno = validar_rascunho(texto, texto_mascarado)
+        faltantes = [p for p in (PEND_PRAZO, PEND_PROVISORIA) if p not in texto]
+        if ok and not faltantes:
+            return Rascunho(
+                texto=texto,
+                pendencias=[PEND_PRAZO, PEND_PROVISORIA],
+                passou_guardrail=True,
+                feedback_guardrail="",
+            ), "bedrock"
+        if not ok:
+            motivo_falha = "guardrail"
+            feedback = retorno
+        else:
+            motivo_falha = "marcadores_faltantes"
+            feedback = (
+                f"Faltam os marcadores obrigatórios entre colchetes: {faltantes}. "
+                "Inclua-os exatamente como fornecidos."
+            )
+
+    if motivo_api is None:
+        _registrar_fallback(motivo_falha)
+        logger.warning(
+            "llm: rascunho bedrock caindo em fallback (modelo=%s, regiao=%s, motivo=%s)",
+            modelo,
+            regiao,
+            motivo_falha,
+        )
+    else:
+        logger.info(
+            "llm: rascunho bedrock atingiu fallback por falha de API (modelo=%s, motivo=%s)",
+            modelo,
+            motivo_api,
+        )
+    return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+
 def triagem_com_origem(
     texto_mascarado: str,
     provider: str | None = None,
@@ -568,11 +1141,13 @@ def triagem_com_origem(
 ) -> tuple[Triagem, str]:
     """Devolve `(triagem, origem)`; sem NER local, não envia texto ao provedor externo."""
     ativo = resolver_provider(provider)
-    if ativo == "gemini" and not ner_disponivel:
+    if ativo in PROVIDERS_EXTERNOS and not ner_disponivel:
         _registrar_fallback("mascara_incompleta")
         triagem, origem = _triagem_regras_validada(texto_mascarado, "fallback")
     elif ativo == "gemini":
         triagem, origem = _triagem_gemini(texto_mascarado, model=model)
+    elif ativo == "bedrock":
+        triagem, origem = _triagem_bedrock(texto_mascarado, model=model)
     else:
         triagem, origem = _triagem_regras_validada(texto_mascarado, "regras")
     _registrar_triagem(origem)
@@ -605,11 +1180,15 @@ def rascunho_com_origem(
 ) -> tuple[Rascunho, str]:
     """Devolve `(rascunho, origem)`; sem NER local, não envia texto ao provedor externo."""
     ativo = resolver_provider(provider)
-    if ativo == "gemini" and not ner_disponivel:
+    if ativo in PROVIDERS_EXTERNOS and not ner_disponivel:
         _registrar_fallback("mascara_incompleta")
         return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
     if ativo == "gemini":
         return _rascunho_gemini(
+            texto_mascarado, triagem, palpites=palpites, leitura=leitura, model=model
+        )
+    if ativo == "bedrock":
+        return _rascunho_bedrock(
             texto_mascarado, triagem, palpites=palpites, leitura=leitura, model=model
         )
     return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "regras"
