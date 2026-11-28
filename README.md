@@ -21,7 +21,7 @@ Assistente de service desk em Python e Streamlit que apoia a triagem, percepçã
   * Monitoramento acumulado por sessão de tokens de entrada/saída, custo estimado em USD e economia por cache/fallback, protegido por `ver_finops`.
   * Cálculo estatístico em Python puro de **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e intervenção na resposta.
   * Exportação de dataset de **Curadoria Ativa** em `.jsonl` duplamente mascarado pela trava LGPD (`src/mascara.py`), excluindo dados simulados por padrão e protegida por `calibrar_ia`.
-* **Engenharia Verificada & Quality Gate:** **317 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), tipagem estrita (`mypy`), lint (`ruff`), `pip-audit` e CI no GitHub Actions.
+* **Engenharia Verificada & Quality Gate:** **317 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), tipagem estática verificada com `mypy` (com `--ignore-missing-imports` para dependências sem stubs), lint (`ruff`), `pip-audit` e CI no GitHub Actions.
 
 ---
 
@@ -118,7 +118,7 @@ streamlit run app.py
 
 Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git; nunca commite chaves ou senhas reais):
 
-* **Login local (`AUTH_SEED_USUARIOS`):** nenhuma conta ou senha fica fixa no código. Sem `AUTH_SEED_USUARIOS` definido no `.env`, nenhuma conta é criada e o login permanece fechado (*fail-closed*). Defina uma lista JSON de usuários com `username`, `nome_exibicao`, `papel` (`analista`, `gerente` ou `admin`) e `senha` conforme o modelo em `.env.example`.
+* **Login local (`AUTH_SEED_USUARIOS`):** nenhuma conta ou senha fica fixa no código. Sem `AUTH_SEED_USUARIOS` definido no `.env`, nenhuma conta é criada e o login permanece fechado (*fail-closed*). Defina uma lista JSON de usuários com `username`, `nome_exibicao`, `papel` (`analista`, `gerente` ou `admin`; `gestor` é aceito como apelido de `gerente`) e `senha` conforme o modelo em `.env.example`.
 * **Google Gemini:** defina `GEMINI_API_KEY` e `GEMINI_MODEL`. Sem chave, o sistema permanece em `regras`.
 * **AWS Bedrock:** defina `LLM_PROVIDER=bedrock` (ou selecione na interface), `AWS_REGION` e `BEDROCK_MODEL_ID`. Em desenvolvimento, a interface exibe `us-east-1` e `amazon.nova-micro-v1:0` apenas como referência; em `APP_ENV=producao` ambos são obrigatórios e a ausência fecha o processo (*fail-closed*). Em produção na AWS, recomenda-se IAM Role sem chaves estáticas no `.env`.
 
