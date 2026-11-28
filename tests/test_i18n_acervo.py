@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
+from src.auth import UsuarioAutenticado
 from src.textos import I18N
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -27,7 +28,9 @@ def _app(itens):
         pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
-        yield AppTest.from_file(APP)
+        at = AppTest.from_file(APP)
+        at.session_state["usuario_logado"] = UsuarioAutenticado("ges", "Gestor", "gerente")
+        yield at
 
 
 def _abrir_acervo_na_resposta(at, chamado_id):

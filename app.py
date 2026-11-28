@@ -13,7 +13,13 @@ import os
 
 import streamlit as st
 
-from src import auditoria, repositorio
+from src import auditoria, repositorio, seguranca
+from src.auth import (
+    PERMISSAO_ATENDIMENTO,
+    PERMISSAO_GESTAO,
+    UsuarioAutenticado,
+    autenticar_usuario,
+)
 from src.config import (
     carregar_env,
     configurar_log,
@@ -39,12 +45,56 @@ _config = resolver_config()
 validar_ambiente(_config)
 logger = logging.getLogger(__name__)
 
+# Retenção do log do painel: arquivo ausente é tratado como sem dados.
+if LOG.exists():
+    try:
+        removidas = seguranca.reter_logs(LOG)
+        if removidas:
+            logger.info("app: retenção removeu %s linha(s) antigas", removidas)
+    except (OSError, ValueError):
+        logger.exception("app: falha na retenção do log; seguindo sem alterá-lo")
+
+
+def _render_login() -> None:
+    """Formulário local de acesso; sem sessão válida, interrompe o script."""
+    st.markdown("## Human + Desk — Acesso restrito")
+    st.caption("Autenticação local com papéis: analista e gerente.")
+    with st.form("login_rbac"):
+        username = st.text_input("Usuário", key="login_usuario")
+        senha = st.text_input("Senha", type="password", key="login_senha")
+        if st.form_submit_button("Entrar", width="stretch"):
+            conn = None
+            usuario = None
+            falha_tecnica = False
+            try:
+                conn = repositorio.conectar()
+                usuario = autenticar_usuario(conn, username, senha)
+            except Exception:
+                falha_tecnica = True
+                logger.exception("app: falha ao autenticar")
+                st.error("Não foi possível validar as credenciais.")
+            finally:
+                if conn is not None:
+                    conn.close()
+            if usuario is not None:
+                st.session_state["usuario_logado"] = usuario
+                st.rerun()
+            elif not falha_tecnica:
+                st.error("Credenciais inválidas ou usuário inativo.")
+    st.stop()
+
+
 st.set_page_config(
     page_title="Human + Desk",
     page_icon="💠",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# Sem sessão autenticada, o formulário interrompe o script antes do banco.
+usuario_atual: UsuarioAutenticado | None = st.session_state.get("usuario_logado")
+if usuario_atual is None:
+    _render_login()
 
 # Cria human_desk.db na raiz do projeto e reconcilia decisões antigas do JSONL.
 # Banco ciente: se falhar, a aplicação segue em modo demonstração e avisa a
@@ -67,6 +117,11 @@ def main() -> None:
     aqui, e a renderização de cada tela é tratada com uma defesa final, para
     que um vazamento de exceção em uma tela não mate a sessão.
     """
+    if usuario_atual is None:
+        st.error("Sessão encerrada. Faça login novamente.")
+        st.stop()
+        return
+
     _, coluna_idioma = st.columns([9.4, 1.6])
     with coluna_idioma:
         # Alternar um slot vazio antes do popover muda seu delta_path no React
@@ -94,13 +149,16 @@ def main() -> None:
         render_dxc_theme(modo_escuro)
         render_dxc_logo(modo_escuro)
 
+        opcoes_pagina = ["marina"]
+        if usuario_atual.tem_permissao(PERMISSAO_GESTAO):
+            opcoes_pagina.append("rafael")
         pagina_atual = st.session_state.get("nav_pagina_ui")
         st.session_state["nav_pagina_ui"] = (
-            pagina_atual if pagina_atual in ("marina", "rafael") else "marina"
+            pagina_atual if pagina_atual in opcoes_pagina else "marina"
         )
         pagina = st.radio(
             txt["nav_label"],
-            ["marina", "rafael"],
+            opcoes_pagina,
             format_func=lambda k: txt["nav_marina"] if k == "marina" else txt["nav_rafael"],
             key="nav_pagina_ui",
         )
@@ -123,15 +181,35 @@ def main() -> None:
             st.caption(txt["gemini_env_caption"])
 
         st.divider()
+        st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
+        if st.button("Sair", key="logout_btn"):
+            st.session_state.pop("usuario_logado", None)
+            st.rerun()
+
+        st.divider()
         st.caption(txt["footer"])
+
+    # Barreira antes do try: st.stop() lança StopExecution e não pode ser
+    # capturada pela defesa genérica de renderização abaixo.
+    if pagina == "marina":
+        if not usuario_atual.tem_permissao(PERMISSAO_ATENDIMENTO):
+            st.error("Acesso negado: seu papel nao permite a fila de atendimento.")
+            st.stop()
+            return
+    elif not usuario_atual.tem_permissao(PERMISSAO_GESTAO):
+        st.error("Acesso negado: seu papel nao permite o painel de gestao.")
+        st.stop()
+        return
 
     # Cada rerun ganha contadores próprios: a tela nunca suja as métricas da CLI.
     try:
         with usar_contadores():
             if pagina == "marina":
-                tela_marina(provider, txt, agente="Marina")
+                tela_marina(provider, txt, agente=usuario_atual.username)
             else:
-                tela_rafael(provider, escuro=modo_escuro, txt=txt)
+                tela_rafael(
+                    provider, escuro=modo_escuro, txt=txt, agente=usuario_atual.username
+                )
     except Exception:  # pragma: no cover - defesa contra exceção em uma tela
         logger.exception("app: tela %r lançou exceção", pagina)
         st.error(

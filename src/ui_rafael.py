@@ -300,7 +300,7 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
         st.caption(txt["urg_cal_caption"])
 
 
-def _expander_auditoria(txt: dict) -> None:
+def _expander_auditoria(txt: dict, agente: str) -> None:
     lang = txt.get("lang_code", "PT")
     acoes = txt.get("acoes", {})
     with st.expander(txt["db_title"], expanded=False):
@@ -324,7 +324,7 @@ def _expander_auditoria(txt: dict) -> None:
                 st.caption(f"**{txt['rafael_msg_title']}**")
                 st.markdown(f'<div class="msg-sent-box">{html.escape(texto_rafael)}</div>', unsafe_allow_html=True)
             if st.button(txt["db_reopen_btn"], key="db_reopen_confirmar"):
-                repositorio.reabrir(alvo, "Rafael")
+                repositorio.reabrir(alvo, agente)
                 st.toast(txt["db_reopen_done"])
                 st.rerun()
         eventos_db = repositorio.eventos()
@@ -359,7 +359,7 @@ def _marcadores_reabertura() -> list[dict]:
     ]
 
 
-def tela_rafael(provider: str, escuro: bool, txt: dict) -> None:
+def tela_rafael(provider: str, escuro: bool, txt: dict, agente: str = "Rafael") -> None:
     st.markdown(f'<span class="hpd-eyebrow">{txt["eyebrow_rafael"]}</span>', unsafe_allow_html=True)
     st.title(txt["title_rafael"])
     st.caption(txt["sub_rafael"])
@@ -398,7 +398,7 @@ def tela_rafael(provider: str, escuro: bool, txt: dict) -> None:
             _aba_urgencia(eventos, txt, escuro)
 
     st.divider()
-    _expander_auditoria(txt)
+    _expander_auditoria(txt, agente)
 
     st.divider()
     with st.expander(txt["autonomy_title"]):

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
+from src.auth import UsuarioAutenticado
 from src.textos import I18N
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -36,7 +37,9 @@ def _app(itens):
         pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
-        yield AppTest.from_file(APP), mocks
+        at = AppTest.from_file(APP)
+        at.session_state["usuario_logado"] = UsuarioAutenticado("ges", "Gestor", "gerente")
+        yield at, mocks
 
 
 def test_app_abre_sem_excecao_e_sem_gravar_db(itens_regras):
@@ -198,6 +201,16 @@ def test_app_envia_set_value_nos_radios_e_alterna_seq_do_popover_ao_trocar_idiom
         assert at.radio(key="nav_pagina_ui").proto.raw_value == I18N["PT"]["nav_marina"]
         assert at.selectbox(key="provider_ui").proto.set_value is True
         assert at.selectbox(key="provider_ui").proto.raw_value == I18N["PT"]["rules_opt"]
+
+
+def test_app_analista_nao_recebe_opcao_de_gestao(itens_regras):
+    with _app(itens_regras) as (at, _):
+        at.session_state["usuario_logado"] = UsuarioAutenticado("ana", "Ana", "analista")
+        at.run(timeout=10)
+        assert not at.exception
+        radio = at.radio(key="nav_pagina_ui")
+        assert radio.options == [TXT["nav_marina"]]
+        assert at.session_state["nav_pagina_ui"] == "marina"
 
         at.button(key="btn_kpi_critica").click().run()
         rf = at.radio(key="chamado_ativo_fila").proto

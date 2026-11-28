@@ -8,7 +8,7 @@ Assistente de service desk em Python que ajuda a analista a priorizar chamados e
 - **Governança antes de IA:** CPF, CNPJ, e-mail, telefone e nomes próprios são mascarados antes do processamento. Padrões fixos, heurísticas e NER local rodam offline; se o NER falhar e Gemini estiver selecionado, o texto não é enviado e o fluxo cai para regras (`src/mascara.py`, `src/ner_local.py`, `src/pipeline.py`).
 - **Humano no controle:** urgência sem pré-seleção, `[colchetes]` obrigatórios no rascunho e decisão 100% humana na tela (`src/ui_marina.py`, `app.py`).
 - **Resiliência observável:** regras offline e Gemini atrás da mesma interface; origem efetiva exibida por chamado e motivos de fallback contados na CLI (`src/llm.py`, `app.py`).
-- **Engenharia verificada:** 284 testes coletados (`pytest --collect-only -q`), incluindo `AppTest`, regressões de máscara/NER, outbox, estimativas por horário comercial, simulação de passos/prazo do Acervo e conteúdo bilíngue; Ruff e `compileall` limpos. CI executa Ruff, compilação, pytest e mypy em cada push/PR (GitHub Actions).
+- **Engenharia verificada:** 289 testes coletados (`pytest --collect-only -q`), incluindo `AppTest`, regressões de máscara/NER, outbox, estimativas por horário comercial, simulação de passos/prazo do Acervo e conteúdo bilíngue; Ruff e `compileall` limpos. CI executa Ruff, compilação, pytest e mypy em cada push/PR (GitHub Actions).
 
 ## Estado do projeto — Etapas concluídas (27/11/2026)
 
@@ -16,8 +16,8 @@ Assistente de service desk em Python que ajuda a analista a priorizar chamados e
 |---|---|---|
 | **1 — Diagnóstico** | Mapeamento da stack, dependências desatualizadas, variáveis de ambiente, estrutura de pastas e fluxo atual. | Levantamento completo (`src/`, `tests/`, `data/`, `.github/`, `docs/`) e pontos de dor identificados. |
 | **2 — Plano de refactor** | Definição da arquitetura (camadas separadas, contratos e testes), padrões de migração e checklist de qualidade. | Plano de execução com prioridade SOLID, validação robusta e cobertura de testes. |
-| **3 — Núcleo/Core** | Refatoração dos módulos de negócio com SOLID, tipagem forte, logs estruturados, tratamento robusto de erros e validação rigorosa de entradas (`src/painel.py`, `src/triagem.py`, `src/redator.py`, `src/llm.py`, `src/auditoria.py`, `src/repositorio.py`, etc.). | Remoção de código morto e duplicado. **284 testes passando** (cobertura média 91%). Zero imports quebrados. |
-| **4 — Utilitários e Testes** | Limpeza de funções duplicadas, manutenção de 284 testes, verificação de imports, dependências e `.env.example`. | Remoção de `decisao_por_texto` (redundante com `classificar_resposta`). Suíte completa verde. Build OK. `pip install -e .` ok. |
+| **3 — Núcleo/Core** | Refatoração dos módulos de negócio com SOLID, tipagem forte, logs estruturados, tratamento robusto de erros e validação rigorosa de entradas (`src/painel.py`, `src/triagem.py`, `src/redator.py`, `src/llm.py`, `src/auditoria.py`, `src/repositorio.py`, etc.). | Remoção de código morto e duplicado. **289 testes passando** (cobertura média 91%). Zero imports quebrados. |
+| **4 — Utilitários e Testes** | Limpeza de funções duplicadas, manutenção de 289 testes, verificação de imports, dependências e `.env.example`. | Remoção de `decisao_por_texto` (redundante com `classificar_resposta`). Suíte completa verde. Build OK. `pip install -e .` ok. |
 
 ## O problema
 A analista abre dezenas de chamados sem saber qual é mais urgente e escreve respostas sob pressão, com risco de prometer prazos que não pode cumprir.
@@ -40,8 +40,13 @@ A analista abre dezenas de chamados sem saber qual é mais urgente e escreve res
 ## Ética e escopo
 - O sistema lê **sinais no texto**, nunca diagnostica nem rotula pessoas.
 - Entrada por áudio transcrito é futura e planejada em `docs/audio-transcricao-futura.md`; qualquer implementação deverá revisar a transcrição, passar pelo mesmo fluxo de máscara e nunca inferir emoção pela voz.
-- Este repositório é uma simulação com dados fictícios, sem autenticação por usuário ou controle de autorização no servidor. Antes de qualquer uso com dados reais, implementar autenticação/autorização, política de retenção e proteção de armazenamento; a navegação Marina/Rafael não é controle de acesso.
+- Este repositório é uma simulação com dados fictícios. O painel Streamlit agora exige login local (`src/auth.py`) com papéis alinhados a `src/seguranca.py` (`analista`, `gerente`, `admin`) e aplica retenção do log do painel no startup. Não há autenticação no servidor nem armazenamento protegido: antes de qualquer dado real, é preciso autenticação/autorização no servidor, política de retenção auditada e proteção de armazenamento. O login local não substitui controle de acesso corporativo.
 - O módulo `src/autonomia.py` (portão estatístico Clopper-Pearson) foi **pausado/desligado da interface do MVP** e mantido apenas como referência para escala futura com dados reais.
+
+### Acesso local ao painel
+- Contas iniciais vêm de `AUTH_SEED_USUARIOS` (JSON no ambiente, modelo em `.env.example`). Sem essa variável, nenhuma conta é criada e o login permanece fechado. Senhas são armazenadas com PBKDF2-HMAC-SHA256 e salt por usuário; não há senha fixa no código nem exibição de credenciais na tela [Fonte: `src/auth.py:28`, `src/auth.py:55-59`, `src/auth.py:62-87`].
+- Papéis e permissões são os de `src/seguranca.py:19,55-59`: analista tem `leitura` e `edicao`; gerente acrescenta `geracao`; admin inclui `administracao`. A tela de gestão exige `geracao`, então um analista não a vê na navegação. O agente gravado na auditoria é o `username` da sessão, e não mais um rótulo fixo.
+- A retenção usa `reter_logs` em `src/seguranca.py:74` sobre `data/painel_log.jsonl`, com janela padrão de 24h configurável por `SUPPORT_RETAENCIAO_HORAS`. Arquivo ausente é tratado como sem dados.
 
 ## Como rodar (usando o `.venv` já configurado)
 ```powershell
@@ -127,10 +132,10 @@ Histórico: na amostra de 16 chamados, Regras 3/16 (19%) e 10/16 (62%) contra Ge
 - `app.py` importa `I18N`, `render_dxc_theme`, `render_dxc_logo` e `render_language_selector` de `src/tema_dxc.py`; não mantém cópia local de CSS, SVG ou traduções. `get_text` fica disponível no módulo para rótulos pontuais sem duplicar o dicionário.
 - O seletor PT/EN fica no topo da área principal; o tema Claro/Escuro fica na barra lateral (`tema_ui`). As chaves de widgets usadas pela agent API (`urg_ui_C15`, callbacks e filtros) não mudaram.
 - O módulo de tema não lê segredos: a configuração continua restrita a `GEMINI_API_KEY` e `GEMINI_MODEL` em `.env` (`src/config.py`). Use `.env.example` como referência; valores iguais a `sua_chave_aqui` são ignorados (`src/config.py :: carregar_env`).
-- `tests/test_tema_dxc.py` cobre paridade PT/EN de 201 chaves (9 blocos, 228 entradas-folha), CSS, SVG e troca de idioma; `tests/test_app_navegacao.py` cobre navegação e preservação de estado. Suíte total: **284 testes coletados** (`pytest --collect-only -q`).
+- `tests/test_tema_dxc.py` cobre paridade PT/EN de 201 chaves (9 blocos, 228 entradas-folha), CSS, SVG e troca de idioma; `tests/test_app_navegacao.py` cobre navegação e preservação de estado. Suíte total: **289 testes coletados** (`pytest --collect-only -q`).
 
 ## Próximos passos
 1. Revisar os rótulos V37–V50 com especialistas de service desk (a simulação cega já foi feita, com duas alterações registradas) e congelar a versão do conjunto antes de qualquer ajuste de regras ou prompt.
 2. Após revisão e autorização para chamadas externas, executar Gemini nos mesmos 50 casos e registrar modelo, data, origem e fallbacks; essa medição ainda não foi feita.
 3. Antes de apresentar métricas definitivas à DXC, ampliar para 100 casos com um lote de teste reservado, sem usá-lo para ajustar regras ou prompts.
-4. Antes de qualquer dado real, implementar autenticação/autorização no servidor, política de retenção e armazenamento protegido; o protótipo atual é simulado.
+4. Antes de qualquer dado real, substituir o login local por autenticação/autorização no servidor, auditar a política de retenção e proteger o armazenamento; o protótipo atual continua simulado.
