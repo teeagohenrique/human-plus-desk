@@ -19,9 +19,10 @@ I18N: dict[str, dict[str, Any]] = {
         "adapter": "Motor de IA",
         "rules_opt": "Motor de regras (offline)",
         "gemini_opt": "Gemini (API)",
+        "bedrock_opt": "AWS Bedrock (API)",
         "adapter_help": (
-            "O motor de regras é determinístico e funciona offline. O Gemini envia o texto já "
-            "mascarado à API; a primeira carga da fila leva alguns minutos devido ao intervalo da cota gratuita."
+            "O motor de regras é determinístico e funciona offline. Gemini e AWS Bedrock enviam "
+            "apenas o texto já mascarado pela LGPD e caem para regras em caso de indisponibilidade."
         ),
         "gemini_first_load_warn": (
             "A primeira carga com Gemini processa 16 chamados (32 chamadas à API com intervalo da "
@@ -32,6 +33,9 @@ I18N: dict[str, dict[str, Any]] = {
         "gemini_env_caption": "Modelo lido do .env; para trocar, edite o arquivo e recarregue.",
         "gemini_progress_init": "Montando a fila com Gemini: 0/{total}… (primeira carga leva cerca de 2 a 3 min)",
         "gemini_progress_step": "Montando a fila com Gemini: {passo}/{total} ({etapa})",
+        "bedrock_env_caption": "Modelo ({modelo}) e região ({regiao}) lidos do .env ou padrão Nova Micro.",
+        "bedrock_progress_init": "Montando a fila com AWS Bedrock: 0/{total}…",
+        "bedrock_progress_step": "Montando a fila com AWS Bedrock: {passo}/{total} ({etapa})",
         "eyebrow_marina": "Human+ · Console de Atendimento",
         "eyebrow_rafael": "Human+ · Observabilidade e Calibração",
         "title_marina": "Central de Atendimento",
@@ -80,6 +84,7 @@ I18N: dict[str, dict[str, Any]] = {
         },
         "origens": {
             "gemini": "Gemini (API)",
+            "bedrock": "AWS Bedrock (API)",
             "regras": "Motor de regras (offline)",
             "fallback": "Contingência por regras",
         },
@@ -271,6 +276,21 @@ I18N: dict[str, dict[str, Any]] = {
         "urg_cal_caption": (
             "A analista escolhe a urgência explicitamente (sem pré-seleção) para evitar concordância automática."
         ),
+        "finops_title": "FinOps — Consumo de tokens e custo estimado",
+        "finops_caption": (
+            "Acumulado nesta sessão (regras offline e cache semântico custam US$ 0.00). "
+            "Valores de referência em dólares por 1 milhão de tokens."
+        ),
+        "finops_kpi_tokens": "Tokens consumidos",
+        "finops_kpi_cost": "Custo estimado (USD)",
+        "finops_kpi_savings": "Economia (cache / offline)",
+        "finops_kpi_calls": "Chamadas registradas",
+        "finops_tokens_detail": "Entrada: {entrada} · Saída: {saida}",
+        "finops_savings_detail": "{hits} via cache · {fallbacks} fallback(s)",
+        "finops_rates_title": "Tabela de referência (USD por 1M de tokens)",
+        "finops_col_model": "Modelo",
+        "finops_col_in": "Entrada (USD / 1M)",
+        "finops_col_out": "Saída (USD / 1M)",
         "autonomy_title": "Visão futura (desligado no MVP): Portão de Autonomia",
         "autonomy_info": (
             "No MVP (v2), todas as decisões permanecem 100% humanas. O módulo `src/autonomia.py` "
@@ -290,9 +310,10 @@ I18N: dict[str, dict[str, Any]] = {
         "adapter": "AI Engine",
         "rules_opt": "Rules engine (offline)",
         "gemini_opt": "Gemini (API)",
+        "bedrock_opt": "AWS Bedrock (API)",
         "adapter_help": (
-            "The rules engine is deterministic and runs offline. Gemini sends already-masked text to the API; "
-            "the first queue load takes a few minutes due to free-tier rate spacing."
+            "The rules engine is deterministic and runs offline. Gemini and AWS Bedrock send "
+            "only LGPD-masked text and fall back to rules if unavailable."
         ),
         "gemini_first_load_warn": (
             "First load with Gemini processes 16 tickets (32 API calls with free-tier rate spacing) "
@@ -303,6 +324,9 @@ I18N: dict[str, dict[str, Any]] = {
         "gemini_env_caption": "Model read from .env; to switch, edit the file and reload.",
         "gemini_progress_init": "Building queue with Gemini: 0/{total}… (first load takes ~2–3 min)",
         "gemini_progress_step": "Building queue with Gemini: {passo}/{total} ({etapa})",
+        "bedrock_env_caption": "Model ({modelo}) and region ({regiao}) read from .env or Nova Micro default.",
+        "bedrock_progress_init": "Building queue with AWS Bedrock: 0/{total}…",
+        "bedrock_progress_step": "Building queue with AWS Bedrock: {passo}/{total} ({etapa})",
         "eyebrow_marina": "Human+ · AI-Assisted Service Desk",
         "eyebrow_rafael": "Human+ · Observability & Calibration",
         "title_marina": "Service Console",
@@ -351,6 +375,7 @@ I18N: dict[str, dict[str, Any]] = {
         },
         "origens": {
             "gemini": "Gemini (API)",
+            "bedrock": "AWS Bedrock (API)",
             "regras": "Rules engine (offline)",
             "fallback": "Rules contingency",
         },
@@ -542,6 +567,21 @@ I18N: dict[str, dict[str, Any]] = {
         "urg_cal_caption": (
             "The analyst chooses urgency explicitly (no pre-selection) to avoid automatic agreement."
         ),
+        "finops_title": "FinOps — Token usage and estimated cost",
+        "finops_caption": (
+            "Accumulated in this session (offline rules and semantic cache cost US$ 0.00). "
+            "Reference rates in USD per 1 million tokens."
+        ),
+        "finops_kpi_tokens": "Tokens consumed",
+        "finops_kpi_cost": "Estimated cost (USD)",
+        "finops_kpi_savings": "Savings (cache / offline)",
+        "finops_kpi_calls": "Logged calls",
+        "finops_tokens_detail": "Input: {entrada} · Output: {saida}",
+        "finops_savings_detail": "{hits} cache hit(s) · {fallbacks} fallback(s)",
+        "finops_rates_title": "Reference rates (USD per 1M tokens)",
+        "finops_col_model": "Model",
+        "finops_col_in": "Input (USD / 1M)",
+        "finops_col_out": "Output (USD / 1M)",
         "autonomy_title": "Future vision (disabled in MVP): Autonomy Gate",
         "autonomy_info": (
             "In the MVP (v2), all decisions remain 100% human. The `src/autonomia.py` module "

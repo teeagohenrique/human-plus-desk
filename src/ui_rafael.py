@@ -4,7 +4,6 @@ Somente leitura sobre as decisões da analista; as únicas ações são aprovar 
 redução de interpretações (calibração) e reabrir um chamado, ambas registradas.
 """
 import html
-import os
 from datetime import date
 
 import altair as alt
@@ -22,6 +21,8 @@ from src.calibracao import (
     carregar_config,
     propor_reducao,
 )
+from src.finops import TABELA_PRECOS_USD_POR_1M, ResumoFinOps
+from src.llm import modelo_padrao_provider, obter_resumo_finops
 from src.painel import calibracao_triagem, gerar_simulado, marcador_reabertura, metricas
 from src.tema_dxc import render_card_cascata
 from src.ui_comum import (
@@ -359,7 +360,68 @@ def _marcadores_reabertura() -> list[dict]:
     ]
 
 
-def tela_rafael(provider: str, escuro: bool, txt: dict, agente: str = "Rafael") -> None:
+_MODELOS_REFERENCIA_FINOPS = (
+    "regras-deterministicas-v2",
+    "amazon.nova-micro-v1:0",
+    "amazon.nova-lite-v1:0",
+    "anthropic.claude-3-haiku-20240307-v1:0",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+)
+
+
+def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = True) -> None:
+    """Painel FinOps da sessão: consumo de tokens, custo estimado em USD e tarifas."""
+    total_tokens = finops.tokens_entrada + finops.tokens_saida
+    economias = finops.hits_cache + finops.fallbacks
+    with st.expander(txt["finops_title"], expanded=False):
+        st.caption(txt["finops_caption"])
+        if exibir_metricas:
+            cols = st.columns(4)
+            cols[0].metric(
+                txt["finops_kpi_tokens"],
+                f"{total_tokens:,}",
+                help=txt["finops_tokens_detail"].format(
+                    entrada=finops.tokens_entrada, saida=finops.tokens_saida
+                ),
+            )
+            cols[1].metric(txt["finops_kpi_cost"], f"${finops.custo_usd:.6f}")
+            cols[2].metric(
+                txt["finops_kpi_savings"],
+                economias,
+                help=txt["finops_savings_detail"].format(
+                    hits=finops.hits_cache, fallbacks=finops.fallbacks
+                ),
+            )
+            cols[3].metric(txt["finops_kpi_calls"], finops.chamadas)
+        else:
+            st.caption(
+                f"{txt['finops_kpi_tokens']}: {total_tokens:,} · "
+                f"{txt['finops_kpi_cost']}: ${finops.custo_usd:.6f} · "
+                f"{txt['finops_kpi_calls']}: {finops.chamadas}"
+            )
+
+        st.markdown(f"**{txt['finops_rates_title']}**")
+        tabela_tarifas = pd.DataFrame([
+            {
+                txt["finops_col_model"]: modelo,
+                txt["finops_col_in"]: f"${TABELA_PRECOS_USD_POR_1M[modelo]['entrada']:.3f}",
+                txt["finops_col_out"]: f"${TABELA_PRECOS_USD_POR_1M[modelo]['saida']:.3f}",
+            }
+            for modelo in _MODELOS_REFERENCIA_FINOPS
+            if modelo in TABELA_PRECOS_USD_POR_1M
+        ])
+        st.table(tabela_tarifas, hide_index=True, width="stretch")
+
+
+def tela_rafael(
+    provider: str,
+    escuro: bool,
+    txt: dict,
+    agente: str = "Rafael",
+    finops: ResumoFinOps | None = None,
+    pode_ver_finops: bool = True,
+) -> None:
     st.markdown(f'<span class="hpd-eyebrow">{txt["eyebrow_rafael"]}</span>', unsafe_allow_html=True)
     st.title(txt["title_rafael"])
     st.caption(txt["sub_rafael"])
@@ -369,7 +431,7 @@ def tela_rafael(provider: str, escuro: bool, txt: dict, agente: str = "Rafael") 
         usar_sim = st.toggle(txt["sim_toggle"], value=not LOG.exists(), key="sim_toggle_ui")
     with col_botao:
         if usar_sim and st.button(txt["sim_btn"], width="stretch"):
-            gerar_simulado(LOG_SIM, fila_base(provider, os.getenv("GEMINI_MODEL", ""), txt=txt))
+            gerar_simulado(LOG_SIM, fila_base(provider, modelo_padrao_provider(provider), txt=txt))
 
     if usar_sim:
         st.warning(txt["sim_warn"])
@@ -399,6 +461,11 @@ def tela_rafael(provider: str, escuro: bool, txt: dict, agente: str = "Rafael") 
 
     st.divider()
     _expander_auditoria(txt, agente)
+
+    if pode_ver_finops:
+        st.divider()
+        resumo_finops = finops if finops is not None else obter_resumo_finops()
+        _expander_finops(resumo_finops, txt, exibir_metricas=(m["total"] > 0 or resumo_finops.chamadas > 0))
 
     st.divider()
     with st.expander(txt["autonomy_title"]):

@@ -28,11 +28,23 @@ logger = logging.getLogger(__name__)
 SEED_ENV = "AUTH_SEED_USUARIOS"
 ITERACOES_PBKDF2 = 120_000
 PAPEL_VALIDO = ("analista", "gerente", "admin")
+_APELIDOS_PAPEL = {"gestor": "gerente"}
 
 # Nomes de permissão reusados de `src/seguranca.py:55-59`.
 PERMISSAO_ATENDIMENTO = "leitura"
 PERMISSAO_DECISAO = "edicao"
 PERMISSAO_GESTAO = "geracao"
+
+# Permissões granulares de negócio mapeadas sobre os níveis canônicos de `src/seguranca.py`.
+PERMISSOES_GRANULARES: dict[str, str] = {
+    "ver_fila_atendimento": PERMISSAO_ATENDIMENTO,
+    "consultar_acervo": PERMISSAO_ATENDIMENTO,
+    "decidir_chamado": PERMISSAO_DECISAO,
+    "ver_painel_gestao": PERMISSAO_GESTAO,
+    "calibrar_ia": PERMISSAO_GESTAO,
+    "reabrir_chamado": PERMISSAO_GESTAO,
+    "ver_finops": PERMISSAO_GESTAO,
+}
 
 
 @dataclass(frozen=True)
@@ -44,9 +56,10 @@ class UsuarioAutenticado:
     papel: seguranca.Role
 
     def tem_permissao(self, permissao: str) -> bool:
-        """Delega a decisão a `seguranca.verificar_permissao`."""
+        """Delega a decisão a `seguranca.verificar_permissao` (macro ou granular)."""
+        permissao_canonica = PERMISSOES_GRANULARES.get(permissao, permissao)
         try:
-            seguranca.verificar_permissao(self.papel, self.papel, {permissao})
+            seguranca.verificar_permissao(self.papel, self.papel, {permissao_canonica})
         except PermissionError:
             return False
         return True
@@ -77,7 +90,8 @@ def _usuarios_seed() -> list[dict[str, str]]:
             raise ValueError(f"{SEED_ENV}: item de usuario invalido")
         username = str(item.get("username", "")).strip().lower()
         nome_exibicao = str(item.get("nome_exibicao", "")).strip()
-        papel = str(item.get("papel", "")).strip().lower()
+        papel_bruto = str(item.get("papel", "")).strip().lower()
+        papel = _APELIDOS_PAPEL.get(papel_bruto, papel_bruto)
         senha = str(item.get("senha", ""))
         if not username or not nome_exibicao or papel not in PAPEL_VALIDO or not senha:
             raise ValueError(f"{SEED_ENV}: usuario com campos obrigatorios invalidos")

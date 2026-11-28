@@ -26,7 +26,13 @@ from src.config import (
     resolver_config,
     validar_ambiente,
 )
-from src.llm import usar_contadores
+from src.finops import ResumoFinOps
+from src.llm import (
+    AWS_REGION_PADRAO,
+    modelo_padrao_provider,
+    obter_resumo_finops,
+    usar_contadores,
+)
 from src.painel import ids_decididos
 from src.tema_dxc import (
     I18N,
@@ -110,6 +116,23 @@ except Exception:  # pragma: no cover - IO/DB temporária, não quebra a UI
     )
 
 
+def _acumular_finops_sessao(delta: ResumoFinOps) -> ResumoFinOps:
+    """Acumula telemetria FinOps entre reruns do Streamlit na sessão atual."""
+    atual = st.session_state.get("finops_sessao")
+    if not isinstance(atual, ResumoFinOps):
+        atual = ResumoFinOps()
+    acumulado = ResumoFinOps(
+        chamadas=atual.chamadas + delta.chamadas,
+        tokens_entrada=atual.tokens_entrada + delta.tokens_entrada,
+        tokens_saida=atual.tokens_saida + delta.tokens_saida,
+        custo_usd=round(atual.custo_usd + delta.custo_usd, 8),
+        hits_cache=atual.hits_cache + delta.hits_cache,
+        fallbacks=atual.fallbacks + delta.fallbacks,
+    )
+    st.session_state["finops_sessao"] = acumulado
+    return acumulado
+
+
 def main() -> None:
     """Painel: sidebar, navegação e render de uma das telas.
 
@@ -164,11 +187,21 @@ def main() -> None:
         )
         st.divider()
         valor_prov = str(st.session_state.get("provider_ui", "regras")).strip().lower()
-        st.session_state["provider_ui"] = "gemini" if "gemini" in valor_prov else "regras"
+        if "bedrock" in valor_prov:
+            st.session_state["provider_ui"] = "bedrock"
+        elif "gemini" in valor_prov:
+            st.session_state["provider_ui"] = "gemini"
+        else:
+            st.session_state["provider_ui"] = "regras"
+        rotulos_provider = {
+            "regras": txt["rules_opt"],
+            "gemini": txt["gemini_opt"],
+            "bedrock": txt["bedrock_opt"],
+        }
         provider = st.selectbox(
             txt["adapter"],
-            ["regras", "gemini"],
-            format_func=lambda k: txt["rules_opt"] if k == "regras" else txt["gemini_opt"],
+            ["regras", "gemini", "bedrock"],
+            format_func=lambda k: rotulos_provider[k],
             help=txt["adapter_help"],
             key="provider_ui",
         )
@@ -179,6 +212,13 @@ def main() -> None:
             if not os.getenv("GEMINI_MODEL"):
                 st.warning(txt["gemini_missing_model"])
             st.caption(txt["gemini_env_caption"])
+        elif provider == "bedrock":
+            st.caption(
+                txt["bedrock_env_caption"].format(
+                    modelo=modelo_padrao_provider("bedrock"),
+                    regiao=os.getenv("AWS_REGION", AWS_REGION_PADRAO),
+                )
+            )
 
         st.divider()
         st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
@@ -202,14 +242,25 @@ def main() -> None:
         return
 
     # Cada rerun ganha contadores próprios: a tela nunca suja as métricas da CLI.
+    finops_sessao = st.session_state.get("finops_sessao")
+    if not isinstance(finops_sessao, ResumoFinOps):
+        finops_sessao = ResumoFinOps()
     try:
         with usar_contadores():
-            if pagina == "marina":
-                tela_marina(provider, txt, agente=usuario_atual.username)
-            else:
-                tela_rafael(
-                    provider, escuro=modo_escuro, txt=txt, agente=usuario_atual.username
-                )
+            try:
+                if pagina == "marina":
+                    tela_marina(provider, txt, agente=usuario_atual.username)
+                else:
+                    tela_rafael(
+                        provider,
+                        escuro=modo_escuro,
+                        txt=txt,
+                        agente=usuario_atual.username,
+                        finops=finops_sessao,
+                        pode_ver_finops=usuario_atual.tem_permissao("ver_finops"),
+                    )
+            finally:
+                _acumular_finops_sessao(obter_resumo_finops())
     except Exception:  # pragma: no cover - defesa contra exceção em uma tela
         logger.exception("app: tela %r lançou exceção", pagina)
         st.error(

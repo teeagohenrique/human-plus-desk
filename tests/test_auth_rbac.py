@@ -69,3 +69,27 @@ def test_seed_invalido_e_recusado(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AUTH_SEED_USUARIOS", '[{"username": "x"}]')
     with sqlite3.connect(":memory:") as conn, pytest.raises(ValueError, match="AUTH_SEED_USUARIOS"):
         garantir_schema_auth(conn)
+
+
+def test_usuario_inativo_e_bloqueado_no_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    usuario, senha = _semear(monkeypatch, papel="analista")
+    with sqlite3.connect(":memory:") as conn:
+        garantir_schema_auth(conn)
+        conn.execute("UPDATE usuarios SET ativo = 0 WHERE username = ?", (usuario,))
+        conn.commit()
+        assert autenticar_usuario(conn, usuario, senha) is None
+
+
+def test_permissoes_granulares_e_apelido_gestor(monkeypatch: pytest.MonkeyPatch) -> None:
+    usuario, senha = _semear(monkeypatch, papel="gestor")
+    with sqlite3.connect(":memory:") as conn:
+        sessao = autenticar_usuario(conn, usuario, senha)
+        assert sessao is not None
+        assert sessao.papel == "gerente"
+
+    analista = UsuarioAutenticado("ana", "Ana", "analista")
+    for perm in ("ver_fila_atendimento", "consultar_acervo", "decidir_chamado"):
+        assert analista.tem_permissao(perm) is True
+    for perm in ("ver_painel_gestao", "calibrar_ia", "reabrir_chamado", "ver_finops"):
+        assert analista.tem_permissao(perm) is False
+        assert sessao.tem_permissao(perm) is True

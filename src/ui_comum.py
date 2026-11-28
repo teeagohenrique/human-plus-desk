@@ -56,11 +56,15 @@ def fila_base(provider: str = "regras", model: str = "", txt: dict | None = None
     hist = carregar_historico(RAIZ / "data" / "historico_simulado.json")
     modelo_arg = model or None
 
-    if provider == "gemini" and _aceita_progresso(montar_fila):
+    if provider in ("gemini", "bedrock") and _aceita_progresso(montar_fila):
         total_etapas = len(chamados) * 2
         t = txt or {}
-        tpl_init = t.get("gemini_progress_init", "Montando a fila com Gemini: 0/{total}…")
-        tpl_step = t.get("gemini_progress_step", "Montando a fila com Gemini: {passo}/{total} ({etapa})")
+        if provider == "bedrock":
+            tpl_init = t.get("bedrock_progress_init", "Montando a fila com AWS Bedrock: 0/{total}…")
+            tpl_step = t.get("bedrock_progress_step", "Montando a fila com AWS Bedrock: {passo}/{total} ({etapa})")
+        else:
+            tpl_init = t.get("gemini_progress_init", "Montando a fila com Gemini: 0/{total}…")
+            tpl_step = t.get("gemini_progress_step", "Montando a fila com Gemini: {passo}/{total} ({etapa})")
         lbl_triagem = t.get("triage", "Triagem")
         lbl_sugestao = t.get("draft", "Sugestão")
         slot = st.empty()

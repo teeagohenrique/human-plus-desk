@@ -9,12 +9,12 @@ Fluxo em três etapas por chamado:
 A IA só sugere. Nada é enviado: a decisão e a resposta ficam registradas na auditoria.
 """
 import html
-import os
 
 import streamlit as st
 
 from src import acervo, auditoria, repositorio
 from src.calibracao import carregar_config
+from src.llm import modelo_padrao_provider
 from src.painel import (
     classificar_resposta,
     detalhes_supervisao,
@@ -812,7 +812,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     _retraduzir_sugestao_acervo(item, estado, txt)
     st.session_state.setdefault("cache_rascunhos", {})
     rascunho, origem = rascunho_adaptado(
-        item, leitura_registro, provider, os.getenv("GEMINI_MODEL", ""), st.session_state["cache_rascunhos"],
+        item, leitura_registro, provider, modelo_padrao_provider(provider), st.session_state["cache_rascunhos"],
     )
     texto_sugestao_ia = estado.get("sugestao_acervo") or rascunho.texto
     chave_sugestao = f"sug_ui_{item.id}_{leitura_registro or 'base'}"
@@ -898,7 +898,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
 # ---------------------------------------------------------------- tela
 
 def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
-    itens = fila_base(provider, os.getenv("GEMINI_MODEL", ""), txt=txt)
+    itens = fila_base(provider, modelo_padrao_provider(provider), txt=txt)
     estado_db = repositorio.estado(repositorio.DATASET_FILA)
     feitos = repositorio.ids_concluidos(repositorio.DATASET_FILA)
     fila_completa = [i for i in itens if i.id not in feitos]

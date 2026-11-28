@@ -218,3 +218,37 @@ def test_app_analista_nao_recebe_opcao_de_gestao(itens_regras):
         assert rf.raw_value in list(rf.options)
 
 
+def test_app_bloqueia_sem_sessao_e_recusa_login_invalido(itens_regras):
+    with _app(itens_regras) as (at, _):
+        del at.session_state["usuario_logado"]
+        with (
+            patch("src.repositorio.conectar"),
+            patch("src.auth.autenticar_usuario", return_value=None),
+        ):
+            at.run(timeout=10)
+            assert not at.exception
+            assert TXT["title_marina"] not in [titulo.value for titulo in at.title]
+
+            at.text_input(key="login_usuario").set_value("invalido")
+            at.text_input(key="login_senha").set_value("errada")
+            at.button[0].click().run()
+
+            assert not at.exception
+            assert "usuario_logado" not in at.session_state
+            assert any("Credenciais inválidas" in erro.value for erro in at.error)
+
+
+def test_app_seleciona_bedrock_e_preserva_na_troca_de_idioma(itens_regras):
+    with _app(itens_regras) as (at, _):
+        at.run(timeout=10)
+        at.selectbox(key="provider_ui").set_value("bedrock").run()
+        assert not at.exception
+        assert at.session_state["provider_ui"] == "bedrock"
+        assert any("Nova Micro" in cap.value for cap in at.caption)
+
+        at.button(key="set_lang_en").click().run()
+        assert not at.exception
+        assert at.session_state["provider_ui"] == "bedrock"
+        assert at.selectbox(key="provider_ui").proto.raw_value == I18N["EN"]["bedrock_opt"]
+
+

@@ -96,3 +96,44 @@ def test_rafael_auditoria_exibe_evento_com_agente_e_data(eventos_regras, itens_r
         textos = [bloco.value for bloco in at.markdown]
         assert any(chamado_id in texto for texto in textos)
         assert any("Marina" in texto for texto in textos)
+
+
+def test_rafael_exibe_kpis_finops_quando_ha_consumo_na_sessao(eventos_regras, itens_regras):
+    script_finops = """
+from src.finops import ResumoFinOps
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+
+resumo = ResumoFinOps(
+    chamadas=2,
+    tokens_entrada=590,
+    tokens_saida=165,
+    custo_usd=0.00004375,
+    hits_cache=1,
+    fallbacks=0,
+)
+tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
+"""
+    with ExitStack() as pilha:
+        pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos_regras))
+        pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
+        pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
+        pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+        pilha.enter_context(
+            patch(
+                "src.ui_rafael.carregar_config",
+                return_value={"ativas": list(LEITURAS), "aprovacoes": []},
+            )
+        )
+        at = AppTest.from_string(script_finops)
+        at.run(timeout=10)
+
+    assert not at.exception
+    rotulos_metricas = [m.label for m in at.metric]
+    assert TXT["finops_kpi_tokens"] in rotulos_metricas
+    assert TXT["finops_kpi_cost"] in rotulos_metricas
+    assert TXT["finops_kpi_savings"] in rotulos_metricas
+    valores = {m.label: m.value for m in at.metric}
+    assert valores[TXT["finops_kpi_tokens"]] == "755"
+    assert valores[TXT["finops_kpi_cost"]] == "$0.000044"
+    assert valores[TXT["finops_kpi_savings"]] == "1"
