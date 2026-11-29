@@ -45,6 +45,8 @@ docs/
 _revisoes/
 *.md
 rodar_comparativo.ps1
+tests/
+*.pdf
 
 # Banco local e backups (reforço: podem conter texto dos chamados)
 human_desk.db*
