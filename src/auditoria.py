@@ -14,6 +14,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from src.mascara import mascarar_campos_livres
+
 logger = logging.getLogger(__name__)
 _TRAVA_JSONL = threading.Lock()
 
@@ -50,14 +52,14 @@ class Evento(BaseModel):
 
 def registrar(caminho: Path, chamado_id: str, agente: str, saida: dict,
               decisao: Decisao = "pendente", texto_final: str | None = None) -> None:
-    evento = {
+    evento = mascarar_campos_livres({
         "quando": datetime.now(UTC).isoformat(),
         "chamado_id": chamado_id,
         "agente": agente,
         "saida": saida,
         "decisao_analista": decisao,
         "texto_final": texto_final,
-    }
+    })
     logger.info(
         "auditoria: registrar chamado=%s agente=%s saida=%d decisao=%s",
         chamado_id,
@@ -73,6 +75,7 @@ def registrar(caminho: Path, chamado_id: str, agente: str, saida: dict,
 
 def registrar_payload(caminho: Path, evento: dict) -> bool:
     """Acrescenta um evento preparado pelo SQLite uma única vez, usando seu ID estável."""
+    evento = mascarar_campos_livres(evento)
     evento_id = evento.get("evento_db_id")
     if evento_id is None:
         raise ValueError("evento_db_id é obrigatório para exportação idempotente")

@@ -15,7 +15,20 @@ htmlcov/
 .env
 .env.*
 
+# Logs, banco e backups locais (podem conter texto dos chamados)
+data/*.jsonl
+*.db
+*.db-wal
+*.db-shm
+data/_backup/*.db
+data/_backup/*.db-wal
+data/_backup/*.db-shm
+**/*.db
+**/*.db-wal
+**/*.db-shm
+
 # Estudo/conserto (fora da imagem)
+HANDOFF.md
 _revisoes/
 
 # Sistema

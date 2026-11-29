@@ -23,7 +23,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from src.mascara import mascarar
+from src.mascara import mascarar, mascarar_campos_livres, mascarar_texto_livre
 from src.triagem import triar
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -145,9 +145,9 @@ def _reconciliar_respostas(conn: sqlite3.Connection, concluidos: set[str]) -> No
                 )
                 continue
             cid = reg.get("chamado_id")
-            texto = (reg.get("texto_final") or "").strip()
+            texto = mascarar_texto_livre((reg.get("texto_final") or "").strip())
             if cid in concluidos and texto:
-                por_id[cid] = reg
+                por_id[cid] = {**reg, "texto_final": texto}
 
     for row in pendentes_texto:
         cid = row["id"]
@@ -217,9 +217,10 @@ def _inserir_evento(
             acao,
             agente,
             _agora(),
-            json.dumps(detalhes or {}, ensure_ascii=False),
+            json.dumps(mascarar_campos_livres(detalhes or {}), ensure_ascii=False),
             0 if payload_auditoria is not None else 1,
-            json.dumps(payload_auditoria, ensure_ascii=False) if payload_auditoria is not None else None,
+            json.dumps(mascarar_campos_livres(payload_auditoria), ensure_ascii=False)
+            if payload_auditoria is not None else None,
         ),
     )
     return int(cursor.lastrowid or 0)
@@ -260,6 +261,7 @@ def registrar_decisao(chamado_id: str, decisao: str, texto_final: str | None,
     """
     if decisao not in DECISOES:
         raise ValueError(f"decisão inválida: {decisao}")
+    texto_final = mascarar_texto_livre(texto_final)
     with closing(conectar(caminho)) as conn, conn:
         anterior = conn.execute(
             "SELECT status, resposta_final, resolvido_por, resolvido_em "
@@ -346,7 +348,7 @@ def exportar_auditoria_pendente(
             ).fetchall()
             for evento in pendentes:
                 try:
-                    payload = json.loads(evento["payload_auditoria"] or "{}")
+                    payload = mascarar_campos_livres(json.loads(evento["payload_auditoria"] or "{}"))
                     if not isinstance(payload, dict):
                         raise ValueError("payload de auditoria deve ser um objeto")
                     registro = {
