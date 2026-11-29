@@ -58,6 +58,10 @@ class Config:
                 raise RuntimeError(
                     "APP_ENV=producao e AWS_ACCESS_KEY_ID contém placeholder de exemplo."
                 )
+            if os.getenv("AWS_SECRET_ACCESS_KEY", "").strip() == PLACEHOLDER_CHAVE:
+                raise RuntimeError(
+                    "APP_ENV=producao e AWS_SECRET_ACCESS_KEY contém placeholder de exemplo."
+                )
 
 
 def carregar_env(caminho: Path) -> None:
