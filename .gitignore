@@ -26,6 +26,11 @@ human_desk.db
 human_desk.db-wal
 human_desk.db-shm
 
+# Backups locais (podem conter texto dos chamados)
+data/_backup/*.db
+data/_backup/*.db-wal
+data/_backup/*.db-shm
+
 # Arquivos do sistema
 Thumbs.db
 .DS_Store
