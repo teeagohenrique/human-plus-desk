@@ -225,14 +225,22 @@ def payload_decisao(
     urgencia_automatica: bool = False,
     origem_triagem: str | None = None,
     origem_rascunho: str | None = None,
+    *,
+    usuario: str,
 ) -> dict:
-    """Cria payload estável para o outbox de auditoria da decisão humana."""
+    """Cria payload estável para o outbox de auditoria da decisão humana.
+
+    `agente` permanece `"analista"` (papel do evento) porque três filtros de
+    domínio dependem desse literal; `usuario` registra quem decidiu, sem
+    alterar os filtros nem os logs antigos.
+    """
     if decisao not in DECISOES:
         raise ValueError(f"decisão inválida: {decisao}")
     if urgencia_analista is not None and urgencia_analista not in ORDEM_URGENCIA:
         raise ValueError(f"urgência inválida: {urgencia_analista}")
     return {
         "agente": "analista",
+        "usuario": usuario,
         "saida": {
             "urgencia": item.triagem.urgencia,
             "intencao": item.triagem.intencao,
@@ -254,10 +262,16 @@ def payload_decisao(
 def registrar_decisao(log: Path, item: ItemFila, decisao: str, texto_final: str | None,
                       leitura: str | None = None, leitura_livre: str | None = None,
                       urgencia_analista: str | None = None, urgencia_automatica: bool = False,
-                      origem_triagem: str | None = None, origem_rascunho: str | None = None) -> None:
+                      origem_triagem: str | None = None, origem_rascunho: str | None = None,
+                      usuario: str = "analista") -> None:
+    """Registra a decisão; chamadas legadas sem usuário usam o papel como valor.
+
+    A tela Marina passa o username autenticado. O default só preserva o contrato
+    de quem chamava esta função antes do campo `usuario` existir.
+    """
     payload = payload_decisao(
         item, decisao, texto_final, leitura, leitura_livre, urgencia_analista,
-        urgencia_automatica, origem_triagem, origem_rascunho,
+        urgencia_automatica, origem_triagem, origem_rascunho, usuario=usuario,
     )
     auditoria.registrar(
         log,
