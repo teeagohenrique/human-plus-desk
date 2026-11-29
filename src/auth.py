@@ -30,21 +30,10 @@ ITERACOES_PBKDF2 = 120_000
 PAPEL_VALIDO = ("analista", "gerente", "admin")
 _APELIDOS_PAPEL = {"gestor": "gerente"}
 
-# Nomes de permissão reusados de `src/seguranca.py:55-59`.
+# Níveis macro reusados de `src/seguranca.py`; os nomes granulares vivem lá.
 PERMISSAO_ATENDIMENTO = "leitura"
 PERMISSAO_DECISAO = "edicao"
 PERMISSAO_GESTAO = "geracao"
-
-# Permissões granulares de negócio mapeadas sobre os níveis canônicos de `src/seguranca.py`.
-PERMISSOES_GRANULARES: dict[str, str] = {
-    "ver_fila_atendimento": PERMISSAO_ATENDIMENTO,
-    "consultar_acervo": PERMISSAO_ATENDIMENTO,
-    "decidir_chamado": PERMISSAO_DECISAO,
-    "ver_painel_gestao": PERMISSAO_GESTAO,
-    "calibrar_ia": PERMISSAO_GESTAO,
-    "reabrir_chamado": PERMISSAO_GESTAO,
-    "ver_finops": PERMISSAO_GESTAO,
-}
 
 
 @dataclass(frozen=True)
@@ -57,9 +46,8 @@ class UsuarioAutenticado:
 
     def tem_permissao(self, permissao: str) -> bool:
         """Delega a decisão a `seguranca.verificar_permissao` (macro ou granular)."""
-        permissao_canonica = PERMISSOES_GRANULARES.get(permissao, permissao)
         try:
-            seguranca.verificar_permissao(self.papel, self.papel, {permissao_canonica})
+            seguranca.verificar_permissao(self.papel, self.papel, {permissao})
         except PermissionError:
             return False
         return True
