@@ -21,12 +21,12 @@ htmlcov/
 data/*.jsonl
 *.log
 
-# Banco SQLite local (recriado pelo seed na primeira execução)
-human_desk.db
-human_desk.db-wal
-human_desk.db-shm
+# Banco SQLite local e seus arquivos temporários
+*.db
+*.db-wal
+*.db-shm
 
-# Backups locais (podem conter texto dos chamados)
+# Backups locais do banco (podem conter texto dos chamados)
 data/_backup/*.db
 data/_backup/*.db-wal
 data/_backup/*.db-shm
