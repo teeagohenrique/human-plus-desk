@@ -154,6 +154,7 @@ Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git; 
 * **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36); ainda não há benchmark executado em nuvem sobre o lote ampliado de 50 casos (nem para Bedrock).
 * **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada; antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
 * **Escopo ético:** o sistema analisa apenas sinais textuais, nunca diagnostica nem rotula pessoas. Áudio transcrito permanece em fase futura planejada (`docs/audio-transcricao-futura.md`), sem análise de emoção na voz.
+* **Máscara por formato, com exageros aceitos:** a máscara prioriza não vazar e não valida dígitos verificadores de CPF/CNPJ. Isso faz com que identificadores comuns sejam mascarados como dados pessoais — decisão aceita pelo dono do projeto dentro do princípio "prefere mascarar demais a vazar". Casos verificados localmente: `sala 3456-7890 reservada` vira `sala [TELEFONE] reservada`; `Estrada Real 5 km` vira `[ENDERECO] km`; `Chamado 20261129123456` vira `Chamado [CNPJ]`. `[Fonte: saída local de mascarar() em src/mascara.py e testes em tests/test_mascara_formatos_br.py]`
 
 ---
 
