@@ -2,26 +2,43 @@
 
 [![CI](https://github.com/teeagohenrique/human-plus-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/teeagohenrique/human-plus-desk/actions/workflows/ci.yml)
 
-Assistente de service desk em Python e Streamlit que apoia a triagem, percepção contextual e redação empática de chamados com **governança LGPD (*fail-closed*)**, **controle humano obrigatório (*Human-in-the-Loop*)**, **autenticação RBAC granular**, **roteamento Multi-Provider com FinOps** e **Detector de Drift (PSI) + Curadoria Ativa**.
+Assistente de service desk em Python e Streamlit para apoiar triagem, percepção contextual e redação empática de chamados. A arquitetura combina governança LGPD em modo `fail-closed`, controle humano obrigatório, autenticação RBAC granular, roteamento multi-provider com FinOps e detecção de drift (PSI) com curadoria ativa.
 
-> **Princípio fundamental:** A IA apenas sugere, explica com evidência literal e registra. Quem decide e envia é sempre a analista.
+> **Princípio fundamental:** a IA apenas sugere, explica com evidência literal e registra. Quem decide e envia é sempre a analista.
 
 ---
 
 ## Visão Geral e Pilares Arquiteturais
 
-* **Governança LGPD (*Fail-Closed*):** Mascaramento offline de CPF, CNPJ, e-mail, telefone e nomes próprios (`src/mascara.py`, `src/ner_local.py`) via regex, heurísticas e NER local (`Presidio` + `spaCy` `pt_core_news_sm`) antes de qualquer processamento externo. Se o NER local falhar, a trava *fail-closed* bloqueia o envio para nuvem (`mascara_incompleta`) e mantém a execução em regras locais.
-* **Humano no Controle (*Human-in-the-Loop*):** Urgência sem pré-seleção na interface, campos críticos travados entre `[colchetes]` pelos guardrails OARS (`src/redator.py`) e decisão final 100% humana auditada (`src/ui_marina.py`, `app.py`).
-* **Autenticação & RBAC Granular (`src/auth.py`, `src/seguranca.py`):** Login local *fail-closed* em SQLite com `PBKDF2-HMAC-SHA256` (`120_000` iterações), `salt` aleatório por usuário e `hmac.compare_digest` (100% stdlib). Permissões granulares (`ver_fila_atendimento`, `consultar_acervo`, `decidir_chamado`, `ver_painel_gestao`, `calibrar_ia`, `reabrir_chamado`, `ver_finops`) mapeadas sobre os papéis `analista`, `gerente` e `admin`, registrando o `username` autenticado na auditoria.
-* **Cascata Multi-Provider & Resiliência (`src/llm.py`):**
-  1. **Ganchos de Cache Injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn` para reutilizar respostas validadas a custo `US$ 0.00` sem acoplar banco vetorial pesado; no Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
-  2. **Camada Local (`regras`):** Execução 100% determinística, offline e gratuita por padrão.
-  3. **Camada Nuvem (`gemini` / `bedrock`):** Suporte ao **Google Gemini** (com *pacer* de 4,6 s para cota gratuita e *backoff* 429/503) e **AWS Bedrock** (Converse API com *lazy import* de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais), sempre com **fallback determinístico automático** em caso de erro.
-* **FinOps, Detector de Drift (PSI) & Curadoria Ativa (`src/finops.py`, `src/drift_curadoria.py`, `src/ui_rafael.py`):**
-  * Monitoramento acumulado por sessão de tokens de entrada/saída, custo estimado em USD e economia por cache/fallback, protegido por `ver_finops`.
-  * Cálculo estatístico em Python puro de **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e intervenção na resposta.
-  * Exportação de dataset de **Curadoria Ativa** em `.jsonl` duplamente mascarado pela trava LGPD (`src/mascara.py`), excluindo dados simulados por padrão e protegida por `calibrar_ia`.
-* **Engenharia Verificada & Quality Gate:** **317 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), tipagem estática verificada com `mypy` (com `--ignore-missing-imports` para dependências sem stubs), lint (`ruff`), `pip-audit` e CI no GitHub Actions.
+### Governança LGPD (`fail-closed`)
+
+A máscara roda offline em `src/mascara.py` e `src/ner_local.py`, combinando regex, heurísticas e NER local (Presidio + spaCy `pt_core_news_sm`) antes de qualquer processamento externo. Se o NER falhar, a trava `fail-closed` bloqueia o envio para a nuvem (`mascara_incompleta`) e mantém a execução em regras locais.
+
+### Humano no controle (`human-in-the-loop`)
+
+A urgência não vem pré-selecionada na interface. Os campos críticos ficam travados entre `[colchetes]` pelos guardrails OARS (`src/redator.py`), e a decisão final é 100% humana e auditada (`src/ui_marina.py`, `app.py`).
+
+### Autenticação e RBAC granular
+
+`src/auth.py` e `src/seguranca.py` implementam login local `fail-closed` em SQLite com `PBKDF2-HMAC-SHA256` (`120_000` iterações), `salt` aleatório por usuário e `hmac.compare_digest`, usando apenas a biblioteca padrão. As permissões granulares — `ver_fila_atendimento`, `consultar_acervo`, `decidir_chamado`, `ver_painel_gestao`, `calibrar_ia`, `reabrir_chamado` e `ver_finops` — são mapeadas sobre os papéis `analista`, `gerente` e `admin`, e o `username` autenticado é registrado na auditoria.
+
+### Roteamento multi-provider (`src/llm.py`)
+
+1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas a custo `US$ 0.00` sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
+2. **Camada local (`regras`):** execução determinística, offline e gratuita por padrão.
+3. **Camadas em nuvem (`gemini` e `bedrock`):** Google Gemini com *pacer* de 4,6 s para a cota gratuita e *backoff* em 429/503; AWS Bedrock via Converse API, com importação tardia de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais. Falhas geram fallback determinístico automático.
+
+### FinOps, drift (PSI) e curadoria ativa
+
+`src/finops.py`, `src/drift_curadoria.py` e `src/ui_rafael.py` concentram:
+
+- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD e economia por cache ou fallback, protegido por `ver_finops`;
+- cálculo estatístico em Python puro do **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e de intervenção na resposta;
+- exportação de dataset de curadoria ativa em `.jsonl`, duplamente mascarado pela trava LGPD (`src/mascara.py`), com exclusão de dados simulados por padrão e acesso protegido por `calibrar_ia`.
+
+### Engenharia verificada
+
+A suíte atual reúne **349 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
 
 ---
 
@@ -81,7 +98,7 @@ human-plus-desk/
 │   ├── adr/                   # Architectural Decision Records (ADRs 001 a 004)
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 317 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
+└── tests/                     # 349 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
 ```
 
 ---
@@ -114,21 +131,21 @@ python -m src.main --avaliar data/chamados_validacao_independente.json --provide
 streamlit run app.py
 ```
 
-### Configuração de Ambiente e Autenticação (*Fail-Closed*)
+### Configuração de ambiente e autenticação (`fail-closed`)
 
-Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git; nunca commite chaves ou senhas reais):
+Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo Git; nunca commite chaves ou senhas reais.
 
-* **Login local (`AUTH_SEED_USUARIOS`):** nenhuma conta ou senha fica fixa no código. Sem `AUTH_SEED_USUARIOS` definido no `.env`, nenhuma conta é criada e o login permanece fechado (*fail-closed*). Defina uma lista JSON de usuários com `username`, `nome_exibicao`, `papel` (`analista`, `gerente` ou `admin`; `gestor` é aceito como apelido de `gerente`) e `senha` conforme o modelo em `.env.example`.
+* **Login local (`AUTH_SEED_USUARIOS`):** nenhuma conta ou senha fica fixa no código. Sem `AUTH_SEED_USUARIOS` definido no `.env`, nenhuma conta é criada e o login permanece fechado (`fail-closed`). Defina uma lista JSON de usuários com `username`, `nome_exibicao`, `papel` (`analista`, `gerente` ou `admin`; `gestor` é aceito como apelido de `gerente`) e `senha`, conforme o modelo em `.env.example`.
 * **Google Gemini:** defina `GEMINI_API_KEY` e `GEMINI_MODEL`. Sem chave, o sistema permanece em `regras`.
-* **AWS Bedrock:** defina `LLM_PROVIDER=bedrock` (ou selecione na interface), `AWS_REGION` e `BEDROCK_MODEL_ID`. Em desenvolvimento, a interface exibe `us-east-1` e `amazon.nova-micro-v1:0` apenas como referência; em `APP_ENV=producao` ambos são obrigatórios e a ausência fecha o processo (*fail-closed*). Em produção na AWS, recomenda-se IAM Role sem chaves estáticas no `.env`.
+* **AWS Bedrock:** defina `LLM_PROVIDER=bedrock` (ou selecione na interface), `AWS_REGION` e `BEDROCK_MODEL_ID`. Em desenvolvimento, a interface exibe `us-east-1` e `amazon.nova-micro-v1:0` apenas como referência. Em `APP_ENV=producao`, ambos são obrigatórios e a ausência fecha o processo (`fail-closed`). Em produção na AWS, recomenda-se IAM Role sem chaves estáticas no `.env`.
 
 ---
 
 ## Benchmark de Validação (50 Chamados Sintéticos)
 
-`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais + V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Todos os dados são fictícios e os resultados são exploratórios.
+`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Todos os dados são fictícios e os resultados são exploratórios.
 
-**Baseline atual verificada para o motor de regras (50 chamados):**
+**Baseline verificado para o motor de regras (50 chamados):**
 
 | Métrica | Regras (offline) | Resultado |
 |---|---:|---:|
@@ -150,10 +167,11 @@ Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git; 
 
 ## Limites Honestos desta Versão
 
-* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk; métricas em amostra sintética não substituem validação em produção.
-* **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36); ainda não há benchmark executado em nuvem sobre o lote ampliado de 50 casos (nem para Bedrock).
-* **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada; antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
+* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk. Métricas em amostra sintética não substituem validação em produção.
+* **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36). Ainda não há benchmark em nuvem sobre o lote ampliado de 50 casos, nem para Bedrock.
+* **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada. Antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
 * **Escopo ético:** o sistema analisa apenas sinais textuais, nunca diagnostica nem rotula pessoas. Áudio transcrito permanece em fase futura planejada (`docs/audio-transcricao-futura.md`), sem análise de emoção na voz.
+* **Máscara por formato, com exageros aceitos:** a máscara prioriza não vazar e não valida dígitos verificadores de CPF/CNPJ. Como consequência, identificadores comuns podem ser mascarados como dados pessoais — decisão aceita pelo dono do projeto no espírito de "prefere mascarar demais a vazar". Casos verificados localmente: `sala 3456-7890 reservada` vira `sala [TELEFONE] reservada`; `Estrada Real 5 km` vira `[ENDERECO] km`; `Chamado 20261129123456` vira `Chamado [CNPJ]`. `[Fonte: saída local de mascarar() em src/mascara.py e testes em tests/test_mascara_formatos_br.py]`
 
 ---
 

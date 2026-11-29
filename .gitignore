@@ -22,16 +22,23 @@ htmlcov/
 data/*.jsonl
 *.log
 
-# Banco SQLite local (recriado pelo seed na primeira execução)
-human_desk.db
-human_desk.db-wal
-human_desk.db-shm
+# Banco SQLite local e seus arquivos temporários
+*.db
+*.db-wal
+*.db-shm
+
+# Backups locais do banco (podem conter texto dos chamados)
+data/_backup/*.db
+data/_backup/*.db-wal
+data/_backup/*.db-shm
 
 # Arquivos do sistema
 Thumbs.db
 .DS_Store
 
 # Notas de estudo, revisões e roteiros locais (fora do pacote de código)
+# Histórico de trabalho local, não publicado
+HANDOFF.md
 _revisoes/
 *_Roteiro_Apresentacao*
 !2026-11-23_Human_Plus_Desk_Roteiro_Apresentacao.md

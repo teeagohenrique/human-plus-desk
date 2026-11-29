@@ -42,3 +42,39 @@ def test_reter_logs_remove_antigas_e_preserva_recentes(tmp_path):
     linhas = [linha for linha in log.read_text(encoding="utf-8").splitlines() if linha]
     assert len(linhas) == 1
     assert "recente" in linhas[0]
+
+
+def _log_com_tres_idades(tmp_path):
+    log = tmp_path / "auditoria.jsonl"
+    agora = datetime.now(UTC)
+    idades = [48, 2, 0]
+    log.write_text(
+        "".join(
+            '{"quando": "' + (agora - timedelta(hours=idade)).isoformat()
+            + '", "chamado_id": "h' + str(idade) + '"}\n'
+            for idade in idades
+        ),
+        encoding="utf-8",
+    )
+    return log
+
+
+def test_reter_logs_aceita_nome_corrigido(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPPORT_RETAENCIAO_HORAS", raising=False)
+    monkeypatch.setenv("SUPPORT_RETENCAO_HORAS", "1")
+
+    assert seguranca.reter_logs(_log_com_tres_idades(tmp_path)) == 2
+
+
+def test_reter_logs_aceita_nome_antigo_temporariamente(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPPORT_RETENCAO_HORAS", raising=False)
+    monkeypatch.setenv("SUPPORT_RETAENCIAO_HORAS", "1")
+
+    assert seguranca.reter_logs(_log_com_tres_idades(tmp_path)) == 2
+
+
+def test_reter_logs_prefere_nome_corrigido_quando_ambos_existem(monkeypatch, tmp_path):
+    monkeypatch.setenv("SUPPORT_RETENCAO_HORAS", "1")
+    monkeypatch.setenv("SUPPORT_RETAENCIAO_HORAS", "24")
+
+    assert seguranca.reter_logs(_log_com_tres_idades(tmp_path)) == 2

@@ -3,8 +3,9 @@
 Regras de negócio (decisão do projeto):
 - `SUPPORT_ALLOW_ALL` (default: false): autoriza todas as requisições apenas
   fora de produção. Com `APP_ENV=producao`, a configuração é recusada.
-- `SUPPORT_RETAENCIAO_HORAS`: período de retenção dos logs de auditoria;
-  padrão 24h, configurável para 30 dias em homologação.
+- `SUPPORT_RETENCAO_HORAS`: período de retenção dos logs de auditoria;
+  padrão 24h em produção e 30*24h em homologação. O nome antigo
+  `SUPPORT_RETAENCIAO_HORAS` continua aceito temporariamente, com aviso.
 """
 
 import json
@@ -76,7 +77,7 @@ def reter_logs(logs_path: Path, horas: int | None = None) -> int:
 
     Args:
         logs_path: Caminho do arquivo de auditoria (ex.: data/auditoria.jsonl).
-        horas: Quantidade de horas de retenção. Padrão: `SUPPORT_RETAENCIAO_HORAS`
+        horas: Quantidade de horas de retenção. Padrão: `SUPPORT_RETENCAO_HORAS`
                ou `RETENCAO_HORAS_PADRAO` (24h); homologação pode usar 30*24.
 
     Returns:
@@ -91,7 +92,15 @@ def reter_logs(logs_path: Path, horas: int | None = None) -> int:
 
     # Remove linhas antigas e mantém apenas as *horas* recentes
     if horas is None:
-        horas = int(os.getenv("SUPPORT_RETAENCIAO_HORAS", str(RETENCAO_HORAS_PADRAO)))
+        configurado = os.getenv("SUPPORT_RETENCAO_HORAS", "").strip()
+        if not configurado:
+            legado = os.getenv("SUPPORT_RETAENCIAO_HORAS", "").strip()
+            if legado:
+                logger.warning(
+                    "seguranca: SUPPORT_RETAENCIAO_HORAS é obsoleto; use SUPPORT_RETENCAO_HORAS"
+                )
+                configurado = legado
+        horas = int(configurado or str(RETENCAO_HORAS_PADRAO))
     limite = datetime.now(UTC) - timedelta(hours=horas)
     linhas_manter = []
     total_linhas = 0
