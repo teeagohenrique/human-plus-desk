@@ -6,7 +6,8 @@ Guardrail (função `validar_rascunho`): bloqueia
   1. prazo/compromisso prometido pela IA (a analista preenche);
   2. rótulo sobre a pessoa ("você está nervoso");
   3. números/fatos que não estão no chamado;
-  4. dado pessoal sem máscara.
+  4. dado pessoal sem máscara;
+  5. máscara incompleta quando o NER local não completou (fail-closed).
 """
 from __future__ import annotations
 
@@ -86,7 +87,10 @@ def validar_rascunho(texto: str, chamado_mascarado: str) -> tuple[bool, str]:
     estranhos = [n for n in re.findall(r"\d+", sem_pend) if n not in nums_chamado]
     if estranhos:
         return False, f"Números que não constam no chamado: {estranhos}."
-    if mascarar(sem_pend).tipos_encontrados:
+    resultado = mascarar(sem_pend)
+    if not resultado.ner_disponivel:
+        return False, "Não foi possível confirmar a máscara de dados pessoais (NER indisponível)."
+    if resultado.tipos_encontrados:
         return False, "Há dado pessoal sem máscara."
     return True, texto
 
