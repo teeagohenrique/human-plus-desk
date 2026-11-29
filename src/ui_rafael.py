@@ -36,6 +36,7 @@ from src.ui_comum import (
     DESTAQUE_ROXO,
     LOG,
     LOG_SIM,
+    dados_simulados_supervisao,
     estilizar_grafico,
     fila_base,
     formatar_data_hora,
@@ -324,6 +325,11 @@ def _expander_auditoria(txt: dict, agente: str) -> None:
             }
             alvo = st.selectbox(
                 txt["db_reopen_select"], list(rotulos), format_func=lambda cid: rotulos[cid], key="db_reopen_alvo"
+            )
+            ident = dados_simulados_supervisao(alvo)
+            st.caption(
+                f"**{txt['rafael_ident_title']}** "
+                f"{ident['nome']} · {ident['empresa']} · {ident['funcao']} · {ident['matricula']}"
             )
             texto_rafael = resolver_arroba_rafael(alvo, finalizados[alvo].get("resposta_final"))
             if texto_rafael:

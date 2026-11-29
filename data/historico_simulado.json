@@ -8,6 +8,9 @@
     "C06": [
       {"chamado_id": "H3", "texto_mascarado": "A VPN caiu ontem.", "dias_atras": 1}
     ],
+    "C09": [
+      {"chamado_id": "H6", "texto_mascarado": "O atendimento foi péssimo e a VPN não foi resolvida.", "dias_atras": 4}
+    ],
     "C11": [
       {"chamado_id": "H4", "texto_mascarado": "O e-mail não abre.", "dias_atras": 9},
       {"chamado_id": "H5", "texto_mascarado": "Erro ao abrir o e-mail.", "dias_atras": 12}

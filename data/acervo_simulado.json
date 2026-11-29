@@ -732,24 +732,24 @@
         },
         {
           "id": "M05-T02",
-          "titulo": "Alterar endereço de cobrança",
+          "titulo": "Alterar assinatura de e-mail",
           "intencoes": [
             "duvida"
           ],
-          "problema": "O cliente quer alterar o endereço de cobrança e não sabe se é possível fazer isso pelo próprio portal.",
+          "problema": "O cliente não encontra onde alterar a assinatura do e-mail e quer saber se é possível fazer isso pelo portal.",
           "palavras_chave": [
-            "endereço",
-            "cobrança",
+            "assinatura",
+            "e-mail",
             "alterar",
             "mudar",
-            "cadastro",
+            "configuração",
             "portal"
           ],
-          "solucao_provisoria": "formulário de atualização cadastral disponível no portal",
+          "solucao_provisoria": "formulário de assinatura no portal de e-mail, se o perfil do cliente tiver permissão",
           "passos": [
-            "Informar o caminho: área do cliente, dados cadastrais, endereço de cobrança.",
-            "Explicar que a alteração pode precisar de confirmação pelo responsável financeiro.",
-            "Se a opção não estiver disponível ao perfil do cliente, abrir solicitação de atualização cadastral.",
+            "Informar o caminho: área do cliente, preferências de e-mail, assinatura.",
+            "Explicar que a alteração pode exigir permissão do perfil ou aprovação do responsável pelo e-mail corporativo.",
+            "Se a opção não estiver disponível, abrir solicitação de alteração de assinatura ao time de e-mail.",
             "Confirmar com o cliente se a dúvida foi resolvida."
           ],
           "tabela_tempo": [
@@ -772,26 +772,26 @@
         },
         {
           "id": "M05-T03",
-          "titulo": "Segunda via de fatura ou boleto",
+          "titulo": "Não consigo anexar arquivo no portal",
           "intencoes": [
             "duvida",
             "solicitacao"
           ],
-          "problema": "O cliente precisa da segunda via de uma fatura ou boleto e não a encontra no portal.",
+          "problema": "O cliente não consegue anexar um arquivo a um formulário do portal e não sabe quais formatos são aceitos.",
           "palavras_chave": [
-            "segunda via",
-            "fatura",
-            "boleto",
-            "cobrança",
-            "pagamento",
-            "vencimento"
+            "anexar",
+            "anexo",
+            "upload",
+            "arquivo",
+            "formulário",
+            "portal"
           ],
-          "solucao_provisoria": "área de faturas do portal, com a opção de gerar segunda via",
+          "solucao_provisoria": "verificar o formato e o tamanho do arquivo antes de reenviar pelo portal",
           "passos": [
-            "Confirmar a competência (mês) da fatura e o CNPJ ou cadastro do cliente.",
-            "Informar o caminho: área do cliente, faturas, gerar segunda via.",
-            "Se a fatura não aparecer, abrir solicitação ao financeiro para emissão manual.",
-            "Orientar a conferir a data de vencimento exibida no documento."
+            "Confirmar o formato e o tamanho do arquivo aceitos pelo portal.",
+            "Pedir para renomear o arquivo sem acentos ou caracteres especiais e tentar novamente.",
+            "Se o erro persistir, orientar a tentar outro navegador e registrar o erro exibido.",
+            "Abrir solicitação ao time do portal com a tela do erro, sem pedir credenciais."
           ],
           "tabela_tempo": [
             {
@@ -813,26 +813,26 @@
         },
         {
           "id": "M05-T04",
-          "titulo": "Insatisfação recorrente e menção a cancelamento",
+          "titulo": "Insatisfação com atendimento e pedido de cancelamento do chamado",
           "intencoes": [
             "reclamacao"
           ],
-          "problema": "O cliente relata atendimento insatisfatório ou falhas não resolvidas e menciona intenção de cancelar o contrato.",
+          "problema": "O cliente relata atendimento insatisfatório, falha não resolvida e pede para cancelar o chamado e falar com um responsável.",
           "palavras_chave": [
             "cancelar",
-            "contrato",
+            "chamado",
             "péssimo",
             "pessimo",
             "ninguém resolve",
             "ninguem resolve",
             "insatisfação",
-            "reclamação"
+            "responsável"
           ],
-          "solucao_provisoria": "acompanhamento prioritário pela supervisão de relacionamento com revisão do histórico de chamados",
+          "solucao_provisoria": "acompanhamento prioritário pela supervisão de atendimento com revisão do histórico de chamados",
           "passos": [
-            "Levantar os protocolos e ocorrências anteriores associadas à conta antes do retorno.",
+            "Levantar os protocolos e ocorrências anteriores associadas ao chamado antes do retorno.",
             "Acionar o canal prioritário de supervisão de atendimento para acompanhamento dedicado do caso.",
-            "Registrar os pontos pendentes relatados sem solicitar credenciais nem prometer condições comerciais fora da alçada.",
+            "Registrar os pontos pendentes relatados sem solicitar credenciais nem prometer prazos fora da alçada.",
             "Encaminhar o consolidado do histórico à coordenação responsável para tratativa prioritária."
           ],
           "tabela_tempo": [
