@@ -3,7 +3,7 @@
 Usa apenas biblioteca padrão (`collections`, `dataclasses`, `json`, `math`) para
 calcular o Population Stability Index (PSI) e a taxa de discordância humano-IA,
 além de exportar datasets JSONL de curadoria duplamente mascarados por
-`src.mascara.mascarar`.
+`src.mascara.mascarar_texto_livre` com `exigir_ner=True`.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from src.mascara import mascarar
+from src.mascara import mascarar_texto_livre
 from src.painel import decisoes_vigentes
 
 StatusDrift = Literal["estavel", "moderado", "critico"]
@@ -175,12 +175,12 @@ def avaliar_drift(
 
 
 def _mascarar_texto_opcional(texto: str | None) -> str | None:
-    if texto is None:
-        return None
-    limpo = texto.strip()
-    if not limpo:
-        return ""
-    return mascarar(limpo).texto
+    """Mascara texto livre com trava fail-closed do NER.
+
+    Sem NER, `mascarar_texto_livre` devolve `PLACEHOLDER_OMITIDO`;
+    nenhum nome próprio segue para o JSONL.
+    """
+    return mascarar_texto_livre(texto, exigir_ner=True)
 
 
 def exportar_dataset_curadoria(
