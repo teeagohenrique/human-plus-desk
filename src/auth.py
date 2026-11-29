@@ -60,6 +60,12 @@ def _gerar_hash_senha(senha: str, salt_hex: str | None = None) -> tuple[str, str
     return derivada.hex(), salt.hex()
 
 
+# Salt e hash fixos para o PBKDF2 dummy: mesma carga das 120.000 iterações
+# quando o usuário não existe ou está inativo, fechando enumeração por tempo.
+_SALT_DUMMY = "00" * 16
+_HASH_DUMMY, _ = _gerar_hash_senha("senha-dummy", salt_hex=_SALT_DUMMY)
+
+
 def _usuarios_seed() -> list[dict[str, str]]:
     """Lê e valida `AUTH_SEED_USUARIOS`; nunca registra senhas em log."""
     bruto = os.getenv(SEED_ENV, "").strip()
@@ -138,13 +144,15 @@ def autenticar_usuario(
         (usuario,),
     ).fetchone()
     if row is None:
+        hash_calculado, _ = _gerar_hash_senha(senha, salt_hex=_SALT_DUMMY)
+        hmac.compare_digest(hash_calculado, _HASH_DUMMY)
         return None
     db_user, nome_exibicao, papel, db_hash, db_salt, ativo = row
-    if not ativo:
-        return None
 
     hash_calculado, _ = _gerar_hash_senha(senha, salt_hex=db_salt)
     if not hmac.compare_digest(hash_calculado, db_hash):
+        return None
+    if not ativo:
         return None
 
     return UsuarioAutenticado(
