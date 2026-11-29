@@ -6,10 +6,12 @@
 
 ## Estado atual
 
-* Branch `main` em `1d67f05` (merge do PR 4), com as entregas das Etapas 1, 2 e 3 (`a949477`, `d21ce48`, `87cc158`) e o escopo aprovado de service desk integrado.
+* Branch `main` em `284e1df0c2695960792d1632fb990c82d0cf1d68` (merge do PR 13), com a Etapa 1 de blindagem concluída nos PRs 5–13 e o escopo aprovado de service desk integrado.
 * **Suíte de testes:** **349 passed** (`pytest -q`).
+* **Cobertura medida localmente:** **91%** (`TOTAL 3369` declarações, `292` não cobertas), obtida com `pytest -q --cov=src --cov-report=term` sobre o estado final do código.
 * **Qualidade estática:** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **26 arquivos** (`Success: no issues found in 26 source files`).
-* **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`), autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com RBAC granular (`src/auth.py`, `src/seguranca.py`), retenção de log no startup (`app.py`) e dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`).
+* **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`) e também no guardrail do redator (`src/redator.py:89`); autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com PBKDF2 dummy contra enumeração por tempo (`src/auth.py`) e RBAC granular (`src/seguranca.py`); retenção de log no startup (`app.py`); dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`); recusa de placeholder de `AWS_SECRET_ACCESS_KEY` em produção (`src/config.py`); runtime Docker sem root, HEALTHCHECK e contexto enxuto (`Dockerfile`, `.dockerignore`).
+* **Trilha de auditoria:** `payload_decisao` mantém `"agente": "analista"` como papel do evento e acrescenta `"usuario": username` em campo separado. Os filtros de domínio que dependem do literal não foram alterados.
 * **Documentação consolidada:** `README.md` atualizado com badge de CI, diagrama Mermaid e 4 ADRs em `docs/adr/` (`001` a `004`), além de `docs/escopo.md` (escopo aprovado em 29/11/2026).
 
 ---
@@ -24,6 +26,16 @@
 | **Etapa 3 — Detector de Drift (PSI) + Curadoria Ativa** | `src/drift_curadoria.py` (100% stdlib + `src/mascara.py`), indicadores PSI e download JSONL mascarado em `src/ui_rafael.py` protegidos por `calibrar_ia`, paridade PT/EN e testes dedicados. | Commit `87cc158` · 317 testes passando. |
 | **Documentação Final** | Consolidação fiel do `README.md` + 4 ADRs em `docs/adr/001..004`. | Revisão auditada contra o código real. |
 | **Escopo service desk (PR 4)** | Três empresas fictícias com matrícula no lugar de CPF; Rafael vê nome, empresa e função, Marina não; acervo PT/EN alinhado ao service desk e histórico coerente para C09. | Merge commit `1d67f05` · 349 testes passando; `ruff`, `mypy` e CI verdes. |
+| **Etapa 1 — Blindagem final (PRs 5–13)** | Fila de PRs fechada na ordem aprovada: curadoria *fail-closed*, status, console script, RBAC com agente autenticado, timing do login, auditoria com `usuario`, guardrail do redator com `ner_disponivel`, validação de `AWS_SECRET_ACCESS_KEY` e Docker endurecido. | Merge commits `a73f1d45`, `d49afb26`, `088090fa`, `2193de9c`, `a3170b58`, `3497c18d`, `dbad150d`, `18d86a1d`, `284e1df0` · `verify pass` no CI de cada PR · 349 testes e gates locais verdes. |
+
+---
+
+## Registros de decisão e pendências
+
+* **`agente` x `usuario`:** não substituir `"agente": "analista"` pelo username. Os filtros em `src/painel.py:125`, `src/calibracao.py:47` e `src/autonomia.py:82` exigem esse literal. O username fica no campo `usuario` do payload; `Evento` aceita campos extras e o campo não entra em `_CAMPOS_LIVRES`, portanto não é corrompido pela máscara.
+* **Build Docker:** `docker build --check` não pôde ser executado neste ambiente porque o daemon Docker está indisponível (`npipe:////./pipe/dockerDesktopLinuxEngine`). O Dockerfile foi revisado manualmente; validar o build em ambiente com daemon antes de publicar a imagem.
+* **Polimento de dados sinalizado na auditoria:** revisar o encaixe em inglês dos itens `M01-T01`, `M02-T01`, `M03-T01`, `M04-T01`, `M05-T01` e `M05-T03` de `data/acervo_simulado_en.json`; revisar a persona em `C07`/`C13` e a função atribuída a Patrícia Gomes em `C09` de `data/supervisao_simulada.json`.
+* **Validação com dados reais:** benchmark Gemini/Bedrock segue bloqueado sem chave real de nuvem; o lote cego V51–V100 depende de revisão por especialista de service desk. V37–V50 já foram usados no diagnóstico e não devem servir como holdout.
 
 ---
 
@@ -32,5 +44,5 @@
 1. Revisar os rótulos V37–V50 com especialistas de service desk e executar benchmark em nuvem (Gemini e Bedrock) sobre os 50 casos.
 2. Ampliar o conjunto de validação para 100 casos com lote reservado.
 3. Antes de dados reais em produção: substituir login local por SSO/OIDC corporativo, auditar retenção e persistir telemetria FinOps em banco compartilhado.
-4. Cobertura: priorizar novos testes em `src/ui_rafael.py` (78%), `src/ui_marina.py` (84%) e `src/repositorio.py` (86%) antes de buscar aumentos na métrica global.
+4. Cobertura: a métrica global medida é **91%** (`3369/292`); priorizar novos testes em `src/ui_rafael.py` (78%), `src/ui_marina.py` (84%), `src/migracao_lgpd.py` (82%) e `src/repositorio.py` (86%) antes de buscar aumentos na métrica global.
 5. Evolução futura planejada: `docs/audio-transcricao-futura.md`.
