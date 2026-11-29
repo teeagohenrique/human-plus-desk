@@ -883,6 +883,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 item, decisao, resposta, leitura=leitura_registro,
                 leitura_livre=leitura_livre, urgencia_analista=estado["urgencia"],
                 origem_triagem=item.origem_triagem, origem_rascunho=origem,
+                usuario=agente,
             )
             repositorio.registrar_decisao(
                 item.id, decisao, resposta, agente, detalhes=pacote,
