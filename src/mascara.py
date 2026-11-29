@@ -309,21 +309,23 @@ _CAMPOS_LIVRES = {
 }
 
 
-def mascarar_campos_livres(valor: Any) -> Any:
+def mascarar_campos_livres(valor: Any, *, exigir_ner: bool = True) -> Any:
     """Mascara somente os campos livres conhecidos de um evento/payload.
 
     Percorre dicionários e listas preservando a estrutura. Qualquer chave fora
     de `_CAMPOS_LIVRES` e qualquer valor que não seja texto volta como veio.
+    `exigir_ner=False` é reservado à migração de registros antigos: preserva o
+    texto quando o NER falha, aplicando apenas regex e heurísticas.
     """
     if isinstance(valor, dict):
         mascarado: dict[Any, Any] = {}
         for chave, item in valor.items():
             if chave in _CAMPOS_LIVRES and (item is None or isinstance(item, str)):
-                mascarado[chave] = mascarar_texto_livre(item)
+                mascarado[chave] = mascarar_texto_livre(item, exigir_ner=exigir_ner)
             else:
-                mascarado[chave] = mascarar_campos_livres(item)
+                mascarado[chave] = mascarar_campos_livres(item, exigir_ner=exigir_ner)
         return mascarado
     if isinstance(valor, list):
-        return [mascarar_campos_livres(item) for item in valor]
+        return [mascarar_campos_livres(item, exigir_ner=exigir_ner) for item in valor]
     return valor
 
