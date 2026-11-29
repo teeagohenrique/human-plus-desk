@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Assistente de service desk: máscara LGPD, triage, percepção, redação guiada por IA e painel de análise."
 readme = "README.md"
 requires-python = ">=3.14"
-license = {text = "Proprietary"}
+license = "LicenseRef-Proprietary"
 authors = [{name = "Human + Desk"}]
 
 dependencies = [
