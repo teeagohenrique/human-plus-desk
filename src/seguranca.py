@@ -20,6 +20,30 @@ logger = logging.getLogger(__name__)
 Role = Literal["analista", "gerente", "admin"]
 Requester = Literal["analista", "gerente", "admin", "sistema", "externo"]
 
+# Permissões granulares de negócio: nomes de primeira classe em `seguranca.py`.
+# Antes viviam em `src/auth.py` e colapsavam ver_finops, calibrar_ia e
+# reabrir_chamado no atalho macro "geracao".
+PERMISSOES_GRANULARES: frozenset[str] = frozenset({
+    "ver_fila_atendimento",
+    "consultar_acervo",
+    "decidir_chamado",
+    "ver_painel_gestao",
+    "calibrar_ia",
+    "reabrir_chamado",
+    "ver_finops",
+})
+
+# Matriz por papel: cada nome granular é verificável por separado.
+_MATRIZ_GRANULAR: dict[Role, frozenset[str]] = {
+    "analista": frozenset({
+        "ver_fila_atendimento",
+        "consultar_acervo",
+        "decidir_chamado",
+    }),
+    "gerente": PERMISSOES_GRANULARES,
+    "admin": PERMISSOES_GRANULARES,
+}
+
 # Política de retenção: horas que um log de auditoria deve permanecer armazenado.
 RETENCAO_HORAS_PADRAO = 24  # 24h em produção; mudar para 30*24 em homologação.
 
@@ -52,16 +76,21 @@ def verificar_permissao(requerer: Requester, role: Role, permissoes: set[str] | 
     if requerer == "externo":
         raise PermissionError("acesso de 'externo' não é permitido")
 
-    # Mapeamento de permissões por papel (a definir conforme o projeto evolui).
-    padrao = {
+    # Níveis macro intactos; nomes granulares usam a matriz própria.
+    macro = {
         "analista": {"leitura", "edicao"},
         "gerente": {"leitura", "edicao", "geracao"},
         "admin": {"leitura", "edicao", "geracao", "administracao"},
     }.get(role, set())
 
-    if permissoes and not permissoes <= padrao:
+    negadas: set[str] = set()
+    if permissoes:
+        permitidas = _MATRIZ_GRANULAR.get(role, frozenset())
+        negadas = (permissoes & PERMISSOES_GRANULARES) - permitidas
+        negadas |= (permissoes - PERMISSOES_GRANULARES) - macro
+    if negadas:
         raise PermissionError(
-            f"permissao negada: {requerer} (role={role}) nao tem acesso a {permissoes - padrao}"
+            f"permissao negada: {requerer} (role={role}) nao tem acesso a {negadas}"
         )
 
     logger.debug(

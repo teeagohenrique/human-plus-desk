@@ -259,6 +259,7 @@ def main() -> None:
                         finops=finops_sessao,
                         pode_ver_finops=usuario_atual.tem_permissao("ver_finops"),
                         pode_calibrar=usuario_atual.tem_permissao("calibrar_ia"),
+                        pode_reabrir=usuario_atual.tem_permissao("reabrir_chamado"),
                     )
             finally:
                 _acumular_finops_sessao(obter_resumo_finops())

@@ -173,7 +173,9 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
     st.caption(txt["overview_caution"])
 
 
-def _aba_interpretacoes(eventos: list, usar_sim: bool, txt: dict, escuro: bool) -> None:
+def _aba_interpretacoes(
+    eventos: list, usar_sim: bool, txt: dict, escuro: bool, agente: str, pode_calibrar: bool
+) -> None:
     config = carregar_config(CONFIG)
     a = avaliar(eventos, config["ativas"])
     st.progress(
@@ -230,8 +232,10 @@ def _aba_interpretacoes(eventos: list, usar_sim: bool, txt: dict, escuro: bool) 
         st.markdown(txt["cal_proposal_line"].format(leitura=traduzir_leitura(p.leitura, txt), motivo=motivo_ui))
         if usar_sim:
             st.button(txt["cal_approve_sim"], disabled=True, key="ap_sim")
-        elif st.button(txt["cal_approve_btn"], key=f"ap_{p.leitura}", type="primary"):
-            aprovar_reducao(CONFIG, p.leitura, "Rafael", LOG)
+        elif pode_calibrar and st.button(
+            txt["cal_approve_btn"], key=f"ap_{p.leitura}", type="primary"
+        ):
+            aprovar_reducao(CONFIG, p.leitura, agente, LOG)
             st.rerun()
     st.caption(txt["cal_active_today"] + ", ".join(traduzir_leitura(k, txt) for k in config["ativas"]))
 
@@ -307,7 +311,7 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
         st.caption(txt["urg_cal_caption"])
 
 
-def _expander_auditoria(txt: dict, agente: str) -> None:
+def _expander_auditoria(txt: dict, agente: str, pode_reabrir: bool = False) -> None:
     lang = txt.get("lang_code", "PT")
     acoes = txt.get("acoes", {})
     with st.expander(txt["db_title"], expanded=False):
@@ -335,7 +339,9 @@ def _expander_auditoria(txt: dict, agente: str) -> None:
             if texto_rafael:
                 st.caption(f"**{txt['rafael_msg_title']}**")
                 st.markdown(f'<div class="msg-sent-box">{html.escape(texto_rafael)}</div>', unsafe_allow_html=True)
-            if st.button(txt["db_reopen_btn"], key="db_reopen_confirmar"):
+            if pode_reabrir and st.button(
+                txt["db_reopen_btn"], key="db_reopen_confirmar"
+            ):
                 repositorio.reabrir(alvo, agente)
                 st.toast(txt["db_reopen_done"])
                 st.rerun()
@@ -499,6 +505,7 @@ def tela_rafael(
     # Fail-closed: o chamador precisa conceder cada área explicitamente.
     pode_ver_finops: bool = False,
     pode_calibrar: bool = False,
+    pode_reabrir: bool = False,
 ) -> None:
     st.markdown(f'<span class="hpd-eyebrow">{txt["eyebrow_rafael"]}</span>', unsafe_allow_html=True)
     st.title(txt["title_rafael"])
@@ -533,12 +540,12 @@ def tela_rafael(
         with aba_geral:
             _aba_visao_geral(m, txt, escuro)
         with aba_interpretacoes:
-            _aba_interpretacoes(eventos, usar_sim, txt, escuro)
+            _aba_interpretacoes(eventos, usar_sim, txt, escuro, agente, pode_calibrar)
         with aba_urgencia:
             _aba_urgencia(eventos, txt, escuro)
 
     st.divider()
-    _expander_auditoria(txt, agente)
+    _expander_auditoria(txt, agente, pode_reabrir)
 
     if pode_ver_finops:
         st.divider()
