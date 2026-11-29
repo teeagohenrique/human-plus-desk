@@ -18,6 +18,7 @@ Para TEXTO LIVRE que será gravado (resposta final, leitura da analista), use
 """
 import logging
 import re
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -292,3 +293,37 @@ def mascarar_texto_livre(texto: str | None, *, exigir_ner: bool = True) -> str |
         logger.warning("mascarar_texto_livre: NER indisponível; texto omitido")
         return PLACEHOLDER_OMITIDO
     return resultado.texto 
+
+
+# Campos de texto livre conhecidos em eventos e payloads. Enums, ids e rótulos
+# (agente, leitura, urgencia, decisao, origem_*, confianca) ficam de fora de
+# propósito: mascará-los corromperia a trilha e a triagem.
+_CAMPOS_LIVRES = {
+    "texto_final",
+    "resposta_final",
+    "resposta_anterior",
+    "leitura_livre",
+    "rascunho_ia",
+    "trecho",
+    "hipotese",
+}
+
+
+def mascarar_campos_livres(valor: Any) -> Any:
+    """Mascara somente os campos livres conhecidos de um evento/payload.
+
+    Percorre dicionários e listas preservando a estrutura. Qualquer chave fora
+    de `_CAMPOS_LIVRES` e qualquer valor que não seja texto volta como veio.
+    """
+    if isinstance(valor, dict):
+        mascarado: dict[Any, Any] = {}
+        for chave, item in valor.items():
+            if chave in _CAMPOS_LIVRES and (item is None or isinstance(item, str)):
+                mascarado[chave] = mascarar_texto_livre(item)
+            else:
+                mascarado[chave] = mascarar_campos_livres(item)
+        return mascarado
+    if isinstance(valor, list):
+        return [mascarar_campos_livres(item) for item in valor]
+    return valor
+
