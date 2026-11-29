@@ -23,8 +23,12 @@ data/*.jsonl
 data/_backup/*.db
 data/_backup/*.db-wal
 data/_backup/*.db-shm
+**/*.db
+**/*.db-wal
+**/*.db-shm
 
 # Estudo/conserto (fora da imagem)
+HANDOFF.md
 _revisoes/
 
 # Sistema

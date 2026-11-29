@@ -36,6 +36,8 @@ Thumbs.db
 .DS_Store
 
 # Notas de estudo, revisões e roteiros locais (fora do pacote de código)
+# Histórico de trabalho local, não publicado
+HANDOFF.md
 _revisoes/
 *_Roteiro_Apresentacao*
 !2026-11-23_Human_Plus_Desk_Roteiro_Apresentacao.md
