@@ -1,5 +1,5 @@
 {
-  "aviso": "Cadastro fictício usado exclusivamente na visão de supervisão do Rafael. Identidades e chamados são simulados.",
+  "aviso": "Cadastro fictício usado exclusivamente na visão de supervisão do Rafael. Identidades, empresas, funções, matrículas e chamados são simulados. Sem CPF.",
   "clientes": {
     "C01": "Carlos",
     "C02": "Ana Souza",
@@ -17,5 +17,59 @@
     "C14": "Camila Rocha",
     "C15": "Gustavo Martins",
     "C16": "Daniela Costa"
+  },
+  "empresas": {
+    "C01": "Aster Comércio (fictícia)",
+    "C02": "Aster Comércio (fictícia)",
+    "C03": "Aster Comércio (fictícia)",
+    "C04": "Aster Comércio (fictícia)",
+    "C05": "Boreal Serviços (fictícia)",
+    "C06": "Boreal Serviços (fictícia)",
+    "C07": "Boreal Serviços (fictícia)",
+    "C08": "Boreal Serviços (fictícia)",
+    "C09": "Ciano Educação (fictícia)",
+    "C10": "Ciano Educação (fictícia)",
+    "C11": "Ciano Educação (fictícia)",
+    "C12": "Ciano Educação (fictícia)",
+    "C13": "Ciano Educação (fictícia)",
+    "C14": "Ciano Educação (fictícia)",
+    "C15": "Ciano Educação (fictícia)",
+    "C16": "Ciano Educação (fictícia)"
+  },
+  "funcoes": {
+    "C01": "Analista financeiro",
+    "C02": "Assistente administrativo",
+    "C03": "Analista de relatórios",
+    "C04": "Coordenador financeiro",
+    "C05": "Designer",
+    "C06": "Analista de operações",
+    "C07": "Analista de RH",
+    "C08": "Analista de folha",
+    "C09": "Analista de suporte",
+    "C10": "Analista de comunicação",
+    "C11": "Executivo comercial",
+    "C12": "Analista de sistemas",
+    "C13": "Designer",
+    "C14": "Analista de operações",
+    "C15": "Analista comercial",
+    "C16": "Assistente administrativo"
+  },
+  "matriculas": {
+    "C01": "M-001",
+    "C02": "M-002",
+    "C03": "M-003",
+    "C04": "M-004",
+    "C05": "M-005",
+    "C06": "M-006",
+    "C07": "M-007",
+    "C08": "M-008",
+    "C09": "M-009",
+    "C10": "M-010",
+    "C11": "M-011",
+    "C12": "M-012",
+    "C13": "M-013",
+    "C14": "M-014",
+    "C15": "M-015",
+    "C16": "M-016"
   }
 }

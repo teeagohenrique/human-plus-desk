@@ -167,6 +167,39 @@ def _cadastro_simulado_supervisao() -> dict[str, str]:
     return {str(chave): str(nome) for chave, nome in dados.get("clientes", {}).items()}
 
 
+@lru_cache(maxsize=1)
+def _cadastro_simulado_supervisao_completo() -> dict[str, dict[str, str]]:
+    """Cadastro fictício completo: nome, empresa, função e matrícula por chamado."""
+    caminho = RAIZ / "data" / "supervisao_simulada.json"
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    nomes = {str(chave): str(valor) for chave, valor in dados.get("clientes", {}).items()}
+    empresas = {str(chave): str(valor) for chave, valor in dados.get("empresas", {}).items()}
+    funcoes = {str(chave): str(valor) for chave, valor in dados.get("funcoes", {}).items()}
+    matriculas = {str(chave): str(valor) for chave, valor in dados.get("matriculas", {}).items()}
+    return {
+        cid: {
+            "nome": nome,
+            "empresa": empresas.get(cid, "Empresa não informada"),
+            "funcao": funcoes.get(cid, "Função não informada"),
+            "matricula": matriculas.get(cid, "—"),
+        }
+        for cid, nome in nomes.items()
+    }
+
+
+def dados_simulados_supervisao(chamado_id: str) -> dict[str, str]:
+    """Dados de identificação do solicitante na visão do Rafael; Marina não os recebe."""
+    return _cadastro_simulado_supervisao_completo().get(
+        chamado_id,
+        {
+            "nome": f"Cliente {chamado_id}",
+            "empresa": "Empresa não informada",
+            "funcao": "Função não informada",
+            "matricula": "—",
+        },
+    )
+
+
 
 def resolver_arroba_rafael(chamado_id: str, texto: str | None) -> str:
     """Substitui o `@` pelo nome do cliente/paciente exclusivamente na visão do Rafael.
