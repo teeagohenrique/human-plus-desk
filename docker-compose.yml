@@ -1,5 +1,6 @@
 # Ambiente de desenvolvimento local (Streamlit + modelo NER PT + variáveis de ambiente).
-# Uso: docker compose up --build
+# Uso: docker compose --profile dev up --build
+# Pre-requisito: arquivo .env na raiz (copie de .env.example).
 name: human-plus-desk-dev
 
 services:
@@ -9,7 +10,7 @@ services:
       - "8501:8501"
     env_file:
       - .env
-    # Dev: monta o repositório para recarregar ao alterar código.
+    # Opcional (desativado): monta o repositório para recarregar ao alterar código.
     # volumes:
     #   - .:/app
     #   - /app/.venv   # ignora o venv montado, mantendo o runtime do contêiner
