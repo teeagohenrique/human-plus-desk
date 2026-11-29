@@ -34,3 +34,18 @@ _revisoes/
 # Sistema
 Thumbs.db
 .DS_Store
+
+# Histórico, CI e ferramentas de desenvolvimento (fora da imagem)
+.git/
+.github/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+docs/
+_revisoes/
+*.md
+rodar_comparativo.ps1
+
+# Banco local e backups (reforço: podem conter texto dos chamados)
+human_desk.db*
+data/_backup/
