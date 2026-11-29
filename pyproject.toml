@@ -37,12 +37,12 @@ test = [
     "pytest-cov>=7.0",
 ]
 
-# Fase 2: substituir este console script pela entrada consolidada da CLI
-# (ex.: human-plus-desk = "src.main:main"). O MVP mantém `python -m src.main`.
+# Entrada consolidada da CLI (equivalente a `python -m src.main`).
 [project.scripts]
+human-plus-desk = "src.main:main"
 
 [tool.setuptools]
-packages = {find = {where = ["src"]}}
+packages = ["src"]
 
 # Lint: ver ruff.toml. Testes: ver pytest.ini.
 

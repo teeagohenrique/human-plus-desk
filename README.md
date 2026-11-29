@@ -127,6 +127,10 @@ mypy src --ignore-missing-imports
 python -m src.main
 python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras
 
+# Console script instalado com `pip install -e` (equivalente a `python -m src.main`)
+human-plus-desk --help
+human-plus-desk --avaliar data/chamados_validacao_independente.json --provider regras
+
 # 6. Iniciar interface web Streamlit
 streamlit run app.py
 ```
