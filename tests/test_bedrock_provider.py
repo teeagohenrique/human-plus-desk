@@ -418,3 +418,16 @@ def test_config_e_apelidos_bedrock(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="AWS_REGION"):
         cfg_invalida.validar_producao()
+
+
+def test_producao_bedrock_rejeita_placeholder_aws_secret_access_key(monkeypatch):
+    """Regressão do PR #12: o segredo de exemplo é recusado como a chave de acesso."""
+    monkeypatch.setenv("LLM_PROVIDER", "bedrock")
+    monkeypatch.setenv("APP_ENV", "producao")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "amazon.nova-micro-v1:0")
+    monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", PLACEHOLDER_CHAVE)
+
+    with pytest.raises(RuntimeError, match="AWS_SECRET_ACCESS_KEY"):
+        resolver_config().validar_producao()

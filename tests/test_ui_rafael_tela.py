@@ -169,3 +169,38 @@ tela_rafael('regras', False, I18N['PT'], pode_calibrar=False)
         rotulos_metricas = [m.label for m in at.metric]
         assert (TXT["drift_kpi_psi_intent"] in rotulos_metricas) is esperado
         assert (TXT["drift_kpi_disagree"] in rotulos_metricas) is esperado
+
+
+def test_pode_reabrir_false_oculta_botao_de_reabertura(eventos_regras, itens_regras):
+    """Regressão do PR #8: o botão só aparece quando o RBAC concede `reabrir_chamado`."""
+    chamado_id = itens_regras[0].id
+    estado_db = {
+        chamado_id: {
+            "status": "concluido",
+            "resolvido_por": "Marina",
+            "resolvido_em": "2026-11-23T10:05:00+00:00",
+        }
+    }
+    for permitido, esperado in ((False, False), (True, True)):
+        script = f"""
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['PT'], pode_reabrir={permitido})
+"""
+        with ExitStack() as pilha:
+            pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos_regras))
+            pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value=estado_db))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch(
+                    "src.ui_rafael.carregar_config",
+                    return_value={"ativas": list(LEITURAS), "aprovacoes": []},
+                )
+            )
+            at = AppTest.from_string(script)
+            at.run(timeout=10)
+
+        assert not at.exception
+        rotulos = [botao.label for botao in at.button]
+        assert (TXT["db_reopen_btn"] in rotulos) is esperado

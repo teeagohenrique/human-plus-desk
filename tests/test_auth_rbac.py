@@ -93,3 +93,33 @@ def test_permissoes_granulares_e_apelido_gestor(monkeypatch: pytest.MonkeyPatch)
     for perm in ("ver_painel_gestao", "calibrar_ia", "reabrir_chamado", "ver_finops"):
         assert analista.tem_permissao(perm) is False
         assert sessao.tem_permissao(perm) is True
+
+
+def test_pbkdf2_roda_para_usuario_inexistente_e_inativo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regressão do PR #9: ausência e inatividade não podem encurtar o PBKDF2."""
+    from src import auth
+
+    usuario, senha = _semear(monkeypatch)
+    with sqlite3.connect(":memory:") as conn:
+        garantir_schema_auth(conn)  # semeia fora da contabilização
+        salts_vistos: list[str | None] = []
+        hash_original = auth._gerar_hash_senha
+
+        def contabilizar(senha_informada: str, salt_hex: str | None = None):
+            salts_vistos.append(salt_hex)
+            return hash_original(senha_informada, salt_hex=salt_hex)
+
+        monkeypatch.setattr(auth, "_gerar_hash_senha", contabilizar)
+
+        assert autenticar_usuario(conn, "inexistente", senha) is None
+        assert salts_vistos == [auth._SALT_DUMMY]
+
+        conn.execute("UPDATE usuarios SET ativo = 0 WHERE username = ?", (usuario,))
+        conn.commit()
+        salts_vistos.clear()
+        assert autenticar_usuario(conn, usuario, senha) is None
+        assert len(salts_vistos) == 1
+        salt_db = conn.execute(
+            "SELECT salt FROM usuarios WHERE username = ?", (usuario,)
+        ).fetchone()[0]
+        assert salts_vistos == [salt_db]

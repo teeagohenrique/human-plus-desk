@@ -166,3 +166,41 @@ def test_exportar_dataset_curadoria_remove_pii_e_ignora_simulados_por_padrao():
         eventos, textos_por_chamado=textos, incluir_simulados=True
     )
     assert qtd_todos == 2
+
+
+def test_exportar_dataset_curadoria_omite_texto_quando_ner_indisponivel(monkeypatch):
+    """Regressão do PR #5: sem NER, nenhum texto livre segue para o JSONL."""
+    from src import mascara
+    from src.mascara import PLACEHOLDER_OMITIDO, ResultadoMascara
+
+    monkeypatch.setattr(
+        mascara,
+        "mascarar",
+        lambda texto: ResultadoMascara(
+            texto=texto, tipos_encontrados=[], ner_disponivel=False
+        ),
+    )
+    eventos = [
+        _evento(
+            "C1",
+            "2026-11-28T10:00:00+00:00",
+            "acesso",
+            "alta",
+            "alta",
+            texto_final="Olá Carlos Silva, ligue para (11) 98765-4321.",
+            leitura_livre="A cliente Maria Oliveira informou CPF 123.456.789-09.",
+        )
+    ]
+
+    jsonl, qtd = exportar_dataset_curadoria(
+        eventos, textos_por_chamado={"C1": "Sou João Pereira, CPF 123.456.789-09."}
+    )
+
+    assert qtd == 1
+    registro = json.loads(jsonl.strip())
+    assert registro["texto_mascarado"] == PLACEHOLDER_OMITIDO
+    assert registro["resposta_final_mascarada"] == PLACEHOLDER_OMITIDO
+    assert registro["leitura_livre"] == PLACEHOLDER_OMITIDO
+    assert "Carlos Silva" not in jsonl
+    assert "Maria Oliveira" not in jsonl
+    assert "João Pereira" not in jsonl

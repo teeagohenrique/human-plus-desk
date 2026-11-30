@@ -78,3 +78,16 @@ def test_reter_logs_prefere_nome_corrigido_quando_ambos_existem(monkeypatch, tmp
     monkeypatch.setenv("SUPPORT_RETAENCIAO_HORAS", "24")
 
     assert seguranca.reter_logs(_log_com_tres_idades(tmp_path)) == 2
+
+
+def test_verificar_permissao_granular_por_permissao(monkeypatch):
+    """Regressão do PR #8: ver_finops/reabrir_chamado não colapsam no macro 'geração'."""
+    monkeypatch.delenv("SUPPORT_ALLOW_ALL", raising=False)
+    for perm in ("ver_fila_atendimento", "consultar_acervo", "decidir_chamado"):
+        seguranca.verificar_permissao("ana", "analista", {perm})
+    for perm in ("ver_finops", "reabrir_chamado", "calibrar_ia", "ver_painel_gestao"):
+        with pytest.raises(PermissionError, match=perm):
+            seguranca.verificar_permissao("ana", "analista", {perm})
+        seguranca.verificar_permissao("ges", "gerente", {perm})
+    with pytest.raises(PermissionError, match="ver_finops"):
+        seguranca.verificar_permissao("ana", "analista", {"ver_fila_atendimento", "ver_finops"})

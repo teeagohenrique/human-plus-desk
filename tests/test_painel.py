@@ -395,3 +395,27 @@ def test_montar_fila_emite_progresso_incremental_por_etapa():
     assert eventos[1][2].endswith(":rascunho")
     assert eventos[2][2].endswith(":triagem")
     assert eventos[3][2].endswith(":rascunho")
+
+
+def test_payload_e_exportacao_guardam_usuario_sem_alterar_agente(tmp_path):
+    """Regressão do PR #10: `usuario` identifica quem decidiu; `agente` é o papel do evento."""
+    from src import repositorio
+    from src.painel import payload_decisao
+
+    item = fila()[0]
+    payload = payload_decisao(item, "aprovou", "texto final", usuario="amarca")
+    assert payload["agente"] == "analista"
+    assert payload["usuario"] == "amarca"
+
+    # Caminho de produção: ui_marina.py:882-890 envia este payload ao outbox SQLite.
+    db, log = tmp_path / "outbox.db", tmp_path / "l.jsonl"
+    repositorio.init_db(db)
+    repositorio.registrar_decisao(
+        item.id, "aprovou", "texto final", "amarca",
+        payload_auditoria=payload, caminho=db,
+    )
+    assert repositorio.exportar_auditoria_pendente(log, db)
+
+    evento = auditoria.ler(log)[0]
+    assert evento["agente"] == "analista"
+    assert evento["usuario"] == "amarca"
