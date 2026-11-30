@@ -38,6 +38,7 @@ from src.ui_comum import (
     estilizar_grafico,
     fila_base,
     formatar_data_hora,
+    render_estado,
     resolver_arroba_rafael,
     traduzir_leitura,
 )
@@ -225,7 +226,7 @@ def _aba_interpretacoes(
         explicacao_ui = txt["cal_exp_candidate"]
     else:
         explicacao_ui = txt["cal_exp_none"]
-    st.info(explicacao_ui)
+    render_estado("info", explicacao_ui)
     for p in propostas:
         motivo_ui = txt["cal_prop_reason"].format(
             uso=f"{a['uso'].get(p.leitura, 0.0):.0%}",
@@ -234,9 +235,9 @@ def _aba_interpretacoes(
         )
         st.markdown(txt["cal_proposal_line"].format(leitura=traduzir_leitura(p.leitura, txt), motivo=motivo_ui))
         if usar_sim:
-            st.button(txt["cal_approve_sim"], disabled=True, key="ap_sim")
+            st.button(txt["cal_approve_sim"], disabled=True, width="stretch", key="ap_sim")
         elif pode_calibrar and st.button(
-            txt["cal_approve_btn"], key=f"ap_{p.leitura}", type="primary"
+            txt["cal_approve_btn"], key=f"ap_{p.leitura}", type="primary", width="stretch"
         ):
             aprovar_reducao(CONFIG, p.leitura, agente, LOG)
             st.rerun()
@@ -247,14 +248,14 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
     niveis = txt["niveis"]
     ct = calibracao_triagem(eventos)
     if ct["n"] == 0:
-        st.info(txt["urg_cal_empty"])
+        render_estado("vazio", txt["urg_cal_empty"], titulo=txt["tab_urgency"])
         return
     k = st.columns(3)
     k[0].metric(txt["urg_cal_agree"], f"{ct['concordancia']:.0%}")
     k[1].metric(txt["urg_cal_higher"], ct["subiu"], help=txt["urg_cal_higher_help"])
     k[2].metric(txt["urg_cal_lower"], ct["desceu"])
     if ct["n"] < MIN_DECISOES:
-        st.info(txt["urg_cal_insufficient"].format(n=ct["n"], minimo=MIN_DECISOES))
+        render_estado("info", txt["urg_cal_insufficient"].format(n=ct["n"], minimo=MIN_DECISOES))
 
     esq, dir_ = st.columns(2, gap="large")
     with esq, st.container(border=True):
@@ -325,7 +326,7 @@ def _expander_auditoria(txt: dict, agente: str, pode_reabrir: bool = False) -> N
             if tk["status"] == "concluido"
         }
         if not finalizados:
-            st.info(txt["db_empty"])
+            render_estado("vazio", txt["db_empty"], titulo=txt["db_title"])
         else:
             rotulos = {
                 cid: f"{cid} · {tk['resolvido_por']} · {formatar_data_hora(tk.get('resolvido_em'), lang=lang)}"
@@ -344,7 +345,7 @@ def _expander_auditoria(txt: dict, agente: str, pode_reabrir: bool = False) -> N
                 st.caption(f"**{txt['rafael_msg_title']}**")
                 st.markdown(f'<div class="msg-sent-box">{html.escape(texto_rafael)}</div>', unsafe_allow_html=True)
             if pode_reabrir and st.button(
-                txt["db_reopen_btn"], key="db_reopen_confirmar"
+                txt["db_reopen_btn"], key="db_reopen_confirmar", width="stretch"
             ):
                 repositorio.reabrir(alvo, agente)
                 st.toast(txt["db_reopen_done"])
@@ -451,11 +452,12 @@ def _expander_drift_curadoria(
     with st.expander(txt["drift_title"], expanded=False):
         st.caption(txt["drift_caption"])
         if relatorio.amostra_insuficiente:
-            st.info(
+            render_estado(
+                "info",
                 txt["drift_insufficient"].format(
                     total=relatorio.total_decisoes,
                     minimo=MINIMO_AMOSTRA_DRIFT,
-                )
+                ),
             )
         if exibir_metricas:
             cols = st.columns(4)
@@ -523,14 +525,14 @@ def tela_rafael(
             gerar_simulado(LOG_SIM, fila_base(provider, modelo_padrao_provider(provider), txt=txt))
 
     if usar_sim:
-        st.warning(txt["sim_warn"])
+        render_estado("aviso", txt["sim_warn"])
     eventos = auditoria.ler(LOG_SIM if usar_sim else LOG)
     if not usar_sim:
         eventos = eventos + _marcadores_reabertura()
 
     m = metricas(eventos)
     if m["total"] == 0:
-        st.info(txt["no_decisions"])
+        render_estado("vazio", txt["no_decisions"], titulo=txt["title_rafael"])
     else:
         k = st.columns(4)
         k[0].metric(txt["kpi_total"], m["total"])
@@ -562,4 +564,4 @@ def tela_rafael(
 
     st.divider()
     with st.expander(txt["autonomy_title"]):
-        st.info(txt["autonomy_info"])
+        render_estado("info", txt["autonomy_info"], titulo=txt["autonomy_title"])
