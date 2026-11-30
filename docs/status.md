@@ -6,15 +6,16 @@
 
 ## Estado atual
 
-* Branch `main` em `dd84a76` (merge do PR 18), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 em andamento nos PRs 16–18.
-* **Suíte de testes:** **357 passed** (`pytest -q`) na `main`; 358 com o teste adicional do PR 19.
+* Branch `main` em `2f21fcb` (merge do PR 19), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 concluída nos PRs 16–19.
+* **Suíte de testes:** **358 passed** (`pytest -q`) na `main`; 361 com os testes adversariais do PR A.
 * **Cobertura medida localmente:** **91%** (`TOTAL 3369` declarações, `292` não cobertas), obtida com `pytest -q --cov=src --cov-report=term` sobre o estado final do código.
 * **Qualidade estática:** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **26 arquivos** (`Success: no issues found in 26 source files`).
 * **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`) e também no guardrail do redator (`src/redator.py:89`); autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com PBKDF2 dummy contra enumeração por tempo (`src/auth.py`) e RBAC granular (`src/seguranca.py`); retenção de log no startup (`app.py`); dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`); recusa de placeholder de `AWS_SECRET_ACCESS_KEY` em produção (`src/config.py`); runtime Docker sem root, HEALTHCHECK e contexto enxuto (`Dockerfile`, `.dockerignore`).
 * **Trilha de auditoria:** `payload_decisao` mantém `"agente": "analista"` como papel do evento e acrescenta `"usuario": username` em campo separado. Os filtros de domínio que dependem do literal não foram alterados.
 * **Documentação consolidada:** `README.md` atualizado com badge de CI, diagrama Mermaid e 4 ADRs em `docs/adr/` (`001` a `004`), além de `docs/escopo.md` (escopo aprovado em 29/11/2026).
-* **Etapa 2 em andamento:** PR 16 (startup/cache de retenção — merge `e1336f9`), PR 17 (6 cenários de regressão, 7 testes novos — merge `cbb6cfa`) e PR 18 (`ner_disponivel` fail-closed em `gerar_resposta_roteada`, sem cache quando o NER falha — merge `dd84a76`), todos com `verify pass` no CI; PR 19 em preparação (helper `usuario`).
+* **Etapa 2 concluída:** PR 16 (startup/cache de retenção — merge `e1336f9`), PR 17 (6 cenários de regressão, 7 testes novos — merge `cbb6cfa`), PR 18 (`ner_disponivel` fail-closed em `gerar_resposta_roteada`, sem cache quando o NER falha — merge `dd84a76`) e PR 19 (helper `usuario` repassado à auditoria — merge `2f21fcb`), todos com `verify pass` no CI.
 * **Pendência resolvida no PR 19:** `src/painel.py::registrar_decisao` montava `payload_decisao` com `usuario`, mas não repassava o campo a `auditoria.registrar`. Agora `auditoria.registrar` aceita `usuario` keyword-only e o helper repassa o valor, com teste cobrindo o evento JSONL.
+* **Trabalho atual (PR A):** testes adversariais de LGPD sobre o prompt efetivamente enviado a Gemini e Bedrock (`tests/test_lgpd_prompt_adversarial.py`), com sentinelas sintéticas por origem. Achado corrigido: `_prompt_rascunho` interpolava hipóteses e leitura sem reaplicar a máscara; agora ambas passam por `mascarar_texto_livre` antes da composição.
 
 ---
 
