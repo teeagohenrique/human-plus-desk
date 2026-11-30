@@ -140,6 +140,7 @@ def test_gerar_resposta_roteada_cache_offline_validacao_e_fallback(monkeypatch):
             cache_lookup_fn=cache_mem.get,
             cache_store_fn=cache_mem.__setitem__,
             validador_saida_fn=lambda txt: "ok" in txt,
+            ner_disponivel=True,
         )
         assert r1.provider == "bedrock"
         assert not r1.via_cache
@@ -150,6 +151,7 @@ def test_gerar_resposta_roteada_cache_offline_validacao_e_fallback(monkeypatch):
             "pergunta 1",
             provider="bedrock",
             cache_lookup_fn=cache_mem.get,
+            ner_disponivel=True,
         )
         assert r2.provider == "cache_semantico"
         assert r2.via_cache is True
@@ -165,6 +167,7 @@ def test_gerar_resposta_roteada_cache_offline_validacao_e_fallback(monkeypatch):
             cache_lookup_fn=cache_mem.get,
             cache_store_fn=cache_mem.__setitem__,
             validador_saida_fn=lambda txt: "ok" in txt,
+            ner_disponivel=True,
         )
         assert r3.fallback_acionado is True
         assert r3.provider == "regras"
@@ -184,6 +187,28 @@ def test_gerar_resposta_roteada_cache_offline_validacao_e_fallback(monkeypatch):
         resumo = obter_resumo_finops()
         assert resumo.hits_cache == 1
         assert resumo.fallbacks == 1
+
+
+def test_gerar_resposta_roteada_bloqueia_envio_sem_ner_local_lgpd():
+    mock_client = MagicMock()
+    mock_client.converse.return_value = _resposta_converse_fake("resposta nuvem", 100, 20)
+    modulo_boto3, _ = _instalar_boto3_mock(mock_client)
+
+    with (
+        usar_contadores() as contadores,
+        patch.dict("sys.modules", {"boto3": modulo_boto3}),
+    ):
+        res = gerar_resposta_roteada(
+            CHAMADO_VPN,
+            provider="bedrock",
+            fallback_offline_fn=lambda _: "contingencia deterministica",
+        )
+
+    assert res.provider == "regras"
+    assert res.modelo == "regras-deterministicas-v2"
+    assert res.texto == "contingencia deterministica"
+    assert mock_client.converse.call_count == 0
+    assert contadores.fallback["mascara_incompleta"] == 1
 
 
 def test_gerar_resposta_roteada_rejeita_provider_invalido_mesmo_com_fallback():
@@ -223,7 +248,7 @@ def test_gerar_resposta_roteada_gemini_contabiliza_tokens(monkeypatch):
             },
         ),
     ):
-        res = gerar_resposta_roteada("oi", provider="gemini")
+        res = gerar_resposta_roteada("oi", provider="gemini", ner_disponivel=True)
         assert res.provider == "gemini"
         assert res.tokens_entrada == 200
         assert res.tokens_saida == 50

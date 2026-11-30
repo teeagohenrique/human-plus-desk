@@ -637,6 +637,8 @@ def gerar_resposta_roteada(
     cache_lookup_fn: Callable[[str], str | None] | None = None,
     cache_store_fn: Callable[[str, str], None] | None = None,
     validador_saida_fn: Callable[[str], bool] | None = None,
+    *,
+    ner_disponivel: bool = False,
 ) -> RespostaLLM:
     """Executa a cascata: Cache Semântico -> Provider Escolhido -> Fallback Offline."""
     bruto = (provider or os.getenv("LLM_PROVIDER") or "regras").strip().lower()
@@ -646,6 +648,11 @@ def gerar_resposta_roteada(
             f"Provider LLM desconhecido: {provider_efetivo!r}. "
             f"Use um de: {PROVIDERS_CASCATA}"
         )
+
+    if provider_efetivo in PROVIDERS_EXTERNOS and not ner_disponivel:
+        _registrar_fallback("mascara_incompleta")
+        bruto = "regras"
+        provider_efetivo = "regras"
 
     # 1. Camada de Cache Semântico (custo zero)
     if cache_lookup_fn is not None:
