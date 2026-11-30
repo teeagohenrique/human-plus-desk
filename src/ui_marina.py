@@ -35,11 +35,13 @@ from src.textos import I18N
 from src.ui_comum import (
     CONFIG,
     LOG,
+    avisos_limitacao_ia,
     fila_base,
     formatar_data_hora,
     linha_acervo,
     nome_sinal,
     render_estado,
+    rotulo_origem_ia,
     rotulo_urgencia,
     topico_do_item,
     traduzir_hipotese_salva,
@@ -823,10 +825,13 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
 def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -> None:
     leitura_registro, leitura_livre = _leitura_para_registro(estado)
     _retraduzir_sugestao_acervo(item, estado, txt)
-    st.session_state.setdefault("cache_rascunhos", {})
-    rascunho, origem = rascunho_adaptado(
-        item, leitura_registro, provider, modelo_padrao_provider(provider), st.session_state["cache_rascunhos"],
-    )
+    cache_rascunhos = st.session_state.setdefault("cache_rascunhos", {})
+    modelo = modelo_padrao_provider(provider)
+    # Espelha a chave de `painel.rascunho_adaptado` (painel.py:100). Calculada
+    # antes da chamada: a função grava o resultado no cache quando não há hit.
+    chave_cache = (item.id, leitura_registro or "", provider or "regras", modelo or "")
+    veio_do_cache = chave_cache in cache_rascunhos
+    rascunho, origem = rascunho_adaptado(item, leitura_registro, provider, modelo, cache_rascunhos)
     texto_sugestao_ia = estado.get("sugestao_acervo") or rascunho.texto
     chave_sugestao = f"sug_ui_{item.id}_{leitura_registro or 'base'}"
     chave_resposta = f"resp_ui_{item.id}"
@@ -838,7 +843,16 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     col_sugestao, col_supervisao = st.columns(2, gap="medium")
     with col_sugestao, st.container(border=True):
         st.markdown(f"**{txt['box_suggestion']}**")
-        st.caption(f"{txt['box_suggestion_hint']} · {txt['origens'].get(origem, origem)}")
+        st.caption(f"{txt['box_suggestion_hint']} · {rotulo_origem_ia(origem, txt)}")
+        if veio_do_cache:
+            st.caption(f"· {txt['ia_cache_notice']}")
+        for aviso in avisos_limitacao_ia(
+            item.origem_triagem,
+            origem,
+            ner_disponivel=item.ner_disponivel,
+            txt=txt,
+        ):
+            st.caption(f"· {aviso}")
         if estado.get("acervo_topico_id"):
             st.badge(txt["acervo_applied_badge"], icon=":material/check:", color="green")
         st.text_area(txt["box_suggestion"], key=chave_sugestao, height=230, label_visibility="collapsed")
@@ -978,7 +992,7 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             f"&nbsp;·&nbsp; **{rotulo_urgencia(t.urgencia, txt)}** ({t.pontuacao_urgencia} pts)"
         )
         st.caption(
-            f"{txt['triage']}: **{txt['origens'].get(item.origem_triagem, item.origem_triagem)}** · "
+            f"{txt['triage']}: **{rotulo_origem_ia(item.origem_triagem, txt)}** · "
             f"{txt['confidence']}: **{niveis.get(t.confianca, t.confianca)}**"
         )
         st.markdown(

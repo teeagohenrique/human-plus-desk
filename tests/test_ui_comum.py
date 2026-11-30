@@ -61,6 +61,42 @@ def test_nome_sinal_historico_nao_consulta_dicionario():
     assert ui_comum.nome_sinal("historico:analista_viu_3x", {}) == "Histórico (analista_viu_3x)"
 
 
+def test_rotulo_origem_ia_usa_a_origem_efetiva_registrada():
+    txt = I18N["PT"]
+    assert ui_comum.rotulo_origem_ia("gemini", txt) == txt["origens"]["gemini"]
+    assert ui_comum.rotulo_origem_ia("cache_semantico", txt) == txt["origens"]["cache_semantico"]
+
+
+@pytest.mark.parametrize("origem", [None, "", "identificador_interno"])
+def test_rotulo_origem_ia_nao_expoe_origem_desconhecida(origem):
+    txt = I18N["PT"]
+    assert ui_comum.rotulo_origem_ia(origem, txt) == txt["origem_desconhecida"]
+
+
+def test_avisos_limitacao_ia_distingue_fallback_de_ner_indisponivel():
+    txt = I18N["PT"]
+    assert ui_comum.avisos_limitacao_ia(
+        "fallback", ner_disponivel=False, txt=txt
+    ) == [txt["ia_fallback_notice"], txt["ia_ner_notice"]]
+    assert ui_comum.avisos_limitacao_ia(
+        "regras", ner_disponivel=False, txt=txt
+    ) == [txt["ia_ner_notice"]]
+    assert ui_comum.avisos_limitacao_ia(
+        "fallback", ner_disponivel=True, txt=txt
+    ) == [txt["ia_fallback_notice"]]
+    assert ui_comum.avisos_limitacao_ia(
+        "gemini", ner_disponivel=True, txt=txt
+    ) == []
+
+
+def test_avisos_limitacao_ia_orientam_revisao_antes_de_registrar():
+    for idioma, verbo in (("PT", "revise"), ("EN", "review")):
+        txt = I18N[idioma]
+        avisos = ui_comum.avisos_limitacao_ia("fallback", ner_disponivel=False, txt=txt)
+        assert all(verbo in aviso.lower() for aviso in avisos)
+        assert verbo in txt["ia_cache_notice"].lower()
+
+
 @pytest.mark.parametrize(
     ("escuro", "lbl", "tit", "grd", "dom"),
     [

@@ -100,7 +100,18 @@ I18N: dict[str, dict[str, Any]] = {
             "bedrock": "AWS Bedrock (API)",
             "regras": "Motor de regras (offline)",
             "fallback": "Contingência por regras",
+            "cache_semantico": "Cache semântico",
         },
+        "origem_desconhecida": "Origem não identificada",
+        "ia_fallback_notice": (
+            "Sugestão por contingência local; revise o texto antes de registrar. "
+            "A decisão continua humana."
+        ),
+        "ia_ner_notice": (
+            "Identificação de nomes inconclusiva; o texto permaneceu mascarado por regras locais. "
+            "Revise a sugestão antes de registrar."
+        ),
+        "ia_cache_notice": "Sugestão reutilizada do cache desta sessão; revise antes de registrar.",
         "leituras": {
             "pressa_prazo": "Pressão de prazo",
             "cansaco_repeticao": "Cansaço com a repetição do problema",
@@ -296,6 +307,9 @@ I18N: dict[str, dict[str, Any]] = {
             "Acumulado nesta sessão (regras offline e cache semântico custam US$ 0.00). "
             "Valores de referência em dólares por 1 milhão de tokens."
         ),
+        "finops_origem_notice": (
+            "Contagens agregadas da sessão; a origem efetiva de cada sugestão aparece na fila."
+        ),
         "finops_kpi_tokens": "Tokens consumidos",
         "finops_kpi_cost": "Custo estimado (USD)",
         "finops_kpi_savings": "Economia (cache / offline)",
@@ -423,7 +437,18 @@ I18N: dict[str, dict[str, Any]] = {
             "bedrock": "AWS Bedrock (API)",
             "regras": "Rules engine (offline)",
             "fallback": "Rules contingency",
+            "cache_semantico": "Semantic cache",
         },
+        "origem_desconhecida": "Origin not identified",
+        "ia_fallback_notice": (
+            "Suggestion from local contingency; review the text before logging. "
+            "The decision remains human."
+        ),
+        "ia_ner_notice": (
+            "Name detection inconclusive; the text remained masked by local rules. "
+            "Review the suggestion before logging."
+        ),
+        "ia_cache_notice": "Suggestion reused from this session's cache; review before logging.",
         "leituras": {
             "pressa_prazo": "Deadline pressure",
             "cansaco_repeticao": "Fatigue from repeated issues",
@@ -618,6 +643,9 @@ I18N: dict[str, dict[str, Any]] = {
         "finops_caption": (
             "Accumulated in this session (offline rules and semantic cache cost US$ 0.00). "
             "Reference rates in USD per 1 million tokens."
+        ),
+        "finops_origem_notice": (
+            "Session-wide counts; each suggestion's effective origin is shown in the queue."
         ),
         "finops_kpi_tokens": "Tokens consumed",
         "finops_kpi_cost": "Estimated cost (USD)",
