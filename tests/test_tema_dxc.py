@@ -1,4 +1,5 @@
 """Testes do módulo de apresentação DXC, sem subir servidor Streamlit."""
+import re
 from unittest.mock import MagicMock, patch
 
 from src import tema_dxc
@@ -281,3 +282,91 @@ def test_cobertura_blocos_traduzidos_percepcao_e_acoes():
         assert set(bloco["hipoteses"]) == tipos_palpite
         assert set(bloco["perguntas_hipotese"]) == tipos_palpite
         assert set(bloco["acoes"]) == acoes_db
+
+
+def test_tokens_semanticos_claro_e_escuro_distintos_e_completos():
+    """Garante tokens imutáveis e estados semânticos distintos nos dois modos."""
+    for dark_mode, modo_esperado in ((False, "claro"), (True, "escuro")):
+        tokens = tema_dxc.obter_tokens_tema(dark_mode=dark_mode)
+        assert tokens.modo == modo_esperado
+        assert tokens.tipografia.familia_corpo
+        assert tokens.tipografia.familia_titulo
+        assert tokens.espacamento.md == "12px"
+        assert tokens.borda.raio_md == "10px"
+
+        estados = (tokens.sucesso, tokens.aviso, tokens.erro, tokens.info)
+        assert len({e.texto for e in estados}) == 4
+        assert len({e.destaque for e in estados}) == 4
+        assert len({e.borda for e in estados}) == 4
+
+
+def test_render_tema_expoe_variaveis_css_semanticas_e_aliases():
+    """Confirma propriedades `--hpd-*` no CSS e compatibilidade dos aliases."""
+    assert tema_dxc.render_dxc_theme is tema_dxc.render_tema
+    assert tema_dxc.render_dxc_logo is tema_dxc.render_marca
+
+    with patch.object(tema_dxc.st, "markdown") as mock_markdown:
+        tema_dxc.render_tema(dark_mode=True)
+        css = mock_markdown.call_args[0][0]
+        for var in (
+            "--hpd-bg-card:",
+            "--hpd-font-body:",
+            "--hpd-space-md:",
+            "--hpd-radius-md:",
+            "--hpd-state-success-fg:",
+            "--hpd-state-warning-fg:",
+            "--hpd-state-error-fg:",
+            "--hpd-state-info-fg:",
+            ".hpd-state-info",
+        ):
+            assert var in css, f"Token CSS ausente: {var}"
+
+
+def _parse_rgb(cor: str, fundo: tuple[float, float, float]) -> tuple[float, float, float]:
+    cor = cor.strip()
+    if cor.startswith("#"):
+        return (int(cor[1:3], 16), int(cor[3:5], 16), int(cor[5:7], 16))
+    valores = [float(p.strip()) for p in cor[cor.index("(") + 1 : cor.index(")")].split(",")]
+    r, g, b = valores[:3]
+    a = valores[3] if len(valores) == 4 else 1.0
+    return (r * a + fundo[0] * (1 - a), g * a + fundo[1] * (1 - a), b * a + fundo[2] * (1 - a))
+
+
+def _razao_contraste_wcag(fg: tuple[float, float, float], bg: tuple[float, float, float]) -> float:
+    def _lum(rgb: tuple[float, float, float]) -> float:
+        canais = [
+            (v / 255.0) / 12.92 if (v / 255.0) <= 0.03928 else ((v / 255.0 + 0.055) / 1.055) ** 2.4
+            for v in rgb
+        ]
+        return 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2]
+
+    l1, l2 = _lum(fg), _lum(bg)
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+
+def test_contraste_wcag_aa_nos_modos_claro_e_escuro():
+    """Valida WCAG AA: textos, estados e stops do CTA (>= 4.5:1); indicadores (>= 3.0:1)."""
+    for dark_mode in (False, True):
+        t = tema_dxc.obter_tokens_tema(dark_mode=dark_mode)
+        card = _parse_rgb(t.fundo_card, (255, 255, 255))
+        side = _parse_rgb(t.fundo_sidebar, card)
+        ativo_bg = _parse_rgb(t.fundo_ativo, card)
+        etq_bg = _parse_rgb(t.etiqueta_fundo, card)
+
+        assert _razao_contraste_wcag(_parse_rgb(t.texto_principal, card), card) >= 4.5
+        assert _razao_contraste_wcag(_parse_rgb(t.texto_secundario, card), card) >= 4.5
+        assert _razao_contraste_wcag(_parse_rgb(t.texto_principal, side), side) >= 4.5
+        assert _razao_contraste_wcag(_parse_rgb(t.texto_ativo, ativo_bg), ativo_bg) >= 4.5
+        assert _razao_contraste_wcag(_parse_rgb(t.etiqueta_texto, etq_bg), etq_bg) >= 4.5
+
+        for estado in (t.sucesso, t.aviso, t.erro, t.info):
+            bg_est = _parse_rgb(estado.fundo, card)
+            assert _razao_contraste_wcag(_parse_rgb(estado.texto, bg_est), bg_est) >= 4.5
+            assert _razao_contraste_wcag(_parse_rgb(estado.destaque, card), card) >= 3.0
+
+        fg_cta = _parse_rgb(t.texto_sobre_destaque, card)
+        for fundo_cta in (t.marca_gradiente, t.cta_intermediario):
+            stops = re.findall(r"#[0-9A-Fa-f]{6}", fundo_cta)
+            assert stops, f"Nenhuma cor encontrada no CTA: {fundo_cta}"
+            for stop in stops:
+                assert _razao_contraste_wcag(fg_cta, _parse_rgb(stop, card)) >= 4.5
