@@ -246,6 +246,48 @@ I18N: dict[str, dict[str, Any]] = {
         "sim_btn": "Gerar / atualizar simulados",
         "sim_warn": "Dados INVENTADOS apenas para demonstração visual. Não representam resultados reais.",
         "no_decisions": "Ainda não há decisões registradas. Finalize alguns chamados na Central de Atendimento ou ative os dados simulados.",
+        # Organização por perguntas operacionais (apresentação, sem novos cálculos)
+        "rafael_q_decisions": "1. Como as decisões humanas se distribuíram?",
+        "rafael_decisions_ctx": (
+            "Decisões, Adaptadas e Próprias usam decisões vigentes por chamado, após a última reabertura "
+            "(contagem e porcentagem do total). Recorrentes conta o sinal de recorrência vindo da triagem "
+            "sobre essas mesmas decisões, sem janela temporal própria."
+        ),
+        "rafael_sample_sim": (
+            "Amostra: {n} decisões vigentes simuladas (dados inventados para demonstração)."
+        ),
+        "rafael_sample_real": (
+            "Amostra: {n} decisões vigentes registradas localmente (demonstração/homologação controlada)."
+        ),
+        "rafael_overview_ctx": (
+            "Distribuição, urgência e interpretações sobre as decisões vigentes. "
+            "'Atendimentos por dia' conta a data dos eventos em todos os dias presentes no log, sem janela fixa."
+        ),
+        "rafael_q_readings": "2. A lista de interpretações ainda serve?",
+        "rafael_readings_ctx": (
+            "Limiares iniciais declarados no projeto, a ajustar com a equipe; não vêm de pesquisa. "
+            "A amostra pode ser insuficiente para propor mudanças."
+        ),
+        "rafael_q_urgency": "3. A urgência sugerida acompanhou a decidida?",
+        "rafael_urgency_ctx": (
+            "Compara só decisões com urgência confirmada e não automática; "
+            "a analista escolhe sem pré-seleção. Amostra: {n} respostas. Unidade: porcentagem e contagem."
+        ),
+        "rafael_q_audit": "4. O que ficou registrado e pode ser auditado?",
+        "rafael_audit_ctx": (
+            "Estado atual do SQLite: chamados concluídos, mensagem enviada e últimos eventos. "
+            "A identificação do solicitante vem de cadastro fictício."
+        ),
+        "rafael_q_finops": "5. Quanto a sessão consumiu e qual o custo estimado?",
+        "rafael_finops_ctx": (
+            "Contadores acumulados nesta sessão do Streamlit; custo estimado com tarifas de referência "
+            "declaradas no projeto, sem fonte externa nos materiais."
+        ),
+        "rafael_q_drift": "6. Há sinal de mudança e dados para curadoria?",
+        "rafael_drift_ctx": (
+            "PSI compara a primeira metade com a segunda metade das decisões vigentes; "
+            "limites e amostra mínima são constantes declaradas, não parâmetros validados por fonte externa."
+        ),
         "tab_overview": "Visão geral",
         "tab_readings": "Calibração das interpretações",
         "tab_urgency": "Calibração da urgência",
@@ -583,6 +625,48 @@ I18N: dict[str, dict[str, Any]] = {
         "sim_btn": "Generate / refresh simulated",
         "sim_warn": "INVENTED demo data only. Does not represent real operational results.",
         "no_decisions": "No decisions logged yet. Resolve a few tickets in the Service Console or enable simulated data.",
+        # Operational questions (presentation only, no new calculations)
+        "rafael_q_decisions": "1. How were human decisions distributed?",
+        "rafael_decisions_ctx": (
+            "Decisions, Adapted and Own use the current decision per ticket, after the last reopening "
+            "(count and share of total). Recurring counts the triage recurrence flag over those same "
+            "decisions, with no dedicated time window."
+        ),
+        "rafael_sample_sim": (
+            "Sample: {n} current simulated decisions (invented data for demonstration)."
+        ),
+        "rafael_sample_real": (
+            "Sample: {n} current decisions logged locally (controlled demo/acceptance testing)."
+        ),
+        "rafael_overview_ctx": (
+            "Distribution, urgency and interpretations over the current decisions. "
+            "'Tickets per day' counts event dates across all days present in the log, with no fixed window."
+        ),
+        "rafael_q_readings": "2. Does the interpretation list still fit?",
+        "rafael_readings_ctx": (
+            "Initial thresholds declared in the project, to be tuned with the team; not research-derived. "
+            "The sample may be too small to propose changes."
+        ),
+        "rafael_q_urgency": "3. Did the suggested urgency match the decided one?",
+        "rafael_urgency_ctx": (
+            "Compares only decisions with confirmed, non-automatic urgency; "
+            "the analyst chooses without a preselection. Sample: {n} responses. Unit: percentage and count."
+        ),
+        "rafael_q_audit": "4. What was recorded and can be audited?",
+        "rafael_audit_ctx": (
+            "Current SQLite state: resolved tickets, message sent and latest events. "
+            "Requester identification comes from a fictional registry."
+        ),
+        "rafael_q_finops": "5. How much did this session consume and what is the estimated cost?",
+        "rafael_finops_ctx": (
+            "Counters accumulated in this Streamlit session; estimated cost from reference rates declared "
+            "in the project, with no external source in the materials."
+        ),
+        "rafael_q_drift": "6. Is there a signal of change and data for curation?",
+        "rafael_drift_ctx": (
+            "PSI compares the first half with the second half of current decisions; limits and minimum "
+            "sample are constants declared in the project, not parameters validated by an external source."
+        ),
         "tab_overview": "Overview",
         "tab_readings": "Interpretation calibration",
         "tab_urgency": "Urgency calibration",
