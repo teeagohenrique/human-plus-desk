@@ -26,6 +26,7 @@ CHAMADO_MASCARADO = (
 # PII sintético reconhecível pelo mascarador, um formato por origem.
 SENT_HISTORICO = "historico.teste@exemplo.invalid"
 SENT_HIPOTESE = "111.444.777-35"
+SENT_LEITURA = "21988887777"
 
 # Histórico deliberadamente contaminado: simula registros antigos não mascarados.
 HISTORICO_CONTAMINADO = [
@@ -53,17 +54,25 @@ def _mascarar_com_ner(_texto: str) -> ResultadoMascara:
 
 
 def _perceber_com_hipotese_contaminada(texto, triagem, historico=None):
-    """Simula uma hipótese que trouxe dado bruto da composição."""
+    """Simula hipótese e leitura com dado bruto vindo da composição."""
     palpites = perceber(texto, triagem, historico)
     if palpites:
-        palpites[0] = palpites[0].model_copy(
-            update={"hipotese": f"{palpites[0].hipotese} {SENT_HIPOTESE}"}
-        )
+        leituras = list(palpites[0].leituras)
+        if leituras:
+            leituras[0] = f"{leituras[0]} {SENT_LEITURA}"
+        palpites[0] = palpites[0].model_copy(update={
+            "hipotese": f"{palpites[0].hipotese} {SENT_HIPOTESE}",
+            "leituras": leituras,
+        })
     return palpites
 
 
 def _assert_prompt_limpo(prompt: str) -> None:
-    for origem, valor in (("histórico", SENT_HISTORICO), ("hipótese", SENT_HIPOTESE)):
+    for origem, valor in (
+        ("histórico", SENT_HISTORICO),
+        ("hipótese", SENT_HIPOTESE),
+        ("leitura", SENT_LEITURA),
+    ):
         sem_vazamento = valor.lower() not in prompt.lower()
         assert sem_vazamento, (
             f"dado sintético de {origem} vazou no prompt enviado ao provedor"
@@ -111,6 +120,10 @@ def test_prompt_gemini_final_nao_vaza_por_composicao(monkeypatch):
     )
 
     assert any(p.tipo == "padrao" for p in resultado.palpites), "histórico não entrou na composição"
+    leitura_injetada = bool(
+        resultado.leitura_inicial and SENT_LEITURA in resultado.leitura_inicial
+    )
+    assert leitura_injetada, "sentinela de leitura não chegou à composição"
     assert prompts_vistos, "nenhum prompt chegou ao client Gemini"
     for prompt in prompts_vistos:
         _assert_prompt_limpo(prompt)
@@ -131,6 +144,10 @@ def test_prompt_bedrock_final_nao_vaza_por_composicao(monkeypatch):
         )
 
     assert any(p.tipo == "padrao" for p in resultado.palpites), "histórico não entrou na composição"
+    leitura_injetada = bool(
+        resultado.leitura_inicial and SENT_LEITURA in resultado.leitura_inicial
+    )
+    assert leitura_injetada, "sentinela de leitura não chegou à composição"
     assert prompts_vistos, "nenhum prompt chegou ao client Bedrock"
     for prompt in prompts_vistos:
         _assert_prompt_limpo(prompt)
