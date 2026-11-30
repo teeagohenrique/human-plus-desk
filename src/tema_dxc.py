@@ -718,6 +718,21 @@ def render_tema(dark_mode: bool = False) -> None:
                 border-color: rgba(255, 107, 0, 0.85);
             }}
         }}
+        @keyframes hpdPlusSpin {{
+            0% {{ transform: rotate(0deg) scale(0.92); }}
+            70% {{ transform: rotate(360deg) scale(1); }}
+            100% {{ transform: rotate(360deg) scale(1); }}
+        }}
+        .hpd-plus-spin {{
+            transform-origin: center;
+            animation: hpdPlusSpin 900ms cubic-bezier(.22,.61,.36,1) infinite;
+        }}
+        @media (prefers-reduced-motion: reduce) {{
+            .hpd-plus-spin {{
+                animation: none;
+                transform: none;
+            }}
+        }}
         .bento-kpi.pulse-alert {{
             animation: hpdPulse 2.2s ease-in-out infinite;
         }}
@@ -930,6 +945,10 @@ def render_tema(dark_mode: bool = False) -> None:
         }}
         #MainMenu {{ visibility: hidden; }}
         [data-testid="stAppDeployButton"] {{ display: none; }}
+        .st-key-login_controles {{
+            margin-top: -32px !important;
+            margin-bottom: 32px !important;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -940,17 +959,27 @@ def render_tema(dark_mode: bool = False) -> None:
 render_dxc_theme = render_tema
 
 
-def render_marca(dark_mode: bool = False) -> None:
+def render_marca(
+    dark_mode: bool = False,
+    *,
+    animate_plus: bool = False,
+    escala: float = 1.0,
+    centralizar: bool = False,
+) -> None:
     """Renderiza a marca própria Human + Desk (tipografia e símbolo geométrico `+`)."""
     t = obter_tokens_tema(dark_mode)
     logo_color = t.texto_principal
+    classe_plus = " hpd-plus-spin" if animate_plus else ""
+    tamanho_svg = round(34 * escala)
+    justificativa = "justify-content:center;" if centralizar else ""
+    alinhamento_texto = "text-align:center;" if centralizar else ""
     st.markdown(
         f"""
-        <div role="img" aria-label="Human + Desk" style="display:flex;align-items:center;gap:{t.espacamento.md};margin:6px 0 {t.espacamento.xl} 0;">
-            <div style="font-family:{t.tipografia.familia_titulo};font-size:{t.tipografia.tam_kpi};font-weight:{t.tipografia.peso_titulo};line-height:1.05;color:{logo_color};">
+        <div role="img" aria-label="Human + Desk" style="display:flex;align-items:center;{justificativa}gap:{t.espacamento.md};margin:6px 0 {t.espacamento.xl} 0;">
+            <div style="font-family:{t.tipografia.familia_titulo};font-size:calc({t.tipografia.tam_kpi} * {escala});font-weight:{t.tipografia.peso_titulo};line-height:1.05;color:{logo_color};{alinhamento_texto}">
                 Human<br>Desk
             </div>
-            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="{classe_plus.strip()}" width="{tamanho_svg}" height="{tamanho_svg}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
                     <linearGradient id="dxcGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
                         <stop offset="0%" stop-color="{t.marca_escura}"/>
