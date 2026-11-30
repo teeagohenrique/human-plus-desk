@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.percepcao import LEITURAS
 from src.textos import I18N
+from src.ui_marina import LEITURA_PROPRIA
 
 TXT = I18N["PT"]
 SCRIPT = """
@@ -272,3 +273,35 @@ def test_marina_botao_unico_dentro_da_supervisao_abre_aba_acervo_inclusive_em_re
         assert at.button(key="simular_melhor_resposta_C01").label.startswith("✓ ")
         at.button(key="prazo_sim_C01").click().run()
         assert at.button(key="prazo_sim_C01").label.startswith("✓ ")
+
+
+def test_marina_leitura_livre_sobrevive_avanco_sem_enter(itens_regras):
+    chamado_id = itens_regras[0].id
+    with _tela(itens_regras) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{chamado_id}").click().run()
+        at.pills(key=f"leit_ui_{chamado_id}").set_value(LEITURA_PROPRIA).run()
+
+        # Digitar e clicar em Avançar na mesma interação, sem rerun intermediário:
+        # é o caminho em que o callback do botão troca a camada antes da leitura.
+        at.text_input(key=f"livre_ui_{chamado_id}").set_value("leitura livre da analista")
+        at.button(key=f"go3_{chamado_id}").click().run()
+
+        assert not at.exception
+        estado = at.session_state["estado_chamados"][chamado_id]
+        assert estado["leitura_livre"] == "leitura livre da analista"
+        assert estado["camada"] == "resposta"
+
+
+def test_marina_confirma_leitura_livre_registrada(itens_regras):
+    chamado_id = itens_regras[0].id
+    with _tela(itens_regras) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{chamado_id}").click().run()
+        at.pills(key=f"leit_ui_{chamado_id}").set_value(LEITURA_PROPRIA).run()
+        at.text_input(key=f"livre_ui_{chamado_id}").set_value("leitura livre da analista").run()
+
+        assert not at.exception
+        assert any(TXT["free_reading_saved"] in cap.value for cap in at.caption)
