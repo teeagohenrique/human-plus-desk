@@ -637,6 +637,8 @@ def gerar_resposta_roteada(
     cache_lookup_fn: Callable[[str], str | None] | None = None,
     cache_store_fn: Callable[[str, str], None] | None = None,
     validador_saida_fn: Callable[[str], bool] | None = None,
+    *,
+    ner_disponivel: bool = False,
 ) -> RespostaLLM:
     """Executa a cascata: Cache Semântico -> Provider Escolhido -> Fallback Offline."""
     bruto = (provider or os.getenv("LLM_PROVIDER") or "regras").strip().lower()
@@ -647,8 +649,14 @@ def gerar_resposta_roteada(
             f"Use um de: {PROVIDERS_CASCATA}"
         )
 
-    # 1. Camada de Cache Semântico (custo zero)
-    if cache_lookup_fn is not None:
+    fallback_ner = provider_efetivo in PROVIDERS_EXTERNOS and not ner_disponivel
+    if fallback_ner:
+        _registrar_fallback("mascara_incompleta")
+        provider_efetivo = "regras"
+
+    # 1. Camada de Cache Semântico (custo zero). Pulada quando o NER falhou:
+    # as funções são injetáveis e o prompt pode conter PII sem máscara válida.
+    if not fallback_ner and cache_lookup_fn is not None:
         hit = cache_lookup_fn(prompt_usuario)
         if hit:
             res_cache = RespostaLLM(
@@ -680,6 +688,7 @@ def gerar_resposta_roteada(
             provider=provider_efetivo,
             modelo=modelo_local,
             custo_usd=0.0,
+            fallback_acionado=fallback_ner,
         )
         _registrar_uso_llm(res_local)
         return res_local
