@@ -34,12 +34,13 @@ from src.tema_dxc import render_card_cascata
 from src.textos import I18N
 from src.ui_comum import (
     CONFIG,
-    COR,
     LOG,
     fila_base,
     formatar_data_hora,
     linha_acervo,
     nome_sinal,
+    render_estado,
+    rotulo_urgencia,
     topico_do_item,
     traduzir_hipotese_salva,
     traduzir_leitura,
@@ -394,14 +395,14 @@ def _render_supervisao(
 
 def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
     """Chamados finalizados: como a mensagem chegou ao cliente, com data, hora e supervisão."""
-    niveis, intencoes, decisoes = txt["niveis"], txt["intencoes"], txt["decisoes"]
+    intencoes, decisoes = txt["intencoes"], txt["decisoes"]
     por_id = {i.id: i for i in itens}
     ids = [
         cid for cid, tk in sorted(estado_db.items(), key=lambda par: par[1].get("resolvido_em") or "", reverse=True)
         if tk.get("status") == "concluido"
     ]
     if not ids:
-        st.info(txt["fin_empty"])
+        render_estado("vazio", txt["fin_empty"], titulo=txt["kpi_done"])
         return
 
     esquerda, direita = st.columns([1.0, 2.1], gap="large")
@@ -437,7 +438,7 @@ def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
         st.markdown(f"#### `{escolhido}` · {categoria} &nbsp;·&nbsp; ✓ **{txt['kpi_done']}**")
         st.caption(txt["fin_meta"].format(
             quando=quando, analista=tk.get("resolvido_por") or "—",
-            urgencia=f"{COR.get(urgencia, '')} {niveis.get(urgencia, urgencia)}", decisao=decisao,
+            urgencia=rotulo_urgencia(urgencia, txt), decisao=decisao,
         ))
 
         with st.container(border=True, key="caixa_resposta"):
@@ -447,7 +448,7 @@ def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
             if resposta_exibida:
                 st.markdown(f'<div class="msg-sent-box">{html.escape(resposta_exibida)}</div>', unsafe_allow_html=True)
             else:
-                st.info(txt["fin_no_reply"])
+                render_estado("info", txt["fin_no_reply"])
 
         with st.container(border=True):
             st.markdown(f'<span class="hpd-eyebrow">{txt["lgpd_badge"]}</span>', unsafe_allow_html=True)
@@ -465,7 +466,7 @@ def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
 
 def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
     """Coluna da fila. Devolve o chamado selecionado, ou None se não houver itens."""
-    niveis, intencoes = txt["niveis"], txt["intencoes"]
+    intencoes = txt["intencoes"]
     with st.container(border=True, key="fila_bento_card"):
         titulo = txt["kpi_high"] if visao == "critica" else txt["kpi_pending"]
         st.markdown(f"##### {txt['queue']} · {titulo}")
@@ -473,13 +474,13 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
         if visao == "fila":
             filtro = st.pills(
                 txt["filter_label"], options=["todas", "alta", "media", "baixa"], default="todas",
-                format_func=lambda k: txt["all"] if k == "todas" else f"{COR[k]} {niveis[k]}",
+                format_func=lambda k: txt["all"] if k == "todas" else rotulo_urgencia(k, txt),
                 label_visibility="collapsed", key="filtro_urgencia",
             )
             if filtro not in (None, "todas"):
                 fila = [i for i in base if urgencia_efetiva(i) == filtro]
         if not fila:
-            st.info(txt["empty_filter"])
+            render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
             return None
         ids_fila = [i.id for i in fila]
         ativo = st.session_state.get("chamado_ativo_fila")
@@ -489,7 +490,7 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
         # e mantém o rótulo estável (a seta → é desenhada pelo CSS no item selecionado).
         st.session_state["chamado_ativo_fila"] = ativo
         rotulos = {
-            i.id: f"{COR[urgencia_efetiva(i)]} {i.id} · "
+            i.id: f"{rotulo_urgencia(urgencia_efetiva(i), txt)} {i.id} · "
                   f"{intencoes.get(i.triagem.intencao, i.triagem.intencao)}"
             for i in fila
         }
@@ -621,7 +622,7 @@ def _etapa_acervo(item, estado: dict, txt: dict) -> None:
     topico, palavras = topico_do_item(item)
     if topico is None:
         st.button(txt["acervo_back_btn"], key=f"voltar_acervo_{item.id}",
-                  on_click=_voltar_do_acervo, args=(item.id,))
+                  width="stretch", on_click=_voltar_do_acervo, args=(item.id,))
         return
 
     idioma = txt.get("lang_code", "PT")
@@ -639,7 +640,7 @@ def _etapa_acervo(item, estado: dict, txt: dict) -> None:
         if palavras:
             st.caption(f"**{txt['acervo_words'].capitalize()}:** {', '.join(palavras)}")
         st.markdown(f"**{txt['acervo_problem_lbl']}**\n\n{problema}")
-        st.info(f"**{txt['acervo_workaround_lbl']}:** `[{solucao}]`")
+        render_estado("info", f"**{txt['acervo_workaround_lbl']}:** `[{solucao}]`")
         st.markdown(f"**{txt['acervo_steps_lbl']}**")
         estado.setdefault("passos_marcados", {})
         estado["passos_marcados"].setdefault(topico.id, {})
@@ -804,11 +805,11 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
         estado["urgencia"] = st.pills(
             txt["urg_lbl"].format(sug=niveis[t.urgencia]),
             options=["alta", "media", "baixa"], default=estado["urgencia"],
-            format_func=lambda k: f"{COR[k]} {niveis[k]}",
+            format_func=lambda k: rotulo_urgencia(k, txt),
             key=f"urg_ui_{item.id}", on_change=_registrar_urgencia_ui, args=(item.id, agente),
         )
         if estado["urgencia"] is None:
-            st.info(txt["urg_hint"])
+            render_estado("info", txt["urg_hint"])
 
         voltar, avancar = st.columns(2)
         voltar.button(txt["back_1"], width="stretch", key=f"back1_{item.id}",
@@ -838,7 +839,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
         st.markdown(f"**{txt['box_suggestion']}**")
         st.caption(f"{txt['box_suggestion_hint']} · {txt['origens'].get(origem, origem)}")
         if estado.get("acervo_topico_id"):
-            st.caption(txt["acervo_applied_badge"])
+            st.badge(txt["acervo_applied_badge"], icon=":material/check:", color="green")
         st.text_area(txt["box_suggestion"], key=chave_sugestao, height=230, label_visibility="collapsed")
         rotulo_usar = (
             f"✓ {txt['btn_use_suggestion']}"
@@ -884,9 +885,9 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
         if marcadores:
             faltas.append(txt["need_brack"] + "; ".join(marcadores))
         if faltas:
-            st.warning(txt["pending_banner"] + " | ".join(faltas) + ".")
+            render_estado("aviso", txt["pending_banner"] + " | ".join(faltas) + ".")
         else:
-            st.success(txt["ready_banner"])
+            render_estado("sucesso", txt["ready_banner"])
 
         if st.button(txt["btn_register"], type="primary", width="stretch", key=f"ok_{item.id}", disabled=bool(faltas)):
             decisao = classificar_resposta(texto_sugestao_ia, resposta)
@@ -901,7 +902,10 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 payload_auditoria=payload,
             )
             if not repositorio.exportar_auditoria_pendente(LOG):
-                st.warning(txt.get("audit_sync_pending", "Decisão salva; a auditoria será sincronizada depois."))
+                render_estado(
+                    "aviso",
+                    txt.get("audit_sync_pending", "Decisão salva; a auditoria será sincronizada depois."),
+                )
             st.session_state["estado_chamados"].pop(item.id, None)
             st.toast(txt["toast_registered"].format(id=item.id))
             st.rerun()
@@ -933,7 +937,10 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
 
     base = fila_critica if visao == "critica" else fila_completa
     if not base:
-        st.success(txt["queue_done"] if visao == "fila" else txt["empty_filter"])
+        if visao == "fila":
+            render_estado("sucesso", txt["queue_done"], titulo=txt["queue"])
+        else:
+            render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
         return
 
     esquerda, direita = st.columns([1.0, 2.1], gap="large")
@@ -967,7 +974,7 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
     with direita:
         st.markdown(
             f"#### `{item.id}` · {intencoes.get(t.intencao, t.intencao)}  "
-            f"&nbsp;·&nbsp; {COR[t.urgencia]} **{niveis[t.urgencia]}** ({t.pontuacao_urgencia} pts)"
+            f"&nbsp;·&nbsp; **{rotulo_urgencia(t.urgencia, txt)}** ({t.pontuacao_urgencia} pts)"
         )
         st.caption(
             f"{txt['triage']}: **{txt['origens'].get(item.origem_triagem, item.origem_triagem)}** · "

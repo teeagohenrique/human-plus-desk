@@ -917,6 +917,11 @@ def render_tema(dark_mode: bool = False) -> None:
             color: {btn_dis_fg} !important;
         }}
         button[kind="primary"]:disabled * {{ color: {btn_dis_fg} !important; }}
+        button:focus-visible,
+        [role="radio"]:focus-visible {{
+            outline: 3px solid var(--hpd-focus-ring) !important;
+            outline-offset: 2px !important;
+        }}
         .hpd-eyebrow {{
             display: inline-block; font-size: 0.70rem; letter-spacing: 0.12em;
             text-transform: uppercase; color: {eyebrow_fg} !important;

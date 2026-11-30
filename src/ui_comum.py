@@ -6,6 +6,7 @@ persistência em `src/repositorio.py` e textos em `src/textos.py`.
 import inspect
 import json
 import re
+from collections.abc import Callable
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -25,7 +26,33 @@ LOG_SIM = RAIZ / "data" / "painel_simulado.jsonl"
 CONFIG = RAIZ / "data" / "calibracao_config.json"
 FUSO_LOCAL = ZoneInfo("America/Sao_Paulo")
 
-COR = {"alta": "🔴", "media": "🟠", "baixa": "🟢"}
+ICONE_URGENCIA = {
+    "alta": ":material/error:",
+    "media": ":material/warning:",
+    "baixa": ":material/info:",
+}
+_ESTADOS: dict[str, tuple[Callable[..., object], str]] = {
+    "info": (st.info, ":material/info:"),
+    "vazio": (st.info, ":material/inbox:"),
+    "sucesso": (st.success, ":material/check_circle:"),
+    "aviso": (st.warning, ":material/warning:"),
+    "erro": (st.error, ":material/error:"),
+}
+
+
+def rotulo_urgencia(chave: str, txt: dict) -> str:
+    """Rótulo de urgência com ícone Material e texto explícito (nunca só ícone/cor)."""
+    icone = ICONE_URGENCIA.get(chave, "")
+    rotulo = txt["niveis"].get(chave, chave)
+    return f"{icone} {rotulo}".strip()
+
+
+def render_estado(tipo: str, mensagem: str, *, titulo: str | None = None) -> None:
+    """Renderiza um estado com o comando Streamlit nativo e ícone padronizado."""
+    comando, icone = _ESTADOS[tipo]
+    comando(mensagem, title=titulo, icon=icone, width="stretch")
+
+
 _TOKENS_GRAFICO_PADRAO = obter_tokens_tema(dark_mode=True).grafico
 DESTAQUE_ROXO = _TOKENS_GRAFICO_PADRAO.destaque_primario
 DESTAQUE_LARANJA = _TOKENS_GRAFICO_PADRAO.destaque_secundario
