@@ -193,6 +193,8 @@ def test_gerar_resposta_roteada_bloqueia_envio_sem_ner_local_lgpd():
     mock_client = MagicMock()
     mock_client.converse.return_value = _resposta_converse_fake("resposta nuvem", 100, 20)
     modulo_boto3, _ = _instalar_boto3_mock(mock_client)
+    cache_lookup = MagicMock(return_value=None)
+    cache_store = MagicMock()
 
     with (
         usar_contadores() as contadores,
@@ -202,13 +204,20 @@ def test_gerar_resposta_roteada_bloqueia_envio_sem_ner_local_lgpd():
             CHAMADO_VPN,
             provider="bedrock",
             fallback_offline_fn=lambda _: "contingencia deterministica",
+            cache_lookup_fn=cache_lookup,
+            cache_store_fn=cache_store,
         )
+        resumo = obter_resumo_finops()
 
     assert res.provider == "regras"
     assert res.modelo == "regras-deterministicas-v2"
     assert res.texto == "contingencia deterministica"
+    assert res.fallback_acionado is True
     assert mock_client.converse.call_count == 0
+    assert cache_lookup.call_count == 0
+    assert cache_store.call_count == 0
     assert contadores.fallback["mascara_incompleta"] == 1
+    assert resumo.fallbacks == 1
 
 
 def test_gerar_resposta_roteada_rejeita_provider_invalido_mesmo_com_fallback():
