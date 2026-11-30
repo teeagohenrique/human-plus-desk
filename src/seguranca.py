@@ -11,11 +11,14 @@ Regras de negócio (decisão do projeto):
 import json
 import logging
 import os
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
 logger = logging.getLogger(__name__)
+# Compartilhada com auditoria.registrar_* para serializar escritas no JSONL.
+_TRAVA_JSONL = threading.Lock()
 
 Role = Literal["analista", "gerente", "admin"]
 Requester = Literal["analista", "gerente", "admin", "sistema", "externo"]
@@ -119,44 +122,47 @@ def reter_logs(logs_path: Path, horas: int | None = None) -> int:
     if not logs_path.exists():
         raise FileNotFoundError(f"log não encontrado: {logs_path}")
 
-    # Remove linhas antigas e mantém apenas as *horas* recentes
-    if horas is None:
-        configurado = os.getenv("SUPPORT_RETENCAO_HORAS", "").strip()
-        if not configurado:
-            legado = os.getenv("SUPPORT_RETAENCIAO_HORAS", "").strip()
-            if legado:
-                logger.warning(
-                    "seguranca: SUPPORT_RETAENCIAO_HORAS é obsoleto; use SUPPORT_RETENCAO_HORAS"
-                )
-                configurado = legado
-        horas = int(configurado or str(RETENCAO_HORAS_PADRAO))
-    limite = datetime.now(UTC) - timedelta(hours=horas)
-    linhas_manter = []
-    total_linhas = 0
+    # A trava compartilhada impede que a retenção interleave com registrar_*
+    # do auditoria: leitura, escrita do temporário e replace são uma só seção.
+    with _TRAVA_JSONL:
+        # Remove linhas antigas e mantém apenas as *horas* recentes
+        if horas is None:
+            configurado = os.getenv("SUPPORT_RETENCAO_HORAS", "").strip()
+            if not configurado:
+                legado = os.getenv("SUPPORT_RETAENCIAO_HORAS", "").strip()
+                if legado:
+                    logger.warning(
+                        "seguranca: SUPPORT_RETAENCIAO_HORAS é obsoleto; use SUPPORT_RETENCAO_HORAS"
+                    )
+                    configurado = legado
+            horas = int(configurado or str(RETENCAO_HORAS_PADRAO))
+        limite = datetime.now(UTC) - timedelta(hours=horas)
+        linhas_manter = []
+        total_linhas = 0
 
-    with logs_path.open("r", encoding="utf-8") as f:
-        for linha in f:
-            total_linhas += 1
-            try:
-                registro = json.loads(linha)
-                ts_text = registro.get("quando", "")
-                if not ts_text:
+        with logs_path.open("r", encoding="utf-8") as f:
+            for linha in f:
+                total_linhas += 1
+                try:
+                    registro = json.loads(linha)
+                    ts_text = registro.get("quando", "")
+                    if not ts_text:
+                        linhas_manter.append(linha)
+                        continue
+                    ts = datetime.fromisoformat(ts_text)
+                    if ts >= limite:
+                        linhas_manter.append(linha)
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    # Linha corrompida ou sem timestamp: mantém para não perder dados
                     linhas_manter.append(linha)
-                    continue
-                ts = datetime.fromisoformat(ts_text)
-                if ts >= limite:
-                    linhas_manter.append(linha)
-            except (ValueError, TypeError, json.JSONDecodeError):
-                # Linha corrompida ou sem timestamp: mantém para não perder dados
-                linhas_manter.append(linha)
 
-    linhas_removidas = total_linhas - len(linhas_manter)
+        linhas_removidas = total_linhas - len(linhas_manter)
 
-    # Sobrescreve o arquivo com o conteúdo filtrado (atomicamente)
-    temp_path = logs_path.with_suffix(".jsonl.tmp")
-    with temp_path.open("w", encoding="utf-8") as f:
-        f.writelines(linhas_manter)
+        # Sobrescreve o arquivo com o conteúdo filtrado (atomicamente)
+        temp_path = logs_path.with_suffix(".jsonl.tmp")
+        with temp_path.open("w", encoding="utf-8") as f:
+            f.writelines(linhas_manter)
 
-    os.replace(temp_path, logs_path)
+        os.replace(temp_path, logs_path)
 
-    return linhas_removidas
+        return linhas_removidas

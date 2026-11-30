@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -15,9 +14,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.mascara import mascarar_campos_livres
+from src.seguranca import _TRAVA_JSONL
 
 logger = logging.getLogger(__name__)
-_TRAVA_JSONL = threading.Lock()
 
 Decisao = Literal["pendente", "aprovou", "editou", "rejeitou"]
 

@@ -44,21 +44,36 @@ from src.ui_comum import LOG, RAIZ
 from src.ui_marina import tela_marina
 from src.ui_rafael import tela_rafael
 
-# Infraestrutura: logging + config + validação de segurança (fail-closed).
-configurar_log()
-carregar_env(RAIZ / ".env")
-_config = resolver_config()
-validar_ambiente(_config)
 logger = logging.getLogger(__name__)
 
-# Retenção do log do painel: arquivo ausente é tratado como sem dados.
-if LOG.exists():
+
+# Infraestrutura: logging + config + validação de segurança (fail-closed).
+# Executada uma única vez por processo, não a cada rerun do Streamlit.
+@st.cache_resource(show_spinner=False)
+def _iniciar_infraestrutura() -> None:
+    configurar_log()
+    carregar_env(RAIZ / ".env")
+    _config = resolver_config()
+    validar_ambiente(_config)
+
+
+# A retenção precisa continuar em processos de longa duração: sem ttl ela só
+# rodaria no boot. Aqui ela roda no máximo uma vez por hora; uma falha também
+# expira em uma hora, permitindo nova tentativa automática.
+@st.cache_resource(ttl=3600, show_spinner=False)
+def _reter_logs_periodico() -> None:
+    if not LOG.exists():
+        return
     try:
         removidas = seguranca.reter_logs(LOG)
         if removidas:
             logger.info("app: retenção removeu %s linha(s) antigas", removidas)
     except (OSError, ValueError):
         logger.exception("app: falha na retenção do log; seguindo sem alterá-lo")
+
+
+_iniciar_infraestrutura()
+_reter_logs_periodico()
 
 
 def _render_login() -> None:
@@ -103,11 +118,17 @@ if usuario_atual is None:
     _render_login()
 
 # Cria human_desk.db na raiz do projeto e reconcilia decisões antigas do JSONL.
-# Banco ciente: se falhar, a aplicação segue em modo demonstração e avisa a
-# analista, em vez de travar a sessão.
-try:
+# Uma única vez por processo quando há sucesso. Exceções NÃO são
+# cacheadas pelo Streamlit, então uma falha transitória é tentada de novo no
+# rerun seguinte; o tratamento fica fora da função cacheada exatamente por isso.
+@st.cache_resource(show_spinner=False)
+def _iniciar_banco() -> None:
     repositorio.init_db(concluidos=ids_decididos(auditoria.ler(LOG)))
     repositorio.exportar_auditoria_pendente(LOG)
+
+
+try:
+    _iniciar_banco()
 except Exception:  # pragma: no cover - IO/DB temporária, não quebra a UI
     logger.exception("app: inicialização do banco/atlas falhou; rodando sem persistência")
     st.warning(
