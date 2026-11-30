@@ -48,3 +48,12 @@ jobs:
 
       - name: Tipos (mypy)
         run: mypy src --ignore-missing-imports
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Construir imagem (sem publicar)
+        run: docker build --progress=plain -t human-plus-desk:ci .
