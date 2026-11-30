@@ -50,15 +50,24 @@ class Evento(BaseModel):
 
 
 def registrar(caminho: Path, chamado_id: str, agente: str, saida: dict,
-              decisao: Decisao = "pendente", texto_final: str | None = None) -> None:
-    evento = mascarar_campos_livres({
+              decisao: Decisao = "pendente", texto_final: str | None = None,
+              *, usuario: str | None = None) -> None:
+    """Registra o evento; `usuario` identifica o autor quando fornecido.
+
+    O campo é opcional para preservar os chamadores legados, que registram apenas
+    o papel do evento em `agente`.
+    """
+    dados: dict[str, Any] = {
         "quando": datetime.now(UTC).isoformat(),
         "chamado_id": chamado_id,
         "agente": agente,
         "saida": saida,
         "decisao_analista": decisao,
         "texto_final": texto_final,
-    })
+    }
+    if usuario is not None:
+        dados["usuario"] = usuario
+    evento = mascarar_campos_livres(dados)
     logger.info(
         "auditoria: registrar chamado=%s agente=%s saida=%d decisao=%s",
         chamado_id,

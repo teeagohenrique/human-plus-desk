@@ -397,6 +397,17 @@ def test_montar_fila_emite_progresso_incremental_por_etapa():
     assert eventos[3][2].endswith(":rascunho")
 
 
+def test_registrar_decisao_repassa_usuario_ao_evento_jsonl(tmp_path):
+    """Regressão do helper: o `usuario` do payload precisa chegar ao evento JSONL."""
+    log = tmp_path / "l.jsonl"
+    item = fila()[0]
+    registrar_decisao(log, item, "aprovou", "texto final", usuario="amarca")
+
+    evento = auditoria.ler(log)[0]
+    assert evento["agente"] == "analista"
+    assert evento["usuario"] == "amarca"
+
+
 def test_payload_e_exportacao_guardam_usuario_sem_alterar_agente(tmp_path):
     """Regressão do PR #10: `usuario` identifica quem decidiu; `agente` é o papel do evento."""
     from src import repositorio

@@ -6,15 +6,15 @@
 
 ## Estado atual
 
-* Branch `main` em `cbb6cfa6ed26d7e6e5e3f3406d03122c760b0e1e` (merge do PR 17), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 em andamento nos PRs 16–17.
-* **Suíte de testes:** **356 passed** (`pytest -q`) na `main`; 357 com o teste adicional do PR 18.
+* Branch `main` em `dd84a76` (merge do PR 18), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 em andamento nos PRs 16–18.
+* **Suíte de testes:** **357 passed** (`pytest -q`) na `main`; 358 com o teste adicional do PR 19.
 * **Cobertura medida localmente:** **91%** (`TOTAL 3369` declarações, `292` não cobertas), obtida com `pytest -q --cov=src --cov-report=term` sobre o estado final do código.
 * **Qualidade estática:** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **26 arquivos** (`Success: no issues found in 26 source files`).
 * **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`) e também no guardrail do redator (`src/redator.py:89`); autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com PBKDF2 dummy contra enumeração por tempo (`src/auth.py`) e RBAC granular (`src/seguranca.py`); retenção de log no startup (`app.py`); dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`); recusa de placeholder de `AWS_SECRET_ACCESS_KEY` em produção (`src/config.py`); runtime Docker sem root, HEALTHCHECK e contexto enxuto (`Dockerfile`, `.dockerignore`).
 * **Trilha de auditoria:** `payload_decisao` mantém `"agente": "analista"` como papel do evento e acrescenta `"usuario": username` em campo separado. Os filtros de domínio que dependem do literal não foram alterados.
 * **Documentação consolidada:** `README.md` atualizado com badge de CI, diagrama Mermaid e 4 ADRs em `docs/adr/` (`001` a `004`), além de `docs/escopo.md` (escopo aprovado em 29/11/2026).
-* **Etapa 2 em andamento:** PR 16 (startup/cache de retenção — merge `e1336f9`) e PR 17 (6 cenários de regressão, 7 testes novos — merge `cbb6cfa`) com `verify pass` no CI; PR 18 em preparação (`ner_disponivel` fail-closed em `gerar_resposta_roteada` + README).
-* **Pendência aprovada:** `src/painel.py::registrar_decisao` monta `payload_decisao` com `usuario`, mas não repassa o campo a `auditoria.registrar`; correção reservada para PR separado após o PR 18, com teste cobrindo o helper.
+* **Etapa 2 em andamento:** PR 16 (startup/cache de retenção — merge `e1336f9`), PR 17 (6 cenários de regressão, 7 testes novos — merge `cbb6cfa`) e PR 18 (`ner_disponivel` fail-closed em `gerar_resposta_roteada`, sem cache quando o NER falha — merge `dd84a76`), todos com `verify pass` no CI; PR 19 em preparação (helper `usuario`).
+* **Pendência resolvida no PR 19:** `src/painel.py::registrar_decisao` montava `payload_decisao` com `usuario`, mas não repassava o campo a `auditoria.registrar`. Agora `auditoria.registrar` aceita `usuario` keyword-only e o helper repassa o valor, com teste cobrindo o evento JSONL.
 
 ---
 
