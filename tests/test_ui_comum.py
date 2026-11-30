@@ -89,6 +89,14 @@ def test_avisos_limitacao_ia_distingue_fallback_de_ner_indisponivel():
     ) == []
 
 
+def test_avisos_limitacao_ia_orientam_revisao_antes_de_registrar():
+    for idioma, verbo in (("PT", "revise"), ("EN", "review")):
+        txt = I18N[idioma]
+        avisos = ui_comum.avisos_limitacao_ia("fallback", ner_disponivel=False, txt=txt)
+        assert all(verbo in aviso.lower() for aviso in avisos)
+        assert verbo in txt["ia_cache_notice"].lower()
+
+
 @pytest.mark.parametrize(
     ("escuro", "lbl", "tit", "grd", "dom"),
     [

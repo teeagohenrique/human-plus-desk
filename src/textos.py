@@ -103,8 +103,15 @@ I18N: dict[str, dict[str, Any]] = {
             "cache_semantico": "Cache semântico",
         },
         "origem_desconhecida": "Origem não identificada",
-        "ia_fallback_notice": "Sugestão por contingência local; a decisão continua humana.",
-        "ia_ner_notice": "Identificação de nomes inconclusiva; o texto permaneceu mascarado por regras locais.",
+        "ia_fallback_notice": (
+            "Sugestão por contingência local; revise o texto antes de registrar. "
+            "A decisão continua humana."
+        ),
+        "ia_ner_notice": (
+            "Identificação de nomes inconclusiva; o texto permaneceu mascarado por regras locais. "
+            "Revise a sugestão antes de registrar."
+        ),
+        "ia_cache_notice": "Sugestão reutilizada do cache desta sessão; revise antes de registrar.",
         "leituras": {
             "pressa_prazo": "Pressão de prazo",
             "cansaco_repeticao": "Cansaço com a repetição do problema",
@@ -433,8 +440,15 @@ I18N: dict[str, dict[str, Any]] = {
             "cache_semantico": "Semantic cache",
         },
         "origem_desconhecida": "Origin not identified",
-        "ia_fallback_notice": "Suggestion from local contingency; the decision remains human.",
-        "ia_ner_notice": "Name detection inconclusive; the text remained masked by local rules.",
+        "ia_fallback_notice": (
+            "Suggestion from local contingency; review the text before logging. "
+            "The decision remains human."
+        ),
+        "ia_ner_notice": (
+            "Name detection inconclusive; the text remained masked by local rules. "
+            "Review the suggestion before logging."
+        ),
+        "ia_cache_notice": "Suggestion reused from this session's cache; review before logging.",
         "leituras": {
             "pressa_prazo": "Deadline pressure",
             "cansaco_repeticao": "Fatigue from repeated issues",

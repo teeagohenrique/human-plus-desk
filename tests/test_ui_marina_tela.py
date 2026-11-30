@@ -67,6 +67,28 @@ def test_marina_mostra_limitacoes_de_fallback_e_ner_na_sugestao(itens_regras):
         assert any(TXT["ia_ner_notice"] in legenda for legenda in legendas)
 
 
+def test_marina_sinaliza_quando_sugestao_veio_do_cache(itens_regras):
+    item = itens_regras[0]
+    with _tela([item]) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{item.id}").click().run()
+        at.button(key=f"go3_{item.id}").click().run()
+
+        assert not at.exception
+        legendas = [legenda.value for legenda in at.caption]
+        assert TXT["ia_cache_notice"] not in legendas
+        assert any(TXT["origens"][item.origem_rascunho] in legenda for legenda in legendas)
+
+        # O cache da tela já foi preenchido na renderização anterior.
+        at.run(timeout=10)
+
+        assert not at.exception
+        legendas = [legenda.value for legenda in at.caption]
+        assert any(TXT["ia_cache_notice"] in legenda for legenda in legendas)
+        assert any(TXT["origens"][item.origem_rascunho] in legenda for legenda in legendas)
+
+
 def test_marina_origem_desconhecida_nao_exibe_identificador_interno(itens_regras):
     item = itens_regras[0].model_copy(update={
         "origem_triagem": "identificador_interno",
