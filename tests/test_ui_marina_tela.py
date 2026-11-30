@@ -362,3 +362,20 @@ def test_marina_confirma_leitura_livre_registrada(itens_regras):
 
         assert not at.exception
         assert any(TXT["free_reading_saved"] in cap.value for cap in at.caption)
+
+
+def test_marina_estados_vazios_de_fila_critica_e_finalizados():
+    with _tela([]) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+
+        assert not at.exception
+        assert TXT["queue_done"] in [sucesso.value for sucesso in at.success]
+
+        at.button(key="btn_kpi_critica").click().run()
+        assert not at.exception
+        assert TXT["empty_filter"] in [info.value for info in at.info]
+
+        at.button(key="btn_kpi_finalizados").click().run()
+        assert not at.exception
+        assert TXT["fin_empty"] in [info.value for info in at.info]
