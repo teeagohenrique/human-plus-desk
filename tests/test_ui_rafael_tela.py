@@ -212,3 +212,82 @@ tela_rafael('regras', False, I18N['PT'], pode_reabrir={permitido})
         assert not at.exception
         rotulos = [botao.label for botao in at.button]
         assert (TXT["db_reopen_btn"] in rotulos) is esperado
+
+
+def test_rafael_organiza_indicadores_por_pergunta_operacional(eventos_regras, itens_regras):
+    with _tela(eventos_regras, itens_regras) as at:
+        at.run(timeout=10)
+        at.toggle[0].set_value(False)  # modo real: não depender de data/painel_log.jsonl
+        at.run(timeout=10)
+
+        assert not at.exception
+        titulos = [titulo.value for titulo in at.subheader]
+        for chave in (
+            "rafael_q_decisions",
+            "rafael_q_readings",
+            "rafael_q_urgency",
+            "rafael_q_audit",
+            "rafael_q_finops",
+            "rafael_q_drift",
+        ):
+            assert TXT[chave] in titulos
+        legendas = [legenda.value for legenda in at.caption]
+        for chave in (
+            "rafael_decisions_ctx",
+            "rafael_overview_ctx",
+            "rafael_readings_ctx",
+            "rafael_audit_ctx",
+            "rafael_finops_ctx",
+            "rafael_drift_ctx",
+        ):
+            assert TXT[chave] in legendas
+        # A fixture registra duas decisões, nenhuma com urgência confirmada.
+        assert TXT["rafael_urgency_ctx"].format(n=0) in legendas
+        assert TXT["rafael_sample_real"].format(n=2) in legendas
+
+
+def test_rafael_contexto_da_amostra_distingue_simulado_de_real(eventos_regras, itens_regras):
+    with _tela(eventos_regras, itens_regras) as at:
+        at.run(timeout=10)
+        at.toggle[0].set_value(True)
+        at.run(timeout=10)
+
+        assert not at.exception
+        legendas = [legenda.value for legenda in at.caption]
+        assert TXT["rafael_sample_sim"].format(n=2) in legendas
+        assert TXT["rafael_sample_real"].format(n=2) not in legendas
+
+
+def test_rafael_contexto_de_finops_e_drift_respeita_rbac(eventos_regras, itens_regras):
+    script_permitido = """
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['PT'], pode_ver_finops=True, pode_calibrar=True)
+"""
+    script_bloqueado = """
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['PT'], pode_ver_finops=False, pode_calibrar=False)
+"""
+    for script, esperado in ((script_permitido, True), (script_bloqueado, False)):
+        with ExitStack() as pilha:
+            pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos_regras))
+            pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch(
+                    "src.ui_rafael.carregar_config",
+                    return_value={"ativas": list(LEITURAS), "aprovacoes": []},
+                )
+            )
+            at = AppTest.from_string(script)
+            at.run(timeout=10)
+
+        assert not at.exception
+        titulos = [titulo.value for titulo in at.subheader]
+        legendas = [legenda.value for legenda in at.caption]
+        assert (TXT["rafael_q_finops"] in titulos) is esperado
+        assert (TXT["rafael_q_drift"] in titulos) is esperado
+        assert (TXT["rafael_finops_ctx"] in legendas) is esperado
+        assert (TXT["rafael_drift_ctx"] in legendas) is esperado

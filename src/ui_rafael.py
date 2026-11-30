@@ -68,6 +68,7 @@ def _rotulos_dia(dias_iso: list[str], lang: str) -> tuple[list[str], list[str]]:
 def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
     niveis, decisoes = txt["niveis"], txt["decisoes"]
     lang = txt.get("lang_code", "PT")
+    st.caption(txt["rafael_overview_ctx"])
     ordem_decisao = [decisoes["aprovou"], decisoes["editou"], decisoes["rejeitou"]]
     ordem_nivel = [niveis["alta"], niveis["media"], niveis["baixa"]]
     g = obter_tokens_tema(dark_mode=escuro).grafico
@@ -181,6 +182,8 @@ def _aba_interpretacoes(
 ) -> None:
     config = carregar_config(CONFIG)
     a = avaliar(eventos, config["ativas"])
+    st.subheader(txt["rafael_q_readings"])
+    st.caption(txt["rafael_readings_ctx"])
     st.progress(
         min(1.0, a["respostas"] / MIN_DECISOES),
         text=txt["cal_progress"].format(respostas=a["respostas"], minimo=MIN_DECISOES),
@@ -247,6 +250,8 @@ def _aba_interpretacoes(
 def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
     niveis = txt["niveis"]
     ct = calibracao_triagem(eventos)
+    st.subheader(txt["rafael_q_urgency"])
+    st.caption(txt["rafael_urgency_ctx"].format(n=ct["n"]))
     if ct["n"] == 0:
         render_estado("vazio", txt["urg_cal_empty"], titulo=txt["tab_urgency"])
         return
@@ -321,6 +326,8 @@ def _expander_auditoria(txt: dict, agente: str, pode_reabrir: bool = False) -> N
     acoes = txt.get("acoes", {})
     with st.expander(txt["db_title"], expanded=False):
         st.caption(txt["db_caption"])
+        st.subheader(txt["rafael_q_audit"])
+        st.caption(txt["rafael_audit_ctx"])
         finalizados = {
             cid: tk for cid, tk in repositorio.estado(repositorio.DATASET_FILA).items()
             if tk["status"] == "concluido"
@@ -399,6 +406,8 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
     with st.expander(txt["finops_title"], expanded=False):
         st.caption(txt["finops_caption"])
         st.caption(txt["finops_origem_notice"])
+        st.subheader(txt["rafael_q_finops"])
+        st.caption(txt["rafael_finops_ctx"])
         if exibir_metricas:
             cols = st.columns(4)
             cols[0].metric(
@@ -452,6 +461,8 @@ def _expander_drift_curadoria(
     }
     with st.expander(txt["drift_title"], expanded=False):
         st.caption(txt["drift_caption"])
+        st.subheader(txt["rafael_q_drift"])
+        st.caption(txt["rafael_drift_ctx"])
         if relatorio.amostra_insuficiente:
             render_estado(
                 "info",
@@ -532,6 +543,10 @@ def tela_rafael(
         eventos = eventos + _marcadores_reabertura()
 
     m = metricas(eventos)
+    st.subheader(txt["rafael_q_decisions"])
+    st.caption(txt["rafael_decisions_ctx"])
+    amostra = txt["rafael_sample_sim"] if usar_sim else txt["rafael_sample_real"]
+    st.caption(amostra.format(n=m["total"]))
     if m["total"] == 0:
         render_estado("vazio", txt["no_decisions"], titulo=txt["title_rafael"])
     else:
