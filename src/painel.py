@@ -280,6 +280,7 @@ def registrar_decisao(log: Path, item: ItemFila, decisao: str, texto_final: str 
         payload["saida"],
         decisao=payload["decisao_analista"],
         texto_final=payload["texto_final"],
+        usuario=payload["usuario"],
     )
 
 
