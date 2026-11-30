@@ -6,8 +6,8 @@
 
 ## Estado atual
 
-* Branch `main` em `2f21fcb` (merge do PR 19), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 concluída nos PRs 16–19.
-* **Suíte de testes:** **358 passed** (`pytest -q`) na `main`; 361 com os testes adversariais do PR A.
+* Branch `main` em `d72bf30` (merge do PR 20), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 concluída nos PRs 16–19; a blindagem do prompt foi fechada no PR 20.
+* **Suíte de testes:** **361 passed** (`pytest -q`) na `main`, incluindo os 3 testes adversariais de prompt do PR 20.
 * **Cobertura medida localmente:** **91%** (`TOTAL 3369` declarações, `292` não cobertas), obtida com `pytest -q --cov=src --cov-report=term` sobre o estado final do código.
 * **Qualidade estática:** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **26 arquivos** (`Success: no issues found in 26 source files`).
 * **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`) e também no guardrail do redator (`src/redator.py:89`); autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com PBKDF2 dummy contra enumeração por tempo (`src/auth.py`) e RBAC granular (`src/seguranca.py`); retenção de log no startup (`app.py`); dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`); recusa de placeholder de `AWS_SECRET_ACCESS_KEY` em produção (`src/config.py`); runtime Docker sem root, HEALTHCHECK e contexto enxuto (`Dockerfile`, `.dockerignore`).
@@ -15,7 +15,7 @@
 * **Documentação consolidada:** `README.md` atualizado com badge de CI, diagrama Mermaid e 4 ADRs em `docs/adr/` (`001` a `004`), além de `docs/escopo.md` (escopo aprovado em 29/11/2026).
 * **Etapa 2 concluída:** PR 16 (startup/cache de retenção — merge `e1336f9`), PR 17 (6 cenários de regressão, 7 testes novos — merge `cbb6cfa`), PR 18 (`ner_disponivel` fail-closed em `gerar_resposta_roteada`, sem cache quando o NER falha — merge `dd84a76`) e PR 19 (helper `usuario` repassado à auditoria — merge `2f21fcb`), todos com `verify pass` no CI.
 * **Pendência resolvida no PR 19:** `src/painel.py::registrar_decisao` montava `payload_decisao` com `usuario`, mas não repassava o campo a `auditoria.registrar`. Agora `auditoria.registrar` aceita `usuario` keyword-only e o helper repassa o valor, com teste cobrindo o evento JSONL.
-* **Trabalho atual (PR A):** testes adversariais de LGPD sobre o prompt efetivamente enviado a Gemini e Bedrock (`tests/test_lgpd_prompt_adversarial.py`), com sentinelas sintéticas por origem. Achado corrigido: `_prompt_rascunho` interpolava hipóteses e leitura sem reaplicar a máscara; agora ambas passam por `mascarar_texto_livre` antes da composição.
+* **PR 20 (merge `d72bf30`):** testes adversariais de LGPD sobre o prompt efetivamente enviado a Gemini e Bedrock (`tests/test_lgpd_prompt_adversarial.py`), com sentinelas sintéticas por origem (histórico, hipótese e leitura). Achado corrigido: `_prompt_rascunho` interpolava hipóteses e leitura sem reaplicar a máscara; agora ambas passam por `mascarar_texto_livre` antes da composição.
 
 ---
 
@@ -36,7 +36,7 @@
 ## Registros de decisão e pendências
 
 * **`agente` x `usuario`:** não substituir `"agente": "analista"` pelo username. Os filtros em `src/painel.py:125`, `src/calibracao.py:47` e `src/autonomia.py:82` exigem esse literal. O username fica no campo `usuario` do payload; `Evento` aceita campos extras e o campo não entra em `_CAMPOS_LIVRES`, portanto não é corrompido pela máscara.
-* **Build Docker:** `docker build --check` não pôde ser executado neste ambiente porque o daemon Docker está indisponível (`npipe:////./pipe/dockerDesktopLinuxEngine`). O Dockerfile foi revisado manualmente; validar o build em ambiente com daemon antes de publicar a imagem.
+* **Build Docker:** o daemon local está indisponível (`npipe:////./pipe/dockerDesktopLinuxEngine`), então `docker build --check` não roda neste ambiente. O CI passa a construir a imagem em job próprio (`docker build`, sem publicar); a imagem só deve ser publicada após esse job ficar verde.
 * **Polimento de dados sinalizado na auditoria:** revisar o encaixe em inglês dos 17 itens de `M01-T01` a `M05-T01` (T01–T04 em M01–M04 e T01 em M05) mais `M05-T03` de `data/acervo_simulado_en.json`; revisar a persona em `C07`/`C13` e a função atribuída a Patrícia Gomes em `C09` de `data/supervisao_simulada.json`.
 * **Validação com dados reais:** benchmark Gemini/Bedrock segue bloqueado sem chave real de nuvem; o lote cego V51–V100 depende de revisão por especialista de service desk. V37–V50 já foram usados no diagnóstico e não devem servir como holdout.
 
