@@ -20,7 +20,7 @@ tela_rafael('regras', False, I18N['PT'], pode_ver_finops=True, pode_calibrar=Tru
 
 
 @contextmanager
-def _tela(eventos, itens, eventos_db=None, estado_db=None):
+def _tela(eventos, itens, eventos_db=None, estado_db=None, script=SCRIPT):
     with ExitStack() as pilha:
         pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos))
         pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens))
@@ -30,7 +30,7 @@ def _tela(eventos, itens, eventos_db=None, estado_db=None):
             "src.ui_rafael.carregar_config",
             return_value={"ativas": list(LEITURAS), "aprovacoes": []},
         ))
-        yield AppTest.from_string(SCRIPT)
+        yield AppTest.from_string(script)
 
 
 def test_rafael_sem_decisoes_mostra_info_e_nao_quebra(itens_regras):
@@ -291,3 +291,43 @@ tela_rafael('regras', False, I18N['PT'], pode_ver_finops=False, pode_calibrar=Fa
         assert (TXT["rafael_q_drift"] in titulos) is esperado
         assert (TXT["rafael_finops_ctx"] in legendas) is esperado
         assert (TXT["rafael_drift_ctx"] in legendas) is esperado
+
+
+def test_rafael_organiza_indicadores_por_pergunta_operacional_em_ingles(
+    eventos_regras, itens_regras
+):
+    txt_en = I18N["EN"]
+    script_en = """
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+tela_rafael('regras', False, I18N['EN'], pode_ver_finops=True, pode_calibrar=True)
+"""
+
+    with _tela(eventos_regras, itens_regras, script=script_en) as at:
+        at.run(timeout=10)
+        at.toggle[0].set_value(False)
+        at.run(timeout=10)
+
+        assert not at.exception
+        titulos = [titulo.value for titulo in at.subheader]
+        for chave in (
+            "rafael_q_decisions",
+            "rafael_q_readings",
+            "rafael_q_urgency",
+            "rafael_q_audit",
+            "rafael_q_finops",
+            "rafael_q_drift",
+        ):
+            assert txt_en[chave] in titulos
+        legendas = [legenda.value for legenda in at.caption]
+        for chave in (
+            "rafael_decisions_ctx",
+            "rafael_overview_ctx",
+            "rafael_readings_ctx",
+            "rafael_audit_ctx",
+            "rafael_finops_ctx",
+            "rafael_drift_ctx",
+        ):
+            assert txt_en[chave] in legendas
+        assert txt_en["rafael_urgency_ctx"].format(n=0) in legendas
+        assert txt_en["rafael_sample_real"].format(n=2) in legendas

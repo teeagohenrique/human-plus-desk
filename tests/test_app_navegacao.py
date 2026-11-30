@@ -4,6 +4,7 @@ O arquivo de entrada executa `init_db` e carrega o .env no topo (app.py:26-30):
 os dois sao patchados para o teste nao gravar no SQLite nem ler segredos reais.
 A fila tambem entra controlada, para nao chamar LLM.
 """
+import os
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -266,5 +267,46 @@ def test_app_seleciona_bedrock_e_preserva_na_troca_de_idioma(itens_regras):
         assert not at.exception
         assert at.session_state["provider_ui"] == "bedrock"
         assert at.selectbox(key="provider_ui").proto.raw_value == I18N["EN"]["bedrock_opt"]
+
+
+def test_app_temas_claro_e_escuro_nas_duas_paginas(itens_regras):
+    with _app(itens_regras) as (at, _):
+        at.run(timeout=10)
+
+        for tema in ("Escuro", "Claro"):
+            for pagina in ("marina", "rafael"):
+                at.segmented_control(key="tema_ui").set_value(tema).run()
+                at.radio(key="nav_pagina_ui").set_value(pagina).run()
+
+                assert not at.exception
+                assert at.segmented_control(key="tema_ui").value == tema
+                assert at.radio(key="nav_pagina_ui").value == pagina
+
+
+def test_app_gemini_sem_chave_e_modelo_avisa_fallback(itens_regras):
+    with _app(itens_regras) as (at, _), patch.dict(
+        os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}, clear=False
+    ):
+        at.run(timeout=10)
+        at.selectbox(key="provider_ui").set_value("gemini").run()
+
+        assert not at.exception
+        assert TXT["gemini_first_load_warn"] in [info.value for info in at.info]
+        avisos = [aviso.value for aviso in at.warning]
+        assert TXT["gemini_missing_key"] in avisos
+        assert TXT["gemini_missing_model"] in avisos
+
+
+def test_app_erro_de_renderizacao_exibe_mensagem_sem_excecao(itens_regras):
+    with _app(itens_regras) as (at, _), patch(
+        "src.ui_marina.tela_marina", side_effect=RuntimeError("falha de teste")
+    ):
+        at.run(timeout=10)
+
+        assert not at.exception
+        assert any(
+            "Ocorreu um erro ao renderizar esta tela." in erro.value
+            for erro in at.error
+        )
 
 
