@@ -42,6 +42,7 @@ from src.finops import (
     ResumoFinOps,
     calcular_custo_usd,
 )
+from src.mascara import mascarar_texto_livre
 from src.redator import (
     PEND_PRAZO,
     PEND_PROVISORIA,
@@ -796,9 +797,13 @@ def _prompt_rascunho(
     palpites: list | None = None,
     leitura: str | None = None,
 ) -> str:
-    contexto_palpites = (
+    # Defesa em profundidade: hipóteses e leitura são compostas aqui, depois da
+    # máscara inicial do chamado. Reaplicar a máscara impede que qualquer campo
+    # contaminado chegue ao provedor externo.
+    contexto_palpites = mascarar_texto_livre(
         "; ".join(getattr(p, "hipotese", str(p)) for p in (palpites or [])) or "nenhum"
     )
+    leitura_mascarada = mascarar_texto_livre(leitura)
     return (
         "Escreva um rascunho curto de resposta de service desk em português no estilo OARS "
         "(reflexão, afirmação, resumo e pergunta aberta).\n"
@@ -809,7 +814,7 @@ def _prompt_rascunho(
         "4. Nunca inclua dados pessoais sem máscara.\n\n"
         f"Chamado mascarado: {texto_mascarado}\n"
         f"Triagem: intencao={triagem.intencao}, urgencia={triagem.urgencia}, recorrente={triagem.recorrente}\n"
-        f"Leitura escolhida: {leitura or 'nenhuma'}\n"
+        f"Leitura escolhida: {leitura_mascarada or 'nenhuma'}\n"
         f"Palpites: {contexto_palpites}"
     )
 
