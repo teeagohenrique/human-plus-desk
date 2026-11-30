@@ -70,6 +70,14 @@ def _ao_trocar_camada(item_id: str) -> None:
             estados[item_id]["camada"] = nova
 
 
+def _sincronizar_leitura_livre(item_id: str) -> None:
+    """Grava a interpretação livre no estado mesmo quando o botão Avançar
+    dispara a rerun antes da etapa de decisão voltar a executar."""
+    estados = st.session_state.setdefault("estado_chamados", {})
+    if item_id in estados:
+        estados[item_id]["leitura_livre"] = st.session_state.get(f"livre_ui_{item_id}", "")
+
+
 def _lang_code() -> str:
     """Fonte única do idioma: o mesmo `lang_code` do dicionário entregue como `txt`."""
     lang = str(st.session_state.get("lang", "PT"))
@@ -775,7 +783,10 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
         if leitura == LEITURA_PROPRIA:
             estado["leitura_livre"] = st.text_input(
                 txt["free_reading"], value=estado["leitura_livre"], key=f"livre_ui_{item.id}",
+                on_change=_sincronizar_leitura_livre, args=(item.id,),
             )
+            if estado["leitura_livre"].strip():
+                st.caption(txt["free_reading_saved"])
         elif leitura:
             trechos = trechos_da_leitura(leitura, t, item.palpites)
             itens_tr = [
