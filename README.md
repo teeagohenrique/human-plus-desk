@@ -38,7 +38,7 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 ### Engenharia verificada
 
-A suíte atual reúne **364 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
+A suíte atual reúne **366 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
 
 ---
 
@@ -101,7 +101,7 @@ human-plus-desk/
 │   ├── fundamentos-visuais.md # Guia curto de reutilização dos tokens visuais
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 364 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
+└── tests/                     # 366 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
 ```
 
 ---
