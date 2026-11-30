@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, model_validator
@@ -19,6 +20,44 @@ logger = logging.getLogger(__name__)
 
 
 Intencao = Literal["falha_sistema", "acesso", "reclamacao", "solicitacao", "duvida", "indefinida"]
+
+
+def _sem_acentos(texto: str) -> str:
+    """Remove diacríticos (decomposição NFD), mantendo as letras base."""
+    nfd = unicodedata.normalize("NFD", texto)
+    return "".join(c for c in nfd if unicodedata.category(c) != "Mn")
+
+
+def _dobrar_com_mapa(texto: str) -> tuple[str, list[int]]:
+    """Devolve o texto sem acentos e, para cada caractere dele, o índice no original.
+
+    Permite casar regras com ou sem acento ("até meio-dia" e "ate meio-dia") e ainda
+    citar o TRECHO LITERAL do chamado original, preservando "sem trecho, sem campo".
+    """
+    dobrado: list[str] = []
+    mapa: list[int] = []
+    for i, c in enumerate(texto):
+        for base in _sem_acentos(c):
+            dobrado.append(base)
+            mapa.append(i)
+    return "".join(dobrado), mapa
+
+
+def _trecho_original(texto: str, mapa: list[int], inicio: int, fim: int) -> str:
+    """Converte o intervalo [inicio, fim) do texto dobrado no trecho do original."""
+    return texto[mapa[inicio]: mapa[fim - 1] + 1]
+
+
+_CACHE_REGEX_DOBRADO: dict[re.Pattern, re.Pattern] = {}
+
+
+def _regex_sem_acentos(regex: re.Pattern) -> re.Pattern:
+    """Versão do padrão sem acentos (compilada uma vez), para casar no texto dobrado."""
+    dobrado = _CACHE_REGEX_DOBRADO.get(regex)
+    if dobrado is None:
+        dobrado = re.compile(_sem_acentos(regex.pattern), regex.flags)
+        _CACHE_REGEX_DOBRADO[regex] = dobrado
+    return dobrado
 
 # Ordem = desempate quando duas intenções têm o mesmo número de palavras.
 PALAVRAS_INTENCAO: dict[Intencao, list[str]] = {
@@ -77,12 +116,41 @@ class Triagem(BaseModel):
         return self
 
 
+_NEGACAO_DIRETA = re.compile(
+    r"\b(?:nao|nem)\s+(?:esta\s+|estao\s+|ficou\s+|parece\s+|tem\s+|houve\s+)?$",
+    re.IGNORECASE,
+)
+
+
+def _negado_no_contexto(dobrado: str, inicio: int) -> bool:
+    """Detecta negação direta imediata na mesma cláusula (ex.: 'não está lento')."""
+    janela = dobrado[max(0, inicio - 30) : inicio]
+    clausula = re.split(r"[,.;:!?]", janela)[-1]
+    return bool(_NEGACAO_DIRETA.search(clausula))
+
+
 def _achar_palavras(texto: str, palavras: list[str]) -> list[Motivo]:
+    """Acha palavras-chave ignorando acentos; o trecho devolvido é o do texto original.
+
+    Variantes com e sem acento da lista colapsam em uma só (sem duplicar motivos).
+    Para expressões que não começam por negação, ignora ocorrências negadas
+    diretamente na mesma cláusula (ex.: "não está lento").
+    """
+    dobrado, mapa = _dobrar_com_mapa(texto)
     achados = []
+    vistas: set[str] = set()
     for p in palavras:
-        m = re.search(rf"\b{re.escape(p)}\w*", texto, re.IGNORECASE)
-        if m:
-            achados.append(Motivo(sinal="palavra_chave", trecho=m.group(0)))
+        chave = _sem_acentos(p).lower()
+        if chave in vistas:
+            continue
+        vistas.add(chave)
+        checar_negacao = not chave.startswith("nao ")
+        for m in re.finditer(rf"\b{re.escape(chave)}\w*", dobrado, re.IGNORECASE):
+            if checar_negacao and _negado_no_contexto(dobrado, m.start()):
+                continue
+            trecho = _trecho_original(texto, mapa, m.start(), m.end())
+            achados.append(Motivo(sinal="palavra_chave", trecho=trecho))
+            break
     return achados
 
 
@@ -108,10 +176,12 @@ def triar(texto_mascarado: str) -> Triagem:
 
     # Urgência: soma dos pesos dos sinais encontrados.
     motivos_urg, pontos, recorrente = [], 0, False
+    dobrado, mapa = _dobrar_com_mapa(texto_mascarado)
     for sinal, (regex, peso) in SINAIS_URGENCIA.items():
-        m = regex.search(texto_mascarado)
+        m = _regex_sem_acentos(regex).search(dobrado)
         if m:
-            motivos_urg.append(Motivo(sinal=sinal, trecho=m.group(0)))
+            trecho = _trecho_original(texto_mascarado, mapa, m.start(), m.end())
+            motivos_urg.append(Motivo(sinal=sinal, trecho=trecho))
             pontos += peso
             recorrente = recorrente or sinal == "recorrencia"
 

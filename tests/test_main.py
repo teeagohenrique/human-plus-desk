@@ -148,6 +148,35 @@ def test_avaliar_mantem_semente_vazia_sem_excecao(monkeypatch, capsys, tmp_path)
     assert resultado["n"] == 0
     assert resultado["acertos_intencao"] == 0
     assert resultado["acertos_urgencia"] == 0
+    assert resultado["subestimacao_critica"] == 0
+
+
+def test_avaliar_calcula_recall_e_subestimacao_urgencia_alta(monkeypatch, capsys, tmp_path):
+    chamados = [
+        {"id": "A1", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+        {"id": "A2", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+        {"id": "A3", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+    ]
+    caminho = tmp_path / "criticos.json"
+    caminho.write_text(json.dumps({"chamados": chamados}), encoding="utf-8")
+    previstos = iter(["alta", "media", "baixa"])
+
+    def _falso(*a, **k):
+        return type("T", (), {
+            "intencao": "falha_sistema", "urgencia": next(previstos),
+            "pontuacao_urgencia": 1, "confianca": "media",
+            "motivos_intencao": [], "motivos_urgencia": [],
+        })()
+
+    monkeypatch.setattr(main, "triagem_com_llm", _falso)
+    resultado = main.avaliar(caminho)
+    saida = capsys.readouterr().out
+
+    assert resultado["urgencia_alta_total"] == 3
+    assert resultado["urgencia_alta_acertos"] == 1
+    assert resultado["subestimacao_critica"] == 2
+    assert resultado["subestimacao_grave"] == 1
+    assert "Urgência crítica (alta): recall 1/3 (33%) | subestimações=2 (graves=1)" in saida
 
 
 def test_parse_args_avaliar_e_provider():

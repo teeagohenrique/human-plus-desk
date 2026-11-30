@@ -32,13 +32,13 @@ _PLACEHOLDER = re.compile(r"\[[^\]]*\]")
 _PENDENCIA_ANALISTA = re.compile(r"\[[^\]]*(?:analista\s+preenche|analyst\s+fills)[^\]]*\]", re.IGNORECASE)
 _PROMESSA = re.compile(
     r"\b(?:retorno|retornamos|resolvo|resolvemos|entrego|entregamos|normalizo|normalizamos|envio|enviamos)\b"
-    r"[^.!?]{0,40}\b(?:até|em|às|as|hoje|amanhã)\b"
+    r"[^.!?]{0,40}\b(?:at[ée]|em|[àa]s|hoje|amanh[ãa])\b"
     r"|\b(?:garanto|prometo|sem falta|com certeza)\b"
     r"|\bdaqui\s+a\b|\bem\s+\d+\s*(?:min|minutos|hora|horas)\b",
     re.IGNORECASE,
 )
 _ROTULO = re.compile(
-    r"\b(?:você|vc|o cliente|ele|ela)\s+(?:é|está|foi|estava)\s+(?:muito\s+|bem\s+)?"
+    r"\b(?:voc[êe]|vc|o\s+cliente|ele|ela)\s+(?:[ée]|est[áa]|foi|estava)\s+(?:muito\s+|bem\s+)?"
     r"(?:nervos|ansios|agressiv|irritad|estressad|rud|impacient|grosse|furios|raivos)\w*"
     r"|\bpessoa\s+(?:nervos|ansios|agressiv|irritad|estressad)\w*",
     re.IGNORECASE,

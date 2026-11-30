@@ -4,6 +4,7 @@ Mantém o cálculo financeiro isolado de SDKs de nuvem e de camadas de interface
 (`ui_*.py`), permitindo auditoria determinística de custos por chamada e sessão.
 """
 
+import math
 from dataclasses import dataclass
 
 # Custo estimado em dólares (USD) por 1.000.000 de tokens.
@@ -27,6 +28,11 @@ TABELA_PRECOS_USD_POR_1M: dict[str, dict[str, float]] = {
 
 # Alias compatível com contratos externos e painéis de observabilidade.
 TABELA_PRECOS_LLM = TABELA_PRECOS_USD_POR_1M
+DATA_REFERENCIA_TARIFAS = "2026-11"
+NOTA_TARIFAS_REFERENCIA = (
+    "Valores estimados de referência por 1M tokens (USD); "
+    "não substituem conciliação com a fatura oficial do provedor."
+)
 
 _PREFIXOS_INFERENCE_PROFILE = ("us.", "eu.", "apac.", "global.")
 
@@ -41,6 +47,7 @@ class ResumoFinOps:
     custo_usd: float = 0.0
     hits_cache: int = 0
     fallbacks: int = 0
+    modelos_sem_tarifa: int = 0
 
 
 def _normalizar_modelo_tarifa(modelo: str) -> str:
@@ -54,6 +61,11 @@ def _normalizar_modelo_tarifa(modelo: str) -> str:
             if sem_prefixo in TABELA_PRECOS_USD_POR_1M:
                 return sem_prefixo
     return limpo
+
+
+def tarifa_conhecida(modelo: str) -> bool:
+    """Informa se o modelo (com ou sem prefixo regional) possui tarifa cadastrada."""
+    return _normalizar_modelo_tarifa(modelo) in TABELA_PRECOS_USD_POR_1M
 
 
 def obter_tarifa_modelo(modelo: str) -> dict[str, float]:
@@ -73,3 +85,56 @@ def calcular_custo_usd(modelo: str, tokens_entrada: int, tokens_saida: int) -> f
     custo_in = (tokens_entrada / 1_000_000) * tarifa["entrada"]
     custo_out = (tokens_saida / 1_000_000) * tarifa["saida"]
     return round(custo_in + custo_out, 8)
+
+
+# Estimativa pré-voo: heurística offline aproximada (~3,5 caracteres/token), sem
+# tokenizador de provedor. NÃO garante limite superior (entradas densas em símbolos,
+# código ou números podem gerar mais tokens, e a resposta real pode superar
+# `saida_esperada`) nem equivale à fatura oficial.
+CARACTERES_POR_TOKEN_ESTIMADO = 3.5
+SAIDA_ESPERADA_PADRAO = 300
+
+
+@dataclass(frozen=True)
+class EstimativaCusto:
+    """Custo previsto ANTES da chamada. Aproximação sem teto garantido nem valor de fatura."""
+
+    tokens_entrada: int
+    tokens_saida: int
+    custo_usd: float
+    tarifa_conhecida: bool  # False = modelo fora da tabela; custo 0.0 NÃO significa grátis
+    aproximado: bool = True
+
+
+def estimar_tokens(texto: str) -> int:
+    """Estima tokens de um texto (≈ caracteres / 3,5, arredondado para cima).
+
+    Cada provedor tokeniza de um jeito (BPE, SentencePiece...), então o número real
+    varia e pode ser maior ou menor. Use o `usage` da API para o custo real
+    (`calcular_custo_usd`), lembrando que mesmo ele não substitui a fatura oficial.
+    """
+    if not isinstance(texto, str):
+        raise TypeError("texto deve ser str")
+    if not texto:
+        return 0
+    return math.ceil(len(texto) / CARACTERES_POR_TOKEN_ESTIMADO)
+
+
+def estimar_custo_usd(
+    modelo: str, prompt: str, saida_esperada: int = SAIDA_ESPERADA_PADRAO
+) -> EstimativaCusto:
+    """Prevê o custo aproximado em USD de enviar `prompt` ao `modelo`.
+
+    Não garante limite superior nem substitui a conciliação com a fatura do provedor.
+    """
+    if saida_esperada < 0:
+        raise ValueError("saida_esperada não pode ser negativa.")
+    tokens_in = estimar_tokens(prompt)
+    conhecida = tarifa_conhecida(modelo)
+    return EstimativaCusto(
+        tokens_entrada=tokens_in,
+        tokens_saida=saida_esperada,
+        custo_usd=calcular_custo_usd(modelo, tokens_in, saida_esperada),
+        tarifa_conhecida=conhecida,
+    )
+

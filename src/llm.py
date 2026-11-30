@@ -41,6 +41,7 @@ from src.finops import (
     TABELA_PRECOS_USD_POR_1M,
     ResumoFinOps,
     calcular_custo_usd,
+    tarifa_conhecida,
 )
 from src.mascara import mascarar_texto_livre
 from src.redator import (
@@ -75,6 +76,7 @@ __all__ = [
     "rascunho_com_llm",
     "rascunho_com_origem",
     "resolver_provider",
+    "tarifa_conhecida",
     "triagem_com_llm",
     "triagem_com_origem",
     "usar_contadores",
@@ -160,6 +162,7 @@ def _finops_inicial() -> dict[str, int | float]:
         "custo_usd": 0.0,
         "hits_cache": 0,
         "fallbacks": 0,
+        "modelos_sem_tarifa": 0,
     }
 
 
@@ -256,6 +259,7 @@ def obter_resumo_finops() -> ResumoFinOps:
         custo_usd=round(float(fin["custo_usd"]), 8),
         hits_cache=int(fin["hits_cache"]),
         fallbacks=int(fin["fallbacks"]),
+        modelos_sem_tarifa=int(fin.get("modelos_sem_tarifa", 0)),
     )
 
 
@@ -269,6 +273,12 @@ def _registrar_uso_llm(resposta: RespostaLLM) -> None:
         fin["hits_cache"] = int(fin["hits_cache"]) + 1
     if resposta.fallback_acionado:
         fin["fallbacks"] = int(fin["fallbacks"]) + 1
+    elif not resposta.via_cache and not tarifa_conhecida(resposta.modelo):
+        fin["modelos_sem_tarifa"] = int(fin.get("modelos_sem_tarifa", 0)) + 1
+        logger.warning(
+            "finops: modelo %r sem tarifa cadastrada; custo USD reportado como 0.0",
+            resposta.modelo,
+        )
 
 
 def _registrar_triagem(categoria: str) -> None:

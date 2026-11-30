@@ -3,11 +3,14 @@
 import pytest
 
 from src.finops import (
+    DATA_REFERENCIA_TARIFAS,
+    NOTA_TARIFAS_REFERENCIA,
     TABELA_PRECOS_LLM,
     TABELA_PRECOS_USD_POR_1M,
     ResumoFinOps,
     calcular_custo_usd,
     obter_tarifa_modelo,
+    tarifa_conhecida,
 )
 
 
@@ -65,3 +68,31 @@ def test_resumo_finops_padrao_imutavel():
     resumo = ResumoFinOps()
     assert resumo.chamadas == 0
     assert resumo.custo_usd == 0.0
+    assert resumo.modelos_sem_tarifa == 0
+
+
+def test_tarifa_conhecida_metadados_e_alerta_em_uso_llm(caplog):
+    from src.llm import RespostaLLM, _registrar_uso_llm, obter_resumo_finops, usar_contadores
+
+    assert DATA_REFERENCIA_TARIFAS
+    assert "fatura" in NOTA_TARIFAS_REFERENCIA.lower()
+    assert tarifa_conhecida("us.amazon.nova-micro-v1:0") is True
+    assert tarifa_conhecida("modelo-novo-sem-preco") is False
+
+    with usar_contadores(), caplog.at_level("WARNING"):
+        _registrar_uso_llm(
+            RespostaLLM(
+                texto="ok",
+                provider="bedrock",
+                modelo="modelo-novo-sem-preco",
+                tokens_entrada=500,
+                tokens_saida=100,
+                custo_usd=0.0,
+            )
+        )
+        resumo = obter_resumo_finops()
+
+    assert resumo.chamadas == 1
+    assert resumo.modelos_sem_tarifa == 1
+    assert "sem tarifa" in caplog.text.lower()
+

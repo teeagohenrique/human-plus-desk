@@ -157,3 +157,15 @@ def test_guardrail_bloqueia_rascunho_limpo_quando_ner_indisponivel(monkeypatch):
     assert not ok
     assert "NER" in feedback
 
+
+def test_guardrail_bloqueia_promessa_e_rotulo_sem_acento():
+    for ruim in [
+        "Te retorno ate amanha sem falta.",
+        "Resolvo isso ate amanha.",
+        "Percebo que voce esta muito nervoso.",
+        "Ele e ansioso com esse prazo.",
+    ]:
+        ok, _ = validar_rascunho(ruim, CARLOS)
+        assert not ok, ruim
+
+

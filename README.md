@@ -32,13 +32,13 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 `src/finops.py`, `src/drift_curadoria.py` e `src/ui_rafael.py` concentram:
 
-- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD e economia por cache ou fallback, protegido por `ver_finops`;
+- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD (com aproximação pré-voo por heurística em `estimar_custo_usd` — sem garantia de limite superior nem equivalência à fatura oficial —, data de referência das tarifas em `DATA_REFERENCIA_TARIFAS` e sinalização de modelos sem tarifa em `tarifa_conhecida` / `modelos_sem_tarifa`) e economia por cache ou fallback, protegido por `ver_finops`;
 - cálculo estatístico em Python puro do **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e de intervenção na resposta;
 - exportação de dataset de curadoria ativa em `.jsonl`, duplamente mascarado pela trava LGPD (`src/mascara.py`), com exclusão de dados simulados por padrão e acesso protegido por `calibrar_ia`.
 
 ### Engenharia verificada
 
-A suíte atual reúne **366 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
+A suíte reúne **408 testes verificados localmente nesta branch** (`pytest` + `AppTest` + regressões de máscara/NER sem acentos, negação local na triagem, RBAC, FinOps e Drift), com **92% de cobertura medida localmente** em `src/` (`3527` declarações, `271` não cobertas). A `main` remota em `9463b6b` registrou `386` testes no último CI; os números desta branch passam a ser validados pelo CI quando o commit correspondente rodar no GitHub Actions. A verificação estática local segue limpa em `mypy --ignore-missing-imports`, `ruff`, `compileall` e `pip-audit`.
 
 ---
 
@@ -77,7 +77,7 @@ human-plus-desk/
 │   ├── mascara.py             # Mascaramento LGPD determinístico + integração NER
 │   ├── ner_local.py           # Reconhecimento de entidades nomeadas offline (Presidio + spaCy)
 │   ├── llm.py                 # Roteador Multi-Provider (Regras, Gemini, Bedrock) + Guardrails
-│   ├── finops.py              # Tabela de tarifas por 1M tokens e cálculo de custo em USD
+│   ├── finops.py              # Tarifas de referência por 1M tokens, estimativa pré-voo e cálculo em USD
 │   ├── drift_curadoria.py     # Detector de Drift (PSI) e exportação JSONL mascarada
 │   ├── triagem.py             # Agente 1: Intenção, urgência e trechos literais
 │   ├── percepcao.py           # Agente 2: Hipóteses contextuais e vínculo com Acervo
@@ -101,7 +101,7 @@ human-plus-desk/
 │   ├── fundamentos-visuais.md # Guia curto de reutilização dos tokens visuais
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 366 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
+└── tests/                     # 408 testes locais na branch (386 no último CI da main em 9463b6b)
 ```
 
 ---
@@ -158,6 +158,7 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 |---|---:|---:|
 | Intenção | 16/50 | 32% |
 | Urgência | 29/50 | 58% |
+| Urgência crítica (`alta` — recall) | 5/13 | 38% (subestimações=8, graves=3) |
 
 `[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras]`
 
@@ -174,7 +175,8 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 ## Limites Honestos desta Versão
 
-* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk. Métricas em amostra sintética não substituem validação em produção.
+* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk. Como `V37–V50` já foram usados em diagnóstico, um futuro lote cego reservado (`holdout`) ainda é necessário. Métricas em amostra sintética não substituem validação em produção.
+* **Compatibilidade Python:** o projeto exige `Python >=3.14` (`pyproject.toml`, `Dockerfile` e CI); ampliar para versões anteriores (`3.12`/`3.13`) requer validar uma matriz de testes e dependências antes de relaxar o requisito.
 * **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36). Ainda não há benchmark em nuvem sobre o lote ampliado de 50 casos, nem para Bedrock.
 * **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada. Antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
 * **Escopo ético:** o sistema analisa apenas sinais textuais, nunca diagnostica nem rotula pessoas. Áudio transcrito permanece em fase futura planejada (`docs/audio-transcricao-futura.md`), sem análise de emoção na voz.

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from src import acervo
 from src.redator import _ROTULO
-from src.triagem import Motivo, Triagem, triar
+from src.triagem import Motivo, Triagem, _sem_acentos, triar
 
 MAX_PALPITES = 3
 JANELA_DIAS = 14  # janela do histórico (referência B2B citada na pesquisa; ajustável)
@@ -100,7 +100,8 @@ def perceber(texto_mascarado: str, triagem: Triagem, historico: list[Historico] 
 
     # 1) Necessidade não dita: tem prazo e não pede solução provisória
     prazo = next((m for m in triagem.motivos_urgencia if m.sinal == "prazo"), None)
-    if prazo and "provisór" not in texto_mascarado.lower() and "alternativ" not in texto_mascarado.lower():
+    texto_dobrado = _sem_acentos(texto_mascarado).lower()
+    if prazo and "provisor" not in texto_dobrado and "alternativ" not in texto_dobrado:
         achado = acervo.buscar(texto_mascarado, triagem.intencao)
         palpites.append(Palpite(
             tipo="necessidade_nao_dita",

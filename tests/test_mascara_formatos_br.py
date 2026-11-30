@@ -125,3 +125,31 @@ def test_texto_livre_idempotente():
         uma = mascarar_texto_livre("Olá Carlos Souza, CPF 123.456.789-09")
         duas = mascarar_texto_livre(uma)
     assert uma == duas
+
+
+def test_mascara_senha_e_nomes_sem_acento():
+    for frase in ["minha senha e Abc@2026", "minha senha e 123456"]:
+        r = mascarar(frase)
+        assert "SENHA" in r.tipos_encontrados, frase
+        assert "[SENHA]" in r.texto, frase
+
+    # "e" conjunção seguida de palavra comum não pode virar [SENHA]
+    for frase_comum in ["Esqueci minha senha e preciso resetar", "Preciso trocar senha e login"]:
+        assert "[SENHA]" not in mascarar(frase_comum).texto, frase_comum
+
+    with patch("src.mascara._nomes_por_ner", return_value=([], True)):
+        for texto, nome in [
+            ("Bom dia, aqui e o Carlos.", "Carlos"),
+            ("Meu nome e Maria Clara.", "Maria Clara"),
+            ("Instalar na maquina da Paula.", "Paula"),
+            ("Liberar usuario do Joao.", "Joao"),
+        ]:
+            r = mascarar(texto)
+            assert nome not in r.texto and "[NOME]" in r.texto, (texto, r.texto)
+
+        assinatura = mascarar("Att. Carlos Tecnico de Suporte")
+        assert "Carlos" not in assinatura.texto
+        assert "Tecnico de Suporte" in assinatura.texto
+
+        assert "[NOME]" not in mascarar("Reuniao marcada para Terca em Marco.").texto
+

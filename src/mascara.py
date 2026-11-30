@@ -39,7 +39,8 @@ PLACEHOLDER_OMITIDO = "[TEXTO OMITIDO: máscara incompleta]"
 # Credencial dita em texto livre: "minha senha é X", "senha: X", "password=X".
 _SENHA = re.compile(
     r"(?i:\b(?:senha|password|pwd|pin)\b)"
-    r"(?P<meio>(?:[ \t]+[a-zà-ú]{3,12}){0,2}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+)"
+    r"(?P<meio>(?:[ \t]+[a-zà-ú]{3,12}){0,2}[ \t]*"
+    r"(?:(?:(?:é|eh|:|=)[ \t]*)+|e[ \t]+(?=\S*(?:\d|[@#$%&*!_+=~^/-]))))"
     r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))"
 )
 
@@ -152,9 +153,9 @@ _NOME_GRUPO = (
 # (?i:...) fica apenas no prefixo para que _NOME_GRUPO continue exigindo inicial maiúscula.
 _PADROES_NOME = [
     re.compile(rf"\b((?:Sr\.?|Sra\.?|Srta\.?|Dr\.?|Dra\.?)\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:aqui\s+é|sou|quem\s+fala\s+é)\s+(?:o|a))\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:meu\s+nome\s+é|me\s+chamo|chamo-me))\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:para\s+(?:o|a)|máquina\s+(?:do|da)|computador\s+(?:do|da)|usuário\s+(?:do|da)|conta\s+(?:do|da)))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:aqui\s+[ée]|sou|quem\s+fala\s+[ée])\s+(?:o|a))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:meu\s+nome\s+[ée]|me\s+chamo|chamo-me))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:para\s+(?:o|a)|m[áa]quina\s+(?:do|da)|computador\s+(?:do|da)|usu[áa]rio\s+(?:do|da)|conta\s+(?:do|da)))\s+){_NOME_GRUPO}"),
     re.compile(rf"\b((?i:(?:atenciosamente|att\.?|obrigad[oa]|abs\.?)),?\s+){_NOME_GRUPO}"),
     # Saudações: "Olá Carlos Souza", "Prezada Ana", "Bom dia Marina".
     re.compile(
@@ -167,8 +168,8 @@ _PADROES_NOME = [
 _NAO_NOMES = {
     "Excel", "Word", "Outlook", "Teams", "Power", "Windows", "Linux", "Mac",
     "Google", "Microsoft", "Oracle", "Salesforce", "ServiceNow", "Zendesk",
-    "Campinas", "Brasil", "Segunda", "Terça", "Quarta", "Quinta", "Sexta",
-    "Sábado", "Domingo", "Janeiro", "Fevereiro", "Março", "Abril", "Maio",
+    "Campinas", "Brasil", "Segunda", "Terça", "Terca", "Quarta", "Quinta", "Sexta",
+    "Sábado", "Sabado", "Domingo", "Janeiro", "Fevereiro", "Março", "Marco", "Abril", "Maio",
     "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
     "Senhor", "Senhora", "Senhores", "Senhoras", "Equipe", "Time", "Pessoal", "Todos",
 }
@@ -176,9 +177,9 @@ _NAO_NOMES = {
 # Palavras de cargo/área: encerram o nome (ex.: assinatura "Marina Analista de Suporte").
 _PALAVRAS_CARGO = {
     "Analista", "Suporte", "Atendimento", "Atendente", "Gerente", "Coordenador",
-    "Coordenadora", "Diretor", "Diretora", "Técnico", "Técnica", "Supervisor",
-    "Supervisora", "Assistente", "Especialista", "Cliente", "Clientes", "Helpdesk",
-    "Service", "Desk",
+    "Coordenadora", "Diretor", "Diretora", "Técnico", "Tecnico", "Técnica", "Tecnica",
+    "Supervisor", "Supervisora", "Assistente", "Especialista", "Cliente", "Clientes",
+    "Helpdesk", "Service", "Desk",
 }
 _LIGACOES = {"da", "de", "do", "dos", "das"}
 

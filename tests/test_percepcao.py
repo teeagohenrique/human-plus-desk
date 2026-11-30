@@ -90,3 +90,24 @@ def test_guardrail_rejeita_hipotese_com_rotulo():
         update={"hipotese": "Pode ser que uma solução provisória ajude antes da correção."}
     )
     _validar_hipoteses([palpite_limpo])
+
+
+def test_guardrail_rejeita_rotulo_sem_acento_e_reconhece_provisoria_sem_acento():
+    from src.painel import Palpite
+    from src.percepcao import _validar_hipoteses
+    from src.triagem import Motivo
+
+    palpite = Palpite(
+        tipo="padrao",
+        hipotese="Voce esta muito nervoso com o atraso.",
+        evidencias=[Motivo(sinal="chamado", trecho="atraso")],
+        confianca="baixa",
+        pergunta_confirmacao="Faz sentido revisar este atendimento?",
+        leituras=["pressa_prazo"],
+    )
+    with pytest.raises(ValueError, match="rótulo"):
+        _validar_hipoteses([palpite])
+
+    texto = "O sistema travou e preciso ate meio-dia, tem alguma solucao provisoria?"
+    ps = perceber(texto, triar(texto))
+    assert all(p.tipo != "necessidade_nao_dita" for p in ps)

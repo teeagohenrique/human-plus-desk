@@ -6,9 +6,9 @@
 
 ## Estado atual
 
-* Branch `main` em `b537fad` (merge do PR 23), com a Etapa 1 de blindagem concluída nos PRs 5–15 e a Etapa 2 concluída nos PRs 16–19; a blindagem do prompt foi fechada no PR 20, e as integrações de CI Docker, leitura livre e fundamentos visuais foram fechadas nos PRs 21–23.
-* **Suíte de testes:** **366 passed** (`pytest -q`) na `main`, incluindo os 3 testes adversariais de prompt do PR 20 e os testes adicionados nos PRs 22 e 23.
-* **Cobertura medida localmente:** **91%** (`TOTAL 3369` declarações, `292` não cobertas), obtida com `pytest -q --cov=src --cov-report=term` em revisão anterior (`2f21fcb`, 358 testes); não remensurada após os PRs 21–23.
+* Branch `main` remota em `9463b6b` (`386` testes validados no último CI, cobrindo PRs 24–29 após `b537fad`: status integrado, componentes/estados compartilhados, login e cores de urgência, transparência/cache, painel do Rafael por perguntas operacionais e validação integrada de UI). As entregas abaixo estão na branch local e só passam a contar como validadas pelo CI após rodar a pipeline no commit correspondente.
+* **Suíte de testes (medição local na branch):** **408 passed** (`pytest -q --cov=src --cov-report=term`), incluindo os 22 testes locais adicionados nesta revisão (normalização de acentos e negação direta na triagem, proteção sem acentos na máscara LGPD, guardrails e percepção, estimativa pré-voo — aproximação que não garante limite superior nem equivale à fatura —, alerta de tarifa no FinOps e métricas de subestimação crítica na CLI).
+* **Cobertura medida localmente na branch:** **92%** (`TOTAL 3527` declarações, `271` não cobertas), obtida com `python -m pytest -q --cov=src --cov-report=term` antes de o commit rodar no CI (destaque para `src/finops.py` 100%, `src/redator.py` 100%, `src/percepcao.py` 99%, `src/triagem.py` 99%, `src/mascara.py` 92%).
 * **Qualidade estática:** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **26 arquivos** (`Success: no issues found in 26 source files`).
 * **Governança e segurança:** trava LGPD *fail-closed* (`ner_disponivel`) ativa para `gemini` e `bedrock` (`src/llm.py`) e também no guardrail do redator (`src/redator.py:89`); autenticação local `PBKDF2-HMAC-SHA256` *fail-closed* com PBKDF2 dummy contra enumeração por tempo (`src/auth.py`) e RBAC granular (`src/seguranca.py`); retenção de log no startup (`app.py`); dupla blindagem LGPD na exportação de Curadoria Ativa (`src/drift_curadoria.py`); recusa de placeholder de `AWS_SECRET_ACCESS_KEY` em produção (`src/config.py`); runtime Docker sem root, HEALTHCHECK e contexto enxuto (`Dockerfile`, `.dockerignore`).
 * **Trilha de auditoria:** `payload_decisao` mantém `"agente": "analista"` como papel do evento e acrescenta `"usuario": username` em campo separado. Os filtros de domínio que dependem do literal não foram alterados.
@@ -33,6 +33,8 @@
 | **Documentação Final** | Consolidação fiel do `README.md` + 4 ADRs em `docs/adr/001..004`. | Revisão auditada contra o código real. |
 | **Escopo service desk (PR 4)** | Três empresas fictícias com matrícula no lugar de CPF; Rafael vê nome, empresa e função, Marina não; acervo PT/EN alinhado ao service desk e histórico coerente para C09. | Merge commit `1d67f05` · 349 testes passando; `ruff`, `mypy` e CI verdes. |
 | **Etapa 1 — Blindagem final (PRs 5–13)** | Fila de PRs fechada na ordem aprovada: curadoria *fail-closed*, status, console script, RBAC com agente autenticado, timing do login, auditoria com `usuario`, guardrail do redator com `ner_disponivel`, validação de `AWS_SECRET_ACCESS_KEY` e Docker endurecido. | Merge commits `a73f1d45`, `d49afb26`, `088090fa`, `2193de9c`, `a3170b58`, `3497c18d`, `dbad150d`, `18d86a1d`, `284e1df0` · `verify pass` no CI de cada PR · 349 testes e gates locais verdes. |
+| **UI, Transparência e Gestão (PRs 24–29)** | Consolidação de status, componentes e estados compartilhados, login e cores de urgência, explicação de procedência/cache, painel do Rafael por perguntas operacionais e validação integrada. | Merge commits até `9463b6b` (`8229475`, `2978832`, `94a1ca7`, `7477116`, `c161545`, `9463b6b`) · 386 testes na `main` antes das adições locais. |
+| **Hardening local (branch)** | Blindagem de acentos (`triagem`, `mascara`, `redator`, `percepcao`), negação direta em `triagem`, recall/subestimação crítica em `main.avaliar`, estimador pré-voo aproximado e alerta de modelo sem tarifa em `finops`/`llm`/`app`. | **408 passed** e **92%** de cobertura medidos localmente na branch (`ruff` e `mypy` verdes); validação no CI pendente. |
 
 ---
 
@@ -50,5 +52,5 @@
 1. Revisar os rótulos V37–V50 com especialistas de service desk e executar benchmark em nuvem (Gemini e Bedrock) sobre os 50 casos.
 2. Ampliar o conjunto de validação para 100 casos com lote reservado.
 3. Antes de dados reais em produção: substituir login local por SSO/OIDC corporativo, auditar retenção e persistir telemetria FinOps em banco compartilhado.
-4. Cobertura: a métrica global medida é **91%** (`3369/292`); priorizar novos testes em `src/ui_rafael.py` (78%), `src/ui_marina.py` (84%), `src/migracao_lgpd.py` (82%) e `src/repositorio.py` (86%) antes de buscar aumentos na métrica global.
+4. Cobertura: a métrica global medida é **92%** (`3527` declarações, `271` não cobertas); priorizar novos testes em `src/ui_rafael.py` (80%), `src/migracao_lgpd.py` (82%), `src/repositorio.py` (86%), `src/main.py` (86%) e `src/ui_marina.py` (87%) antes de buscar aumentos na métrica global.
 5. Evolução futura planejada: `docs/audio-transcricao-futura.md`.
