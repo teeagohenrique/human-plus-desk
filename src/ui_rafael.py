@@ -398,6 +398,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
     economias = finops.hits_cache + finops.fallbacks
     with st.expander(txt["finops_title"], expanded=False):
         st.caption(txt["finops_caption"])
+        st.caption(txt["finops_origem_notice"])
         if exibir_metricas:
             cols = st.columns(4)
             cols[0].metric(

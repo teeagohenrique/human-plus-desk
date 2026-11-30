@@ -48,6 +48,41 @@ def test_marina_mostra_fila_e_origem_por_item(itens_regras):
         assert len(at.radio) >= 1
 
 
+def test_marina_mostra_limitacoes_de_fallback_e_ner_na_sugestao(itens_regras):
+    item = itens_regras[0].model_copy(update={
+        "origem_triagem": "fallback",
+        "origem_rascunho": "fallback",
+        "ner_disponivel": False,
+    })
+    with _tela([item]) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{item.id}").click().run()
+        at.button(key=f"go3_{item.id}").click().run()
+
+        assert not at.exception
+        legendas = [legenda.value for legenda in at.caption]
+        assert any(TXT["origens"]["fallback"] in legenda for legenda in legendas)
+        assert any(TXT["ia_fallback_notice"] in legenda for legenda in legendas)
+        assert any(TXT["ia_ner_notice"] in legenda for legenda in legendas)
+
+
+def test_marina_origem_desconhecida_nao_exibe_identificador_interno(itens_regras):
+    item = itens_regras[0].model_copy(update={
+        "origem_triagem": "identificador_interno",
+        "origem_rascunho": "identificador_interno",
+    })
+    with _tela([item]) as at:
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{item.id}").click().run()
+
+        assert not at.exception
+        legendas = [legenda.value for legenda in at.caption]
+        assert any(TXT["origem_desconhecida"] in legenda for legenda in legendas)
+        assert all("identificador_interno" not in legenda for legenda in legendas)
+
+
 def test_marina_urgencia_sem_preselecao(itens_regras):
     chamado_id = itens_regras[0].id
     with _tela(itens_regras) as at:

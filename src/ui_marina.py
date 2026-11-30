@@ -35,11 +35,13 @@ from src.textos import I18N
 from src.ui_comum import (
     CONFIG,
     LOG,
+    avisos_limitacao_ia,
     fila_base,
     formatar_data_hora,
     linha_acervo,
     nome_sinal,
     render_estado,
+    rotulo_origem_ia,
     rotulo_urgencia,
     topico_do_item,
     traduzir_hipotese_salva,
@@ -838,7 +840,14 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     col_sugestao, col_supervisao = st.columns(2, gap="medium")
     with col_sugestao, st.container(border=True):
         st.markdown(f"**{txt['box_suggestion']}**")
-        st.caption(f"{txt['box_suggestion_hint']} · {txt['origens'].get(origem, origem)}")
+        st.caption(f"{txt['box_suggestion_hint']} · {rotulo_origem_ia(origem, txt)}")
+        for aviso in avisos_limitacao_ia(
+            item.origem_triagem,
+            origem,
+            ner_disponivel=item.ner_disponivel,
+            txt=txt,
+        ):
+            st.caption(f"· {aviso}")
         if estado.get("acervo_topico_id"):
             st.badge(txt["acervo_applied_badge"], icon=":material/check:", color="green")
         st.text_area(txt["box_suggestion"], key=chave_sugestao, height=230, label_visibility="collapsed")
@@ -978,7 +987,7 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             f"&nbsp;·&nbsp; **{rotulo_urgencia(t.urgencia, txt)}** ({t.pontuacao_urgencia} pts)"
         )
         st.caption(
-            f"{txt['triage']}: **{txt['origens'].get(item.origem_triagem, item.origem_triagem)}** · "
+            f"{txt['triage']}: **{rotulo_origem_ia(item.origem_triagem, txt)}** · "
             f"{txt['confidence']}: **{niveis.get(t.confianca, t.confianca)}**"
         )
         st.markdown(

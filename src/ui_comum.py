@@ -54,6 +54,31 @@ def rotulo_urgencia(chave: str, txt: dict) -> str:
     return f"{icone} {texto}".strip()
 
 
+def rotulo_origem_ia(origem: str | None, txt: dict) -> str:
+    """Mostra a origem efetiva registrada, sem expor identificadores internos."""
+    if not origem:
+        return str(txt["origem_desconhecida"])
+    return str(txt.get("origens", {}).get(origem, txt["origem_desconhecida"]))
+
+
+def avisos_limitacao_ia(
+    *origens: str | None,
+    ner_disponivel: bool | None = None,
+    txt: dict,
+) -> list[str]:
+    """Avisos curtos sobre limitações com evidência no processamento.
+
+    Não infere o motivo do fallback: os motivos ficam em contadores globais,
+    não no registro por chamado.
+    """
+    avisos: list[str] = []
+    if any(origem == "fallback" for origem in origens):
+        avisos.append(txt["ia_fallback_notice"])
+    if ner_disponivel is False:
+        avisos.append(txt["ia_ner_notice"])
+    return avisos
+
+
 def render_estado(tipo: str, mensagem: str, *, titulo: str | None = None) -> None:
     """Renderiza um estado com o comando Streamlit nativo e ícone padronizado."""
     comando, icone = _ESTADOS[tipo]

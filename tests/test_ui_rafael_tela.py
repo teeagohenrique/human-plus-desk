@@ -56,6 +56,14 @@ def test_rafael_com_decisoes_mostra_kpis_e_abas(eventos_regras, itens_regras):
         ]
 
 
+def test_rafael_finops_explica_que_contagens_sao_agregadas(eventos_regras, itens_regras):
+    with _tela(eventos_regras, itens_regras) as at:
+        at.run(timeout=10)
+
+        assert not at.exception
+        assert TXT["finops_origem_notice"] in [legenda.value for legenda in at.caption]
+
+
 def test_rafael_nao_conta_decisao_substituida_por_reabertura_do_banco(eventos_regras, itens_regras):
     reabertura = {
         "chamado_id": itens_regras[0].id,
