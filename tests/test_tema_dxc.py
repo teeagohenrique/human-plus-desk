@@ -138,6 +138,20 @@ def test_render_dxc_logo():
         assert mock_markdown.call_args[1]["unsafe_allow_html"] is True
 
 
+def test_render_marca_login_anima_o_mais_e_respeita_css_reduced_motion():
+    """Garante o estado animado do símbolo sem afetar o alias estático."""
+    with patch.object(tema_dxc.st, "markdown") as mock_markdown:
+        tema_dxc.render_marca(dark_mode=False, animate_plus=True)
+        html_marca = mock_markdown.call_args[0][0]
+        assert 'class="hpd-plus-spin"' in html_marca
+
+    with patch.object(tema_dxc.st, "markdown") as mock_markdown:
+        tema_dxc.render_tema(dark_mode=False)
+        css = mock_markdown.call_args[0][0]
+        assert "@keyframes hpdPlusSpin" in css
+        assert "prefers-reduced-motion: reduce" in css
+
+
 def test_render_language_selector_alterna_idioma():
     """Simula o clique em EN e confirma a troca no session_state com rerun."""
     fake_state = {"lang": "PT"}

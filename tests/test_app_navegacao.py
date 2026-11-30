@@ -238,6 +238,22 @@ def test_app_bloqueia_sem_sessao_e_recusa_login_invalido(itens_regras):
             assert any("Credenciais inválidas" in erro.value for erro in at.error)
 
 
+def test_app_login_pt_en_e_tema_claro(itens_regras):
+    with _app(itens_regras) as (at, _):
+        del at.session_state["usuario_logado"]
+        at.run(timeout=10)
+
+        assert at.segmented_control(key="login_lang").value == "PT"
+        assert at.segmented_control(key="login_tema").value == "Escuro"
+        assert at.text_input(key="login_usuario").label == "Usuário"
+
+        at.segmented_control(key="login_lang").set_value("EN").run()
+        at.segmented_control(key="login_tema").set_value("Claro").run()
+
+        assert at.text_input(key="login_usuario").label == "Username"
+        assert at.text_input(key="login_senha").label == "Password"
+
+
 def test_app_seleciona_bedrock_e_preserva_na_troca_de_idioma(itens_regras):
     with _app(itens_regras) as (at, _):
         at.run(timeout=10)

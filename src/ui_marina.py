@@ -469,7 +469,8 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
     intencoes = txt["intencoes"]
     with st.container(border=True, key="fila_bento_card"):
         titulo = txt["kpi_high"] if visao == "critica" else txt["kpi_pending"]
-        st.markdown(f"##### {txt['queue']} · {titulo}")
+        with st.container(horizontal_alignment="center"):
+            st.markdown(f"##### {txt['queue']} · {titulo}")
         fila = base
         if visao == "fila":
             filtro = st.pills(

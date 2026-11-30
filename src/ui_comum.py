@@ -27,9 +27,14 @@ CONFIG = RAIZ / "data" / "calibracao_config.json"
 FUSO_LOCAL = ZoneInfo("America/Sao_Paulo")
 
 ICONE_URGENCIA = {
-    "alta": ":material/error:",
-    "media": ":material/warning:",
+    "alta": ":material/warning:",
+    "media": ":material/error:",
     "baixa": ":material/info:",
+}
+COR_URGENCIA = {
+    "alta": "red",
+    "media": "yellow",
+    "baixa": "green",
 }
 _ESTADOS: dict[str, tuple[Callable[..., object], str]] = {
     "info": (st.info, ":material/info:"),
@@ -41,10 +46,12 @@ _ESTADOS: dict[str, tuple[Callable[..., object], str]] = {
 
 
 def rotulo_urgencia(chave: str, txt: dict) -> str:
-    """Rótulo de urgência com ícone Material e texto explícito (nunca só ícone/cor)."""
+    """Rótulo de urgência com ícone Material, cor e texto explícito."""
     icone = ICONE_URGENCIA.get(chave, "")
     rotulo = txt["niveis"].get(chave, chave)
-    return f"{icone} {rotulo}".strip()
+    cor = COR_URGENCIA.get(chave)
+    texto = f":{cor}[{rotulo}]" if cor else rotulo
+    return f"{icone} {texto}".strip()
 
 
 def render_estado(tipo: str, mensagem: str, *, titulo: str | None = None) -> None:

@@ -40,7 +40,7 @@ from src.tema_dxc import (
     render_marca,
     render_tema,
 )
-from src.ui_comum import LOG, RAIZ
+from src.ui_comum import LOG, RAIZ, render_estado
 from src.ui_marina import tela_marina
 from src.ui_rafael import tela_rafael
 
@@ -78,22 +78,69 @@ _reter_logs_periodico()
 
 def _render_login() -> None:
     """Formulário local de acesso; sem sessão válida, interrompe o script."""
-    st.markdown("## Human + Desk — Acesso restrito")
-    st.caption("Autenticação local com papéis: analista e gerente.")
-    with st.form("login_rbac"):
-        username = st.text_input("Usuário", key="login_usuario")
-        senha = st.text_input("Senha", type="password", key="login_senha")
-        if st.form_submit_button("Entrar", width="stretch"):
+    idioma_login = st.session_state.setdefault("login_lang", "PT")
+    tema_login = st.session_state.setdefault("login_tema", "Escuro")
+    txt = I18N[idioma_login]
+    modo_escuro = tema_login != "Claro"
+
+    render_tema(modo_escuro)
+
+    with st.container(key="login_controles"):
+        col_idioma, col_tema = st.columns([1, 1], gap="small")
+        with col_idioma:
+            idioma_login = st.segmented_control(
+                txt["login_language"],
+                options=["PT", "EN"],
+                format_func=lambda k: "PT" if k == "PT" else "EN",
+                key="login_lang",
+            )
+        with col_tema:
+            tema_login = st.segmented_control(
+                txt["login_theme"],
+                options=["Escuro", "Claro"],
+                format_func=lambda k: txt["dark"] if k == "Escuro" else txt["light"],
+                key="login_tema",
+            )
+
+    txt = I18N[idioma_login]
+    modo_escuro = tema_login != "Claro"
+    st.session_state["lang"] = idioma_login
+    st.session_state["tema_ui"] = tema_login
+
+    left, right = st.columns([0.95, 1.05], gap="large")
+    with left:
+        render_marca(modo_escuro, animate_plus=True, escala=1.5, centralizar=True)
+        st.space("large")
+        with st.container(horizontal_alignment="center"):
+            st.markdown(f"### {txt['login_title']}")
+            st.caption(txt["login_description"])
+
+    with right:
+        with st.container(border=True, key="login_card"):
+            with st.container(horizontal_alignment="center"):
+                st.markdown(f"#### {txt['login_access']}")
+            with st.form("login_rbac"):
+                st.text_input(txt["login_user"], key="login_usuario")
+                st.text_input(txt["login_password"], type="password", key="login_senha")
+                if st.form_submit_button(txt["login_enter"], type="primary", width="stretch"):
+                    st.session_state["_login_validando"] = True
+
+        if st.session_state.pop("_login_validando", False):
             conn = None
             usuario = None
             falha_tecnica = False
             try:
                 conn = repositorio.conectar()
-                usuario = autenticar_usuario(conn, username, senha)
+                with st.spinner(txt["login_validating"]):
+                    usuario = autenticar_usuario(
+                        conn,
+                        st.session_state.get("login_usuario", ""),
+                        st.session_state.get("login_senha", ""),
+                    )
             except Exception:
                 falha_tecnica = True
                 logger.exception("app: falha ao autenticar")
-                st.error("Não foi possível validar as credenciais.")
+                render_estado("erro", txt["login_technical"])
             finally:
                 if conn is not None:
                     conn.close()
@@ -101,7 +148,7 @@ def _render_login() -> None:
                 st.session_state["usuario_logado"] = usuario
                 st.rerun()
             elif not falha_tecnica:
-                st.error("Credenciais inválidas ou usuário inativo.")
+                render_estado("erro", txt["login_invalid"])
     st.stop()
 
 
@@ -162,7 +209,8 @@ def main() -> None:
     que um vazamento de exceção em uma tela não mate a sessão.
     """
     if usuario_atual is None:
-        st.error("Sessão encerrada. Faça login novamente.")
+        txt = I18N[st.session_state.get("lang", "PT")]
+        render_estado("erro", txt["session_ended"])
         st.stop()
         return
 
@@ -207,6 +255,12 @@ def main() -> None:
             key="nav_pagina_ui",
         )
         st.divider()
+        if st.button(
+            txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
+        ):
+            st.session_state.pop("usuario_logado", None)
+            st.rerun()
+        st.divider()
         valor_prov = str(st.session_state.get("provider_ui", "regras")).strip().lower()
         if "bedrock" in valor_prov:
             st.session_state["provider_ui"] = "bedrock"
@@ -243,9 +297,6 @@ def main() -> None:
 
         st.divider()
         st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
-        if st.button("Sair", key="logout_btn"):
-            st.session_state.pop("usuario_logado", None)
-            st.rerun()
 
         st.divider()
         st.caption(txt["footer"])
