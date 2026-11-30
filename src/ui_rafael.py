@@ -29,11 +29,9 @@ from src.drift_curadoria import (
 from src.finops import TABELA_PRECOS_USD_POR_1M, ResumoFinOps
 from src.llm import modelo_padrao_provider, obter_resumo_finops
 from src.painel import calibracao_triagem, gerar_simulado, marcador_reabertura, metricas
-from src.tema_dxc import render_card_cascata
+from src.tema_dxc import obter_tokens_tema, render_card_cascata
 from src.ui_comum import (
     CONFIG,
-    DESTAQUE_LARANJA,
-    DESTAQUE_ROXO,
     LOG,
     LOG_SIM,
     dados_simulados_supervisao,
@@ -71,7 +69,11 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
     lang = txt.get("lang_code", "PT")
     ordem_decisao = [decisoes["aprovou"], decisoes["editou"], decisoes["rejeitou"]]
     ordem_nivel = [niveis["alta"], niveis["media"], niveis["baixa"]]
-    escala = alt.Scale(domain=ordem_decisao, range=["#10B981", "#7C3AED", "#F43F5E"])
+    g = obter_tokens_tema(dark_mode=escuro).grafico
+    escala = alt.Scale(
+        domain=ordem_decisao,
+        range=[g.decisao_aprovou, g.decisao_editou, g.decisao_rejeitou],
+    )
 
     esq, dir_ = st.columns(2, gap="large")
     with esq, st.container(border=True):
@@ -130,7 +132,7 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
             for iso, curto, completo in zip(dias_iso, curtos, completos)
         ])
         grafico = (
-            alt.Chart(df).mark_line(point=True, color=DESTAQUE_LARANJA, strokeWidth=2.5)
+            alt.Chart(df).mark_line(point=True, color=g.destaque_secundario, strokeWidth=2.5)
             .encode(
                 x=alt.X(
                     "dia_curto:N",
@@ -155,7 +157,7 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
                 for k, v in m["leituras"].items()
             ])
             grafico = (
-                alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=DESTAQUE_ROXO)
+                alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=g.destaque_primario)
                 .encode(
                     x=alt.X("vezes:Q", axis=alt.Axis(tickMinStep=1), title=txt["col_times"]),
                     y=alt.Y("interpretacao:N", sort="-x", title=None, axis=alt.Axis(labelLimit=240)),
@@ -183,12 +185,13 @@ def _aba_interpretacoes(
         text=txt["cal_progress"].format(respostas=a["respostas"], minimo=MIN_DECISOES),
     )
     if a["respostas"]:
+        g = obter_tokens_tema(dark_mode=escuro).grafico
         df = pd.DataFrame([
             {"interpretacao": traduzir_leitura(k, txt), "uso": v}
             for k, v in a["uso"].items()
         ])
         grafico = (
-            alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=DESTAQUE_ROXO)
+            alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=g.destaque_primario)
             .encode(
                 x=alt.X("uso:Q", axis=alt.Axis(format="%"), title=txt["cal_share_axis"]),
                 y=alt.Y("interpretacao:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260)),
@@ -267,8 +270,9 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
         ]
         df = pd.DataFrame(linhas)
         if not df.empty:
+            g = obter_tokens_tema(dark_mode=escuro).grafico
             grafico = (
-                alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=DESTAQUE_LARANJA)
+                alt.Chart(df).mark_bar(cornerRadiusEnd=4, color=g.destaque_secundario)
                 .encode(
                     x=alt.X(
                         "taxa:Q",

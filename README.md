@@ -38,7 +38,7 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 ### Engenharia verificada
 
-A suíte atual reúne **363 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
+A suíte atual reúne **366 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
 
 ---
 
@@ -94,13 +94,14 @@ human-plus-desk/
 │   ├── ui_rafael.py           # Interface de gestão, FinOps, Drift PSI e Curadoria Ativa
 │   ├── autonomia.py           # Níveis de autonomia e limites de decisão humano-IA
 │   ├── migracao_lgpd.py       # Migração/redução de dados sensíveis (LGPD)
-│   ├── tema_dxc.py            # Identidade visual DXC (Claro/Escuro) e cards em cascata
+│   ├── tema_dxc.py            # Fundamentos visuais Human + Desk (tokens Claro/Escuro) e cards em cascata
 │   └── textos.py              # Dicionário bilíngue (PT/EN) com paridade testada
 ├── docs/
 │   ├── adr/                   # Architectural Decision Records (ADRs 001 a 004)
+│   ├── fundamentos-visuais.md # Guia curto de reutilização dos tokens visuais
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 363 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
+└── tests/                     # 366 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
 ```
 
 ---

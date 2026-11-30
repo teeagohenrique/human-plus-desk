@@ -1,14 +1,325 @@
-"""Identidade visual e textos da interface Human + Desk.
+"""Fundamentos visuais, tokens semânticos e textos da interface Human + Desk.
 
-Camada de apresentação: traduções PT/EN, tema DXC (Claro/Escuro), logotipo
-e seletor de idioma. Nenhuma regra de negócio, persistência ou chamada de
-modelo vive aqui.
+Camada de apresentação própria do projeto (sem afiliação oficial com terceiros):
+- tokens semânticos imutáveis (`obter_tokens_tema(dark_mode)`) para cores,
+  tipografia, espaçamento, bordas e estados (`sucesso`, `aviso`, `erro`, `info`);
+- variáveis CSS (`--hpd-*`) injetadas no tema Claro/Escuro via `render_tema`;
+- marca própria (`render_marca`), seletor de idioma PT/EN e cards em cascata.
+
+Como reutilizar os tokens:
+- Em Python (gráficos Altair, componentes): `tokens = obter_tokens_tema(escuro)`
+  e acesse `tokens.sucesso.texto`, `tokens.grafico.destaque_primario`, etc.
+- Em CSS/HTML dos componentes existentes: use as propriedades `--hpd-*`
+  (ex.: `var(--hpd-bg-card)`, `var(--hpd-space-md)`, `var(--hpd-state-info-fg)`).
+
+Nenhuma regra de negócio, persistência ou chamada de modelo vive aqui.
 """
 import html
+from dataclasses import dataclass
+from typing import Literal
 
 import streamlit as st
 
 from src.textos import I18N  # noqa: F401  (reexportado: fonte unica dos rotulos)
+
+
+@dataclass(frozen=True)
+class TokensEstado:
+    """Par de cores semânticas de um estado (sucesso, aviso, erro ou info)."""
+
+    fundo: str
+    borda: str
+    texto: str
+    destaque: str
+
+
+@dataclass(frozen=True)
+class TokensTipografia:
+    """Escala tipográfica compartilhada entre os modos claro e escuro."""
+
+    familia_corpo: str = "'Inter', sans-serif"
+    familia_titulo: str = "'Space Grotesk', sans-serif"
+    tam_xs: str = "0.72rem"
+    tam_sm: str = "0.82rem"
+    tam_md: str = "0.90rem"
+    tam_lg: str = "0.96rem"
+    tam_kpi: str = "1.65rem"
+    peso_normal: int = 400
+    peso_medio: int = 500
+    peso_destaque: int = 600
+    peso_titulo: int = 700
+    altura_linha: str = "1.50"
+
+
+@dataclass(frozen=True)
+class TokensEspacamento:
+    """Escala de espaçamento reutilizável pelos componentes da interface."""
+
+    xs: str = "4px"
+    sm: str = "8px"
+    md: str = "12px"
+    lg: str = "16px"
+    xl: str = "20px"
+
+
+@dataclass(frozen=True)
+class TokensBorda:
+    """Raios, larguras de borda e sombra por tema."""
+
+    raio_sm: str
+    raio_md: str
+    raio_lg: str
+    raio_pill: str
+    largura_padrao: str
+    largura_ativa: str
+    sombra_card: str
+
+
+@dataclass(frozen=True)
+class TokensGrafico:
+    """Paleta semântica para gráficos Altair no modo claro ou escuro."""
+
+    eixo_rotulo: str
+    eixo_titulo: str
+    grade: str
+    dominio: str
+    destaque_primario: str
+    destaque_secundario: str
+    decisao_aprovou: str
+    decisao_editou: str
+    decisao_rejeitou: str
+
+
+@dataclass(frozen=True)
+class TokensTema:
+    """Conjunto completo de fundamentos visuais de um modo (claro ou escuro)."""
+
+    modo: Literal["claro", "escuro"]
+    fundo_app: str
+    fundo_sidebar: str
+    fundo_card: str
+    fundo_citacao: str
+    fundo_widget: str
+    fundo_cabecalho: str
+    fundo_alerta: str
+    fundo_ativo: str
+    fundo_hover: str
+    fundo_cascata_1: str
+    fundo_cascata_2: str
+    fundo_radio_inativo: str
+    fundo_desabilitado: str
+    texto_principal: str
+    texto_secundario: str
+    texto_sutil: str
+    texto_ativo: str
+    texto_sobre_destaque: str
+    texto_desabilitado: str
+    icone_sutil: str
+    marca_escura: str
+    marca_primaria: str
+    marca_secundaria: str
+    marca_acento: str
+    marca_gradiente: str
+    cta_intermediario: str
+    etiqueta_fundo: str
+    etiqueta_texto: str
+    etiqueta_borda: str
+    borda_padrao: str
+    borda_ativa: str
+    borda_radio_inativo: str
+    borda_cascata_1: str
+    anel_foco: str
+    sucesso: TokensEstado
+    aviso: TokensEstado
+    erro: TokensEstado
+    info: TokensEstado
+    tipografia: TokensTipografia
+    espacamento: TokensEspacamento
+    borda: TokensBorda
+    grafico: TokensGrafico
+
+
+TIPOGRAFIA = TokensTipografia()
+ESPACAMENTO = TokensEspacamento()
+
+TEMA_ESCURO = TokensTema(
+    modo="escuro",
+    fundo_app=(
+        "radial-gradient(circle at 12% 0%, rgba(91, 44, 152, 0.16), transparent 40%), "
+        "radial-gradient(circle at 88% 6%, rgba(255, 107, 0, 0.08), transparent 36%), #0E1017"
+    ),
+    fundo_sidebar="#151822",
+    fundo_card="#1A1E2B",
+    fundo_citacao="#0E1017",
+    fundo_widget="#1A1E2B",
+    fundo_cabecalho="rgba(14, 16, 23, 0.88)",
+    fundo_alerta="#151822",
+    fundo_ativo="rgba(124, 58, 237, 0.38)",
+    fundo_hover="#252B3D",
+    fundo_cascata_1="#212638",
+    fundo_cascata_2="#151822",
+    fundo_radio_inativo="#1A1E2B",
+    fundo_desabilitado="#252A3D",
+    texto_principal="#F8FAFC",
+    texto_secundario="#94A3B8",
+    texto_sutil="#64748B",
+    texto_ativo="#FFFFFF",
+    texto_sobre_destaque="#FFFFFF",
+    texto_desabilitado="#64748B",
+    icone_sutil="#CBD5E1",
+    marca_escura="#3B2371",
+    marca_primaria="#7C3AED",
+    marca_secundaria="#D92B6B",
+    marca_acento="#FF6B00",
+    marca_gradiente="linear-gradient(90deg, #4F2D7F 0%, #B82968 50%, #C2410C 100%)",
+    cta_intermediario="#4F2D7F",
+    etiqueta_fundo="rgba(91, 44, 152, 0.18)",
+    etiqueta_texto="#E9D5FF",
+    etiqueta_borda="rgba(217, 43, 107, 0.42)",
+    borda_padrao="#2D3348",
+    borda_ativa="#A78BFA",
+    borda_radio_inativo="#475569",
+    borda_cascata_1="rgba(124, 58, 237, 0.45)",
+    anel_foco="rgba(167, 139, 250, 0.28)",
+    sucesso=TokensEstado(
+        fundo="rgba(16, 185, 129, 0.14)",
+        borda="rgba(16, 185, 129, 0.45)",
+        texto="#A7F3D0",
+        destaque="#10B981",
+    ),
+    aviso=TokensEstado(
+        fundo="rgba(245, 158, 11, 0.14)",
+        borda="rgba(245, 158, 11, 0.48)",
+        texto="#FDE68A",
+        destaque="#F59E0B",
+    ),
+    erro=TokensEstado(
+        fundo="rgba(225, 29, 72, 0.16)",
+        borda="rgba(217, 43, 107, 0.55)",
+        texto="#FDA4AF",
+        destaque="#D92B6B",
+    ),
+    info=TokensEstado(
+        fundo="rgba(56, 189, 248, 0.14)",
+        borda="rgba(56, 189, 248, 0.45)",
+        texto="#BAE6FD",
+        destaque="#38BDF8",
+    ),
+    tipografia=TIPOGRAFIA,
+    espacamento=ESPACAMENTO,
+    borda=TokensBorda(
+        raio_sm="8px",
+        raio_md="10px",
+        raio_lg="12px",
+        raio_pill="999px",
+        largura_padrao="1px",
+        largura_ativa="2px",
+        sombra_card="0 6px 24px rgba(0, 0, 0, 0.28)",
+    ),
+    grafico=TokensGrafico(
+        eixo_rotulo="#CBD5E1",
+        eixo_titulo="#94A3B8",
+        grade="rgba(148, 163, 184, 0.12)",
+        dominio="rgba(148, 163, 184, 0.25)",
+        destaque_primario="#7C3AED",
+        destaque_secundario="#FF6B00",
+        decisao_aprovou="#10B981",
+        decisao_editou="#7C3AED",
+        decisao_rejeitou="#F43F5E",
+    ),
+)
+
+TEMA_CLARO = TokensTema(
+    modo="claro",
+    fundo_app=(
+        "radial-gradient(circle at 12% 0%, rgba(91, 44, 152, 0.06), transparent 40%), "
+        "radial-gradient(circle at 88% 6%, rgba(255, 107, 0, 0.05), transparent 36%), #F8FAFC"
+    ),
+    fundo_sidebar="#F1F5F9",
+    fundo_card="#FFFFFF",
+    fundo_citacao="#F8FAFC",
+    fundo_widget="#FFFFFF",
+    fundo_cabecalho="rgba(248, 250, 252, 0.92)",
+    fundo_alerta="#F1F5F9",
+    fundo_ativo="#EDE9FE",
+    fundo_hover="#F1F5F9",
+    fundo_cascata_1="#F8F6FC",
+    fundo_cascata_2="#F8FAFC",
+    fundo_radio_inativo="#FFFFFF",
+    fundo_desabilitado="#E2E8F0",
+    texto_principal="#0F172A",
+    texto_secundario="#475569",
+    texto_sutil="#64748B",
+    texto_ativo="#4C1D95",
+    texto_sobre_destaque="#FFFFFF",
+    texto_desabilitado="#94A3B8",
+    icone_sutil="#64748B",
+    marca_escura="#3B2371",
+    marca_primaria="#7C3AED",
+    marca_secundaria="#D92B6B",
+    marca_acento="#FF6B00",
+    marca_gradiente="linear-gradient(90deg, #4F2D7F 0%, #B82968 50%, #C2410C 100%)",
+    cta_intermediario="#4F2D7F",
+    etiqueta_fundo="rgba(91, 44, 152, 0.08)",
+    etiqueta_texto="#5B2C98",
+    etiqueta_borda="rgba(91, 44, 152, 0.26)",
+    borda_padrao="#CBD5E1",
+    borda_ativa="#7C3AED",
+    borda_radio_inativo="#94A3B8",
+    borda_cascata_1="rgba(91, 44, 152, 0.28)",
+    anel_foco="rgba(124, 58, 237, 0.20)",
+    sucesso=TokensEstado(
+        fundo="#ECFDF5",
+        borda="rgba(4, 120, 87, 0.35)",
+        texto="#047857",
+        destaque="#059669",
+    ),
+    aviso=TokensEstado(
+        fundo="#FFFBEB",
+        borda="rgba(180, 83, 9, 0.35)",
+        texto="#B45309",
+        destaque="#D97706",
+    ),
+    erro=TokensEstado(
+        fundo="#FFF1F2",
+        borda="rgba(190, 18, 60, 0.35)",
+        texto="#BE123C",
+        destaque="#E11D48",
+    ),
+    info=TokensEstado(
+        fundo="#F0F9FF",
+        borda="rgba(3, 105, 161, 0.35)",
+        texto="#0369A1",
+        destaque="#0284C7",
+    ),
+    tipografia=TIPOGRAFIA,
+    espacamento=ESPACAMENTO,
+    borda=TokensBorda(
+        raio_sm="8px",
+        raio_md="10px",
+        raio_lg="12px",
+        raio_pill="999px",
+        largura_padrao="1px",
+        largura_ativa="2px",
+        sombra_card="0 4px 18px rgba(15, 23, 42, 0.06)",
+    ),
+    grafico=TokensGrafico(
+        eixo_rotulo="#334155",
+        eixo_titulo="#475569",
+        grade="rgba(15, 23, 42, 0.08)",
+        dominio="rgba(15, 23, 42, 0.18)",
+        destaque_primario="#7C3AED",
+        destaque_secundario="#FF6B00",
+        decisao_aprovou="#10B981",
+        decisao_editou="#7C3AED",
+        decisao_rejeitou="#F43F5E",
+    ),
+)
+
+
+def obter_tokens_tema(dark_mode: bool = False) -> TokensTema:
+    """Devolve o conjunto imutável de tokens semânticos do modo selecionado."""
+    return TEMA_ESCURO if dark_mode else TEMA_CLARO
 
 
 def get_text(key: str) -> str:
@@ -18,87 +329,97 @@ def get_text(key: str) -> str:
     return texto
 
 
-def render_dxc_theme(dark_mode: bool = False) -> None:
-    """Injeta a fonte Space Grotesk e a paleta DXC (Claro/Escuro)."""
-    escuro = dark_mode
-    if escuro:
-        bg_app = (
-            "radial-gradient(circle at 12% 0%, rgba(91, 44, 152, 0.16), transparent 40%), "
-            "radial-gradient(circle at 88% 6%, rgba(255, 107, 0, 0.08), transparent 36%), #0E1017"
-        )
-        bg_side = "#151822"
-        bg_card = "#1A1E2B"
-        bg_quote = "#0E1017"
-        border_card = "#2D3348"
-        shadow = "0 6px 24px rgba(0, 0, 0, 0.28)"
-        txt_main = "#F8FAFC"
-        txt_muted = "#94A3B8"
-        txt_sub = "#64748B"
-        eyebrow_bg = "rgba(91, 44, 152, 0.18)"
-        eyebrow_fg = "#E9D5FF"
-        eyebrow_bd = "rgba(217, 43, 107, 0.42)"
-        chip_bg = "#151822"
-        bg_widget = "#1A1E2B"
-        bg_header = "rgba(14, 16, 23, 0.88)"
-        bg_alert = "#151822"
-        bg_active = "rgba(124, 58, 237, 0.38)"
-        bd_active = "#A78BFA"
-        ring_active = "rgba(167, 139, 250, 0.28)"
-        fg_active = "#FFFFFF"
-        radio_off_bg = "#1A1E2B"
-        radio_off_bd = "#475569"
-        icon_muted = "#CBD5E1"
-        hover_pill_bg = "#252B3D"
-        step_cta_bg = "linear-gradient(90deg, #4F2D7F 0%, #B82968 50%, #FF6B00 100%)"
-        bg_cascata_1 = "#212638"
-        bg_cascata_2 = "#151822"
-        bd_cascata_1 = "rgba(124, 58, 237, 0.45)"
-        pend_fg, alert_fg, done_fg = "#FDE68A", "#FDA4AF", "#A7F3D0"
-        btn_dis_bg, btn_dis_fg = "#252A3D", "#64748B"
-    else:
-        bg_app = (
-            "radial-gradient(circle at 12% 0%, rgba(91, 44, 152, 0.06), transparent 40%), "
-            "radial-gradient(circle at 88% 6%, rgba(255, 107, 0, 0.05), transparent 36%), #F8FAFC"
-        )
-        bg_side = "#F1F5F9"
-        bg_card = "#FFFFFF"
-        bg_quote = "#F8FAFC"
-        border_card = "#CBD5E1"
-        shadow = "0 4px 18px rgba(15, 23, 42, 0.06)"
-        txt_main = "#0F172A"
-        txt_muted = "#475569"
-        txt_sub = "#64748B"
-        eyebrow_bg = "rgba(91, 44, 152, 0.08)"
-        eyebrow_fg = "#5B2C98"
-        eyebrow_bd = "rgba(91, 44, 152, 0.26)"
-        chip_bg = "#FFFFFF"
-        bg_widget = "#FFFFFF"
-        bg_header = "rgba(248, 250, 252, 0.92)"
-        bg_alert = "#F1F5F9"
-        bg_active = "#EDE9FE"
-        bd_active = "#7C3AED"
-        ring_active = "rgba(124, 58, 237, 0.20)"
-        fg_active = "#4C1D95"
-        radio_off_bg = "#FFFFFF"
-        radio_off_bd = "#94A3B8"
-        icon_muted = "#64748B"
-        hover_pill_bg = "#F1F5F9"
-        step_cta_bg = "#4F2D7F"
-        bg_cascata_1 = "#F8F6FC"
-        bg_cascata_2 = "#F8FAFC"
-        bd_cascata_1 = "rgba(91, 44, 152, 0.28)"
-        pend_fg, alert_fg, done_fg = "#B45309", "#BE123C", "#047857"
-        btn_dis_bg, btn_dis_fg = "#E2E8F0", "#94A3B8"
+def render_tema(dark_mode: bool = False) -> None:
+    """Injeta os tokens semânticos (`--hpd-*`) e o tema Claro/Escuro do Human + Desk."""
+    t = obter_tokens_tema(dark_mode)
+    bg_app = t.fundo_app
+    bg_side = t.fundo_sidebar
+    bg_card = t.fundo_card
+    bg_quote = t.fundo_citacao
+    border_card = t.borda_padrao
+    shadow = t.borda.sombra_card
+    txt_main = t.texto_principal
+    txt_muted = t.texto_secundario
+    txt_sub = t.texto_sutil
+    eyebrow_bg = t.etiqueta_fundo
+    eyebrow_fg = t.etiqueta_texto
+    eyebrow_bd = t.etiqueta_borda
+    chip_bg = t.fundo_sidebar if dark_mode else t.fundo_card
+    bg_widget = t.fundo_widget
+    bg_header = t.fundo_cabecalho
+    bg_alert = t.fundo_alerta
+    bg_active = t.fundo_ativo
+    bd_active = t.borda_ativa
+    ring_active = t.anel_foco
+    fg_active = t.texto_ativo
+    radio_off_bg = t.fundo_radio_inativo
+    radio_off_bd = t.borda_radio_inativo
+    icon_muted = t.icone_sutil
+    hover_pill_bg = t.fundo_hover
+    step_cta_bg = t.cta_intermediario
+    bg_cascata_1 = t.fundo_cascata_1
+    bg_cascata_2 = t.fundo_cascata_2
+    bd_cascata_1 = t.borda_cascata_1
+    pend_fg, alert_fg, done_fg = t.aviso.texto, t.erro.texto, t.sucesso.texto
+    btn_dis_bg, btn_dis_fg = t.fundo_desabilitado, t.texto_desabilitado
 
     st.markdown(
         f"""
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap');
 
+        :root {{
+            --hpd-bg-sidebar: {bg_side};
+            --hpd-bg-card: {bg_card};
+            --hpd-bg-quote: {bg_quote};
+            --hpd-bg-widget: {bg_widget};
+            --hpd-bg-alert: {bg_alert};
+            --hpd-bg-active: {bg_active};
+            --hpd-bg-hover: {hover_pill_bg};
+            --hpd-text-main: {txt_main};
+            --hpd-text-muted: {txt_muted};
+            --hpd-text-subtle: {txt_sub};
+            --hpd-border-default: {border_card};
+            --hpd-border-active: {bd_active};
+            --hpd-focus-ring: {ring_active};
+            --hpd-shadow-card: {shadow};
+            --hpd-brand-primary: {t.marca_primaria};
+            --hpd-brand-secondary: {t.marca_secundaria};
+            --hpd-brand-accent: {t.marca_acento};
+            --hpd-brand-gradient: {t.marca_gradiente};
+            --hpd-font-body: {t.tipografia.familia_corpo};
+            --hpd-font-heading: {t.tipografia.familia_titulo};
+            --hpd-space-xs: {t.espacamento.xs};
+            --hpd-space-sm: {t.espacamento.sm};
+            --hpd-space-md: {t.espacamento.md};
+            --hpd-space-lg: {t.espacamento.lg};
+            --hpd-space-xl: {t.espacamento.xl};
+            --hpd-radius-sm: {t.borda.raio_sm};
+            --hpd-radius-md: {t.borda.raio_md};
+            --hpd-radius-lg: {t.borda.raio_lg};
+            --hpd-radius-pill: {t.borda.raio_pill};
+            --hpd-state-success-bg: {t.sucesso.fundo};
+            --hpd-state-success-bd: {t.sucesso.borda};
+            --hpd-state-success-fg: {t.sucesso.texto};
+            --hpd-state-success-dot: {t.sucesso.destaque};
+            --hpd-state-warning-bg: {t.aviso.fundo};
+            --hpd-state-warning-bd: {t.aviso.borda};
+            --hpd-state-warning-fg: {t.aviso.texto};
+            --hpd-state-warning-dot: {t.aviso.destaque};
+            --hpd-state-error-bg: {t.erro.fundo};
+            --hpd-state-error-bd: {t.erro.borda};
+            --hpd-state-error-fg: {t.erro.texto};
+            --hpd-state-error-dot: {t.erro.destaque};
+            --hpd-state-info-bg: {t.info.fundo};
+            --hpd-state-info-bd: {t.info.borda};
+            --hpd-state-info-fg: {t.info.texto};
+            --hpd-state-info-dot: {t.info.destaque};
+        }}
+
         .stApp {{
             background: {bg_app};
             color: {txt_main};
-            font-family: 'Inter', sans-serif;
+            font-family: var(--hpd-font-body);
         }}
         header[data-testid="stHeader"] {{
             background: {bg_header} !important;
@@ -531,36 +852,66 @@ def render_dxc_theme(dark_mode: bool = False) -> None:
             font-size: 0.76rem; font-weight: 600; padding: 4px 11px; border-radius: 999px;
             background: {chip_bg}; border: 1px solid {border_card}; color: {txt_muted};
         }}
-        .layer-chip.pending {{ border-color: rgba(245, 158, 11, 0.48); color: {pend_fg}; }}
-        .layer-chip.alert   {{ border-color: rgba(217, 43, 107, 0.55); color: {alert_fg}; }}
-        .layer-chip.done    {{ border-color: rgba(16, 185, 129, 0.45); color: {done_fg}; }}
+        .layer-chip.pending {{ border-color: var(--hpd-state-warning-bd); color: {pend_fg}; }}
+        .layer-chip.alert   {{ border-color: var(--hpd-state-error-bd); color: {alert_fg}; }}
+        .layer-chip.done    {{ border-color: var(--hpd-state-success-bd); color: {done_fg}; }}
+        .layer-chip.info    {{ border-color: var(--hpd-state-info-bd); color: var(--hpd-state-info-fg); }}
         .dot {{ width: 7px; height: 7px; border-radius: 50%; display: inline-block; }}
-        .dot-pending {{ background: #F59E0B; box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }}
-        .dot-alert   {{ background: #D92B6B; box-shadow: 0 0 8px rgba(217, 43, 107, 0.75); }}
-        .dot-done    {{ background: #10B981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }}
+        .dot-pending {{ background: var(--hpd-state-warning-dot); box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }}
+        .dot-alert   {{ background: var(--hpd-state-error-dot); box-shadow: 0 0 8px rgba(217, 43, 107, 0.75); }}
+        .dot-done    {{ background: var(--hpd-state-success-dot); box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }}
+        .dot-info    {{ background: var(--hpd-state-info-dot); box-shadow: 0 0 8px rgba(56, 189, 248, 0.65); }}
+        .hpd-state-success {{
+            background: var(--hpd-state-success-bg);
+            border: 1px solid var(--hpd-state-success-bd);
+            color: var(--hpd-state-success-fg);
+            border-radius: var(--hpd-radius-md);
+            padding: var(--hpd-space-sm) var(--hpd-space-md);
+        }}
+        .hpd-state-warning {{
+            background: var(--hpd-state-warning-bg);
+            border: 1px solid var(--hpd-state-warning-bd);
+            color: var(--hpd-state-warning-fg);
+            border-radius: var(--hpd-radius-md);
+            padding: var(--hpd-space-sm) var(--hpd-space-md);
+        }}
+        .hpd-state-error {{
+            background: var(--hpd-state-error-bg);
+            border: 1px solid var(--hpd-state-error-bd);
+            color: var(--hpd-state-error-fg);
+            border-radius: var(--hpd-radius-md);
+            padding: var(--hpd-space-sm) var(--hpd-space-md);
+        }}
+        .hpd-state-info {{
+            background: var(--hpd-state-info-bg);
+            border: 1px solid var(--hpd-state-info-bd);
+            color: var(--hpd-state-info-fg);
+            border-radius: var(--hpd-radius-md);
+            padding: var(--hpd-space-sm) var(--hpd-space-md);
+        }}
         blockquote {{
             background: {bg_quote};
-            border-left: 3px solid #D92B6B !important;
-            border-radius: 0 10px 10px 0;
-            padding: 12px 16px !important;
+            border-left: 3px solid var(--hpd-brand-secondary) !important;
+            border-radius: 0 var(--hpd-radius-md) var(--hpd-radius-md) 0;
+            padding: var(--hpd-space-md) var(--hpd-space-lg) !important;
             color: {txt_main} !important;
         }}
         button[kind="primary"] {{
-            background: linear-gradient(90deg, #4F2D7F 0%, #B82968 50%, #FF6B00 100%) !important;
+            background: var(--hpd-brand-gradient) !important;
             border: none !important;
             border-radius: 24px !important;
-            color: #FFFFFF !important;
-            font-family: 'Space Grotesk', sans-serif !important;
-            font-weight: 600 !important;
+            color: {t.texto_sobre_destaque} !important;
+            font-family: var(--hpd-font-heading) !important;
+            font-weight: {t.tipografia.peso_destaque} !important;
         }}
-        /* Passos intermediários (1 e 2): roxo sólido #4F2D7F no Claro; degradê completo reservado ao Passo 3 */
+        /* Passos intermediários (1 e 2): fundo sólido acessível #4F2D7F; degradê acessível reservado ao Passo 3 */
         div[class*="st-key-go2_"] button[kind="primary"],
         div[class*="st-key-go3_"] button[kind="primary"],
         .st-key-cta_step_1 button[kind="primary"],
         .st-key-cta_step_2 button[kind="primary"] {{
             background: {step_cta_bg} !important;
         }}
-        button[kind="primary"] * {{ color: #FFFFFF !important; }}
+        button[kind="primary"] * {{ color: {t.texto_sobre_destaque} !important; }}
         button[kind="primary"]:disabled {{
             background: {btn_dis_bg} !important;
             color: {btn_dis_fg} !important;
@@ -570,7 +921,7 @@ def render_dxc_theme(dark_mode: bool = False) -> None:
             display: inline-block; font-size: 0.70rem; letter-spacing: 0.12em;
             text-transform: uppercase; color: {eyebrow_fg} !important;
             background: {eyebrow_bg}; border: 1px solid {eyebrow_bd};
-            border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; font-weight: 600;
+            border-radius: var(--hpd-radius-pill); padding: 3px 10px; margin-bottom: 6px; font-weight: 600;
         }}
         #MainMenu {{ visibility: hidden; }}
         [data-testid="stAppDeployButton"] {{ display: none; }}
@@ -580,21 +931,26 @@ def render_dxc_theme(dark_mode: bool = False) -> None:
     )
 
 
-def render_dxc_logo(dark_mode: bool = False) -> None:
-    """Renderiza o logotipo Human [+] Desk com a cruz geométrica DXC."""
-    logo_color = "#F8FAFC" if dark_mode else "#0F172A"
+# Alias de compatibilidade preservado para chamadores e testes existentes.
+render_dxc_theme = render_tema
+
+
+def render_marca(dark_mode: bool = False) -> None:
+    """Renderiza a marca própria Human + Desk (tipografia e símbolo geométrico `+`)."""
+    t = obter_tokens_tema(dark_mode)
+    logo_color = t.texto_principal
     st.markdown(
         f"""
-        <div style="display:flex;align-items:center;gap:12px;margin:6px 0 20px 0;">
-            <div style="font-family:'Space Grotesk',sans-serif;font-size:1.65rem;font-weight:700;line-height:1.05;color:{logo_color};">
+        <div role="img" aria-label="Human + Desk" style="display:flex;align-items:center;gap:{t.espacamento.md};margin:6px 0 {t.espacamento.xl} 0;">
+            <div style="font-family:{t.tipografia.familia_titulo};font-size:{t.tipografia.tam_kpi};font-weight:{t.tipografia.peso_titulo};line-height:1.05;color:{logo_color};">
                 Human<br>Desk
             </div>
-            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
                     <linearGradient id="dxcGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stop-color="#3B2371"/>
-                        <stop offset="50%" stop-color="#D92B6B"/>
-                        <stop offset="100%" stop-color="#FF6B00"/>
+                        <stop offset="0%" stop-color="{t.marca_escura}"/>
+                        <stop offset="50%" stop-color="{t.marca_secundaria}"/>
+                        <stop offset="100%" stop-color="{t.marca_acento}"/>
                     </linearGradient>
                 </defs>
                 <path d="M14 4H26V14H36V26H26V36H14V26H4V14H14V4Z" fill="url(#dxcGrad)"/>
@@ -603,6 +959,10 @@ def render_dxc_logo(dark_mode: bool = False) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+# Alias de compatibilidade preservado para chamadores e testes existentes.
+render_dxc_logo = render_marca
 
 
 def _definir_idioma(novo: str) -> None:
@@ -662,7 +1022,7 @@ def render_card_cascata(
     subtitulo: str | None = None,
     envolver_card: bool = True,
 ) -> None:
-    """Renderiza um bloco com exibição progressiva em cascata (Design System DXC).
+    """Renderiza um bloco com exibição progressiva em cascata (fundamentos visuais Human + Desk).
 
     Exibe cabeçalho com contador, nível 1 em destaque e revelação progressiva sob
     demanda dos itens secundários. Cada dict aceita `titulo`, `detalhe`, `badge`

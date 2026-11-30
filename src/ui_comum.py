@@ -17,6 +17,7 @@ import streamlit as st
 from src import acervo
 from src.painel import carregar_historico, montar_fila
 from src.percepcao import JANELA_DIAS, LEITURAS
+from src.tema_dxc import obter_tokens_tema
 
 RAIZ = Path(__file__).resolve().parent.parent
 LOG = RAIZ / "data" / "painel_log.jsonl"
@@ -25,8 +26,9 @@ CONFIG = RAIZ / "data" / "calibracao_config.json"
 FUSO_LOCAL = ZoneInfo("America/Sao_Paulo")
 
 COR = {"alta": "🔴", "media": "🟠", "baixa": "🟢"}
-DESTAQUE_ROXO = "#7C3AED"
-DESTAQUE_LARANJA = "#FF6B00"
+_TOKENS_GRAFICO_PADRAO = obter_tokens_tema(dark_mode=True).grafico
+DESTAQUE_ROXO = _TOKENS_GRAFICO_PADRAO.destaque_primario
+DESTAQUE_LARANJA = _TOKENS_GRAFICO_PADRAO.destaque_secundario
 _RE_PADRAO = re.compile(r"há (\d+) chamados.*?últimos (\d+) dias")
 
 
@@ -233,15 +235,17 @@ def traduzir_hipotese_salva(texto: str, n_evidencias: int, txt: dict) -> str:
 
 
 def estilizar_grafico(chart: alt.Chart, escuro: bool = True) -> alt.Chart:
-    """Ajusta eixos e legendas de um gráfico Altair ao tema Claro/Escuro."""
-    lbl = "#CBD5E1" if escuro else "#334155"
-    tit = "#94A3B8" if escuro else "#475569"
-    grd = "rgba(148, 163, 184, 0.12)" if escuro else "rgba(15, 23, 42, 0.08)"
-    dom = "rgba(148, 163, 184, 0.25)" if escuro else "rgba(15, 23, 42, 0.18)"
+    """Ajusta eixos e legendas de um gráfico Altair aos tokens do tema Claro/Escuro."""
+    g = obter_tokens_tema(dark_mode=escuro).grafico
     grafico: alt.Chart = (
         chart.configure_view(strokeWidth=0, fill="transparent")
         .configure(background="transparent")
-        .configure_axis(labelColor=lbl, titleColor=tit, gridColor=grd, domainColor=dom)
-        .configure_legend(labelColor=lbl, titleColor=tit)
+        .configure_axis(
+            labelColor=g.eixo_rotulo,
+            titleColor=g.eixo_titulo,
+            gridColor=g.grade,
+            domainColor=g.dominio,
+        )
+        .configure_legend(labelColor=g.eixo_rotulo, titleColor=g.eixo_titulo)
     )
     return grafico

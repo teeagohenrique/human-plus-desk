@@ -36,9 +36,9 @@ from src.llm import (
 from src.painel import ids_decididos
 from src.tema_dxc import (
     I18N,
-    render_dxc_logo,
-    render_dxc_theme,
     render_language_selector,
+    render_marca,
+    render_tema,
 )
 from src.ui_comum import LOG, RAIZ
 from src.ui_marina import tela_marina
@@ -190,8 +190,8 @@ def main() -> None:
             key="tema_ui",
         )
         modo_escuro = tema != "Claro"
-        render_dxc_theme(modo_escuro)
-        render_dxc_logo(modo_escuro)
+        render_tema(modo_escuro)
+        render_marca(modo_escuro)
 
         opcoes_pagina = ["marina"]
         if usuario_atual.tem_permissao(PERMISSAO_GESTAO):
