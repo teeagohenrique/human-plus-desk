@@ -138,3 +138,22 @@ def test_sugestao_acervo_reprovada_por_numero_inventado():
     assert not sugestao.passou_guardrail
     assert "Números" in sugestao.feedback_guardrail
 
+
+def test_guardrail_bloqueia_rascunho_limpo_quando_ner_indisponivel(monkeypatch):
+    """Regressão do PR #11: a mesma sugestão aprovada com NER falha fechado sem ele."""
+    from src import redator
+    from src.mascara import ResultadoMascara
+
+    monkeypatch.setattr(
+        redator,
+        "mascarar",
+        lambda texto: ResultadoMascara(
+            texto=texto, tipos_encontrados=[], ner_disponivel=False
+        ),
+    )
+    limpo = f"Olá, parece que isso aconteceu mais de uma vez. Te dou um retorno {PEND_PRAZO}."
+    ok, feedback = validar_rascunho(limpo, CARLOS)
+
+    assert not ok
+    assert "NER" in feedback
+
