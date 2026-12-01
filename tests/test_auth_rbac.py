@@ -6,6 +6,7 @@ fica no código e nada é impresso na saída.
 import json
 import secrets
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -37,7 +38,7 @@ def _semear(monkeypatch: pytest.MonkeyPatch, papel: str = "analista") -> tuple[s
 
 def test_autenticacao_valida_e_senha_errada(monkeypatch: pytest.MonkeyPatch) -> None:
     usuario, senha = _semear(monkeypatch)
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn, conn:
         sessao = autenticar_usuario(conn, usuario, senha)
         assert sessao is not None
         assert sessao.username == usuario
@@ -58,7 +59,7 @@ def test_rbc_separacao_por_papel() -> None:
 
 def test_sem_seed_nao_cria_conta(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AUTH_SEED_USUARIOS", raising=False)
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn, conn:
         garantir_schema_auth(conn)
         total = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
         assert total == 0
@@ -67,13 +68,13 @@ def test_sem_seed_nao_cria_conta(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_seed_invalido_e_recusado(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AUTH_SEED_USUARIOS", '[{"username": "x"}]')
-    with sqlite3.connect(":memory:") as conn, pytest.raises(ValueError, match="AUTH_SEED_USUARIOS"):
+    with closing(sqlite3.connect(":memory:")) as conn, conn, pytest.raises(ValueError, match="AUTH_SEED_USUARIOS"):
         garantir_schema_auth(conn)
 
 
 def test_usuario_inativo_e_bloqueado_no_login(monkeypatch: pytest.MonkeyPatch) -> None:
     usuario, senha = _semear(monkeypatch, papel="analista")
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn, conn:
         garantir_schema_auth(conn)
         conn.execute("UPDATE usuarios SET ativo = 0 WHERE username = ?", (usuario,))
         conn.commit()
@@ -82,7 +83,7 @@ def test_usuario_inativo_e_bloqueado_no_login(monkeypatch: pytest.MonkeyPatch) -
 
 def test_permissoes_granulares_e_apelido_gestor(monkeypatch: pytest.MonkeyPatch) -> None:
     usuario, senha = _semear(monkeypatch, papel="gestor")
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn, conn:
         sessao = autenticar_usuario(conn, usuario, senha)
         assert sessao is not None
         assert sessao.papel == "gerente"
@@ -100,7 +101,7 @@ def test_pbkdf2_roda_para_usuario_inexistente_e_inativo(monkeypatch: pytest.Monk
     from src import auth
 
     usuario, senha = _semear(monkeypatch)
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn, conn:
         garantir_schema_auth(conn)  # semeia fora da contabilização
         salts_vistos: list[str | None] = []
         hash_original = auth._gerar_hash_senha

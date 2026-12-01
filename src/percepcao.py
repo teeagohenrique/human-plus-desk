@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 
 from src import acervo
 from src.redator import _ROTULO
-from src.triagem import Motivo, Triagem, triar
+from src.triagem import Motivo, Triagem, _sem_acentos, triar
+from src.vetor_local import ranquear_leituras_vetorial
 
 MAX_PALPITES = 3
 JANELA_DIAS = 14  # janela do histórico (referência B2B citada na pesquisa; ajustável)
@@ -63,7 +64,11 @@ class Palpite(BaseModel):
     acervo_palavras: list[str] = Field(default_factory=list)
 
 
-def _leituras(sinais: set[str], pelo_historico: bool) -> list[str]:
+def _leituras(sinais: set[str], pelo_historico: bool, texto_mascarado: str = "") -> list[str]:
+    if texto_mascarado:
+        return ranquear_leituras_vetorial(
+            texto_mascarado, sinais=sinais, pelo_historico=pelo_historico
+        ).ordem
     pontos = {k: 0 for k in LEITURAS}
     if "prazo" in sinais:
         pontos["pressa_prazo"] += 2
@@ -100,14 +105,15 @@ def perceber(texto_mascarado: str, triagem: Triagem, historico: list[Historico] 
 
     # 1) Necessidade não dita: tem prazo e não pede solução provisória
     prazo = next((m for m in triagem.motivos_urgencia if m.sinal == "prazo"), None)
-    if prazo and "provisór" not in texto_mascarado.lower() and "alternativ" not in texto_mascarado.lower():
+    texto_dobrado = _sem_acentos(texto_mascarado).lower()
+    if prazo and "provisor" not in texto_dobrado and "alternativ" not in texto_dobrado:
         achado = acervo.buscar(texto_mascarado, triagem.intencao)
         palpites.append(Palpite(
             tipo="necessidade_nao_dita",
             hipotese="Pode ser que, além da correção, ajude uma solução provisória para cumprir o prazo mencionado.",
             evidencias=[prazo], confianca="media",
             pergunta_confirmacao="Existe um caminho provisório que ajudaria a cumprir esse prazo antes da correção definitiva?",
-            leituras=_leituras(sinais, bool(prev)),
+            leituras=_leituras(sinais, bool(prev), texto_mascarado),
             acervo_topico_id=achado.topico.id if achado else None,
             acervo_palavras=achado.palavras if achado else [],
         ))
@@ -120,7 +126,7 @@ def perceber(texto_mascarado: str, triagem: Triagem, historico: list[Historico] 
             evidencias=[m for _, m in prev],
             confianca="alta" if len(prev) >= 3 else "media",
             pergunta_confirmacao="Esses chamados podem ter a mesma causa? Vale investigar a raiz em vez de tratar cada um?",
-            leituras=_leituras(sinais, True),
+            leituras=_leituras(sinais, True, texto_mascarado),
         ))
 
     # 3) Risco de recorrência / relacionamento (sugere subir urgência; quem decide é a analista)
@@ -132,7 +138,7 @@ def perceber(texto_mascarado: str, triagem: Triagem, historico: list[Historico] 
             hipotese="Parece que a repetição pode estar pesando na relação com o serviço; uma resposta padrão talvez não baste.",
             evidencias=ev, confianca="media" if forte else "baixa",
             pergunta_confirmacao="Faz sentido tratar este caso com prioridade maior e avisar que o histórico foi considerado?",
-            leituras=_leituras(sinais, bool(prev)),
+            leituras=_leituras(sinais, bool(prev), texto_mascarado),
             sugere_subir_urgencia=True,
         ))
 

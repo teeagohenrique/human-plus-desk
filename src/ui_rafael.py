@@ -94,7 +94,9 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
             )
             .properties(height=190)
         )
-        st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+        st.altair_chart(
+            estilizar_grafico(grafico, escuro), width="stretch", alt=txt["chart_decisions"]
+        )
     with dir_, st.container(border=True):
         st.markdown(f"#### {txt['chart_by_urgency']}")
         linhas = [
@@ -122,7 +124,9 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
             )
             .properties(height=190)
         )
-        st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+        st.altair_chart(
+            estilizar_grafico(grafico, escuro), width="stretch", alt=txt["chart_by_urgency"]
+        )
 
     esq, dir_ = st.columns(2, gap="large")
     with esq, st.container(border=True):
@@ -150,7 +154,9 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
             )
             .properties(height=210)
         )
-        st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+        st.altair_chart(
+            estilizar_grafico(grafico, escuro), width="stretch", alt=txt["chart_per_day"]
+        )
     with dir_, st.container(border=True):
         st.markdown(f"#### {txt['chart_readings']}")
         if m["leituras"]:
@@ -170,7 +176,9 @@ def _aba_visao_geral(m: dict, txt: dict, escuro: bool) -> None:
                 )
                 .properties(height=210)
             )
-            st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+            st.altair_chart(
+                estilizar_grafico(grafico, escuro), width="stretch", alt=txt["chart_readings"]
+            )
             st.caption(txt["readings_custom_count"].format(n=m["leituras_livres"]))
         else:
             st.caption(txt["readings_none_yet"])
@@ -206,7 +214,9 @@ def _aba_interpretacoes(
             )
             .properties(height=220)
         )
-        st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+        st.altair_chart(
+            estilizar_grafico(grafico, escuro), width="stretch", alt=txt["rafael_q_readings"]
+        )
         st.caption(
             txt["cal_caption"].format(
                 livre=f"{a['share_livre']:.0%}",
@@ -300,7 +310,9 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
                 )
                 .properties(height=190)
             )
-            st.altair_chart(estilizar_grafico(grafico, escuro), width="stretch")
+            st.altair_chart(
+                estilizar_grafico(grafico, escuro), width="stretch", alt=txt["urg_cal_by_conf"]
+            )
             tabela = pd.DataFrame([
                 {
                     txt["confidence"]: r["confianca"],
@@ -310,14 +322,14 @@ def _aba_urgencia(eventos: list, txt: dict, escuro: bool) -> None:
                 }
                 for r in linhas
             ])
-            st.table(tabela, hide_index=True, width="stretch")
+            st.table(tabela, hide_index=True, width="stretch", alt=txt["urg_cal_by_conf"])
     with dir_, st.container(border=True):
         st.markdown(f"#### {txt['urg_cal_matrix_title']}")
         matriz = pd.DataFrame(ct["matriz"]).T
         matriz.index = [niveis[i] for i in matriz.index]
         matriz.columns = [niveis[c] for c in matriz.columns]
         matriz.index.name = txt["urg_cal_matrix_index"]
-        st.table(matriz, width="stretch")
+        st.table(matriz, width="stretch", alt=txt["urg_cal_matrix_title"])
         st.caption(txt["urg_cal_caption"])
 
 
@@ -403,11 +415,22 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
     """Painel FinOps da sessão: consumo de tokens, custo estimado em USD e tarifas."""
     total_tokens = finops.tokens_entrada + finops.tokens_saida
     economias = finops.hits_cache + finops.fallbacks
+    if finops.chamadas_sem_tarifa > 0:
+        valor_custo = (
+            txt["finops_cost_unknown"]
+            if finops.custo_usd == 0.0
+            else txt["finops_cost_partial"].format(custo=f"${finops.custo_usd:.6f}")
+        )
+    else:
+        valor_custo = f"${finops.custo_usd:.6f}"
+
     with st.expander(txt["finops_title"], expanded=False):
         st.caption(txt["finops_caption"])
         st.caption(txt["finops_origem_notice"])
         st.subheader(txt["rafael_q_finops"])
         st.caption(txt["rafael_finops_ctx"])
+        if finops.chamadas_sem_tarifa > 0:
+            render_estado("aviso", txt["finops_unpriced_warn"].format(n=finops.chamadas_sem_tarifa))
         if exibir_metricas:
             cols = st.columns(4)
             cols[0].metric(
@@ -417,7 +440,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
                     entrada=finops.tokens_entrada, saida=finops.tokens_saida
                 ),
             )
-            cols[1].metric(txt["finops_kpi_cost"], f"${finops.custo_usd:.6f}")
+            cols[1].metric(txt["finops_kpi_cost"], valor_custo)
             cols[2].metric(
                 txt["finops_kpi_savings"],
                 economias,
@@ -429,7 +452,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
         else:
             st.caption(
                 f"{txt['finops_kpi_tokens']}: {total_tokens:,} · "
-                f"{txt['finops_kpi_cost']}: ${finops.custo_usd:.6f} · "
+                f"{txt['finops_kpi_cost']}: {valor_custo} · "
                 f"{txt['finops_kpi_calls']}: {finops.chamadas}"
             )
 
@@ -443,7 +466,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
             for modelo in _MODELOS_REFERENCIA_FINOPS
             if modelo in TABELA_PRECOS_USD_POR_1M
         ])
-        st.table(tabela_tarifas, hide_index=True, width="stretch")
+        st.table(tabela_tarifas, hide_index=True, width="stretch", alt=txt["finops_rates_title"])
 
 
 def _expander_drift_curadoria(

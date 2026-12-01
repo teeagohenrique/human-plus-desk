@@ -41,6 +41,7 @@ from src.finops import (
     TABELA_PRECOS_USD_POR_1M,
     ResumoFinOps,
     calcular_custo_usd,
+    tarifa_conhecida,
 )
 from src.mascara import mascarar_texto_livre
 from src.redator import (
@@ -51,6 +52,7 @@ from src.redator import (
     validar_rascunho,
 )
 from src.triagem import Triagem, triar
+from src.vetor_local import triar_vetorial
 
 __all__ = [
     "AWS_REGION_PADRAO",
@@ -75,6 +77,7 @@ __all__ = [
     "rascunho_com_llm",
     "rascunho_com_origem",
     "resolver_provider",
+    "tarifa_conhecida",
     "triagem_com_llm",
     "triagem_com_origem",
     "usar_contadores",
@@ -91,7 +94,7 @@ logger = logging.getLogger(__name__)
 # configuração, permitindo redefini-la via .env sem tocar no código.
 TIMEOUT_S = 30
 
-PROVIDERS = ("regras", "gemini", "bedrock")
+PROVIDERS = ("regras", "ml_local", "gemini", "bedrock")
 PROVIDERS_EXTERNOS = ("gemini", "bedrock")
 PROVIDERS_CASCATA = ("regras", "ml_local", "gemini", "bedrock")
 
@@ -160,6 +163,7 @@ def _finops_inicial() -> dict[str, int | float]:
         "custo_usd": 0.0,
         "hits_cache": 0,
         "fallbacks": 0,
+        "chamadas_sem_tarifa": 0,
     }
 
 
@@ -256,6 +260,7 @@ def obter_resumo_finops() -> ResumoFinOps:
         custo_usd=round(float(fin["custo_usd"]), 8),
         hits_cache=int(fin["hits_cache"]),
         fallbacks=int(fin["fallbacks"]),
+        chamadas_sem_tarifa=int(fin.get("chamadas_sem_tarifa", 0)),
     )
 
 
@@ -269,6 +274,16 @@ def _registrar_uso_llm(resposta: RespostaLLM) -> None:
         fin["hits_cache"] = int(fin["hits_cache"]) + 1
     if resposta.fallback_acionado:
         fin["fallbacks"] = int(fin["fallbacks"]) + 1
+    elif (
+        not resposta.via_cache
+        and resposta.provider in PROVIDERS_EXTERNOS
+        and not tarifa_conhecida(resposta.modelo)
+    ):
+        fin["chamadas_sem_tarifa"] = int(fin.get("chamadas_sem_tarifa", 0)) + 1
+        logger.warning(
+            "finops: modelo %r sem tarifa cadastrada; custo USD reportado como 0.0",
+            resposta.modelo,
+        )
 
 
 def _registrar_triagem(categoria: str) -> None:
@@ -420,10 +435,22 @@ def _triagem_regras_validada(texto_mascarado: str, origem: str) -> tuple[Triagem
     return triagem, origem
 
 
+def _triagem_ml_local_validada(texto_mascarado: str) -> tuple[Triagem, str]:
+    """Triagem híbrida local (regras + vetor cosseno) com `validar_triagem_trechos`."""
+    triagem = triar_vetorial(texto_mascarado)
+    ok, invalidos = validar_triagem_trechos(triagem, texto_mascarado)
+    if not ok:
+        raise ValueError(f"Trechos inválidos na triagem vetorial: {invalidos}")
+    return triagem, "ml_local"
+
+
 _APELIDOS_PROVIDER = {
     "motor de regras (offline)": "regras",
     "regras (offline)": "regras",
     "rule engine (offline)": "regras",
+    "vetor cosseno (offline)": "ml_local",
+    "cosine vector (offline)": "ml_local",
+    "ml local": "ml_local",
     "rules": "regras",
     "gemini (api)": "gemini",
     "aws bedrock": "bedrock",
@@ -1162,6 +1189,8 @@ def triagem_com_origem(
         triagem, origem = _triagem_gemini(texto_mascarado, model=model)
     elif ativo == "bedrock":
         triagem, origem = _triagem_bedrock(texto_mascarado, model=model)
+    elif ativo == "ml_local":
+        triagem, origem = _triagem_ml_local_validada(texto_mascarado)
     else:
         triagem, origem = _triagem_regras_validada(texto_mascarado, "regras")
     _registrar_triagem(origem)

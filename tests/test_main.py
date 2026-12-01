@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import subprocess
@@ -145,9 +146,60 @@ def test_avaliar_mantem_semente_vazia_sem_excecao(monkeypatch, capsys, tmp_path)
     resultado = main.avaliar(caminho)
     saida = capsys.readouterr().out
     assert "0/0 (0%)" in saida
+    assert "recall 0/0 (indefinido)" in saida
     assert resultado["n"] == 0
     assert resultado["acertos_intencao"] == 0
     assert resultado["acertos_urgencia"] == 0
+    assert resultado["subestimacao_critica"] == 0
+
+
+def test_avaliar_recall_indefinido_quando_nao_ha_casos_urgencia_alta(monkeypatch, capsys, tmp_path):
+    chamados = [
+        {"id": "B1", "texto": "Duvida simples.", "gabarito": {"intencao": "duvida", "urgencia": "baixa"}},
+    ]
+    caminho = tmp_path / "sem_alta.json"
+    caminho.write_text(json.dumps({"chamados": chamados}), encoding="utf-8")
+    triagem = type("T", (), {
+        "intencao": "duvida", "urgencia": "baixa",
+        "pontuacao_urgencia": 0, "confianca": "media",
+        "motivos_intencao": [], "motivos_urgencia": [],
+    })()
+    monkeypatch.setattr(main, "triagem_com_llm", lambda *a, **k: triagem)
+
+    resultado = main.avaliar(caminho)
+    saida = capsys.readouterr().out
+
+    assert resultado["urgencia_alta_total"] == 0
+    assert "recall 0/0 (indefinido)" in saida
+    assert "recall 0/0 (0%)" not in saida
+
+
+def test_avaliar_calcula_recall_e_subestimacao_urgencia_alta(monkeypatch, capsys, tmp_path):
+    chamados = [
+        {"id": "A1", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+        {"id": "A2", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+        {"id": "A3", "texto": "Sistema travou.", "gabarito": {"intencao": "falha_sistema", "urgencia": "alta"}},
+    ]
+    caminho = tmp_path / "criticos.json"
+    caminho.write_text(json.dumps({"chamados": chamados}), encoding="utf-8")
+    previstos = iter(["alta", "media", "baixa"])
+
+    def _falso(*a, **k):
+        return type("T", (), {
+            "intencao": "falha_sistema", "urgencia": next(previstos),
+            "pontuacao_urgencia": 1, "confianca": "media",
+            "motivos_intencao": [], "motivos_urgencia": [],
+        })()
+
+    monkeypatch.setattr(main, "triagem_com_llm", _falso)
+    resultado = main.avaliar(caminho)
+    saida = capsys.readouterr().out
+
+    assert resultado["urgencia_alta_total"] == 3
+    assert resultado["urgencia_alta_acertos"] == 1
+    assert resultado["subestimacao_critica"] == 2
+    assert resultado["subestimacao_grave"] == 1
+    assert "Urgência crítica (alta): recall 1/3 (33%) | subestimações=2 (graves=1)" in saida
 
 
 def test_parse_args_avaliar_e_provider():
@@ -173,3 +225,34 @@ def test_execucao_direta_do_arquivo_funciona():
 
     assert resultado.returncode == 0, resultado.stderr
     assert "usage:" in resultado.stdout.lower()
+
+
+def test_main_carrega_env_e_despacha_avaliar(monkeypatch):
+    """Cobre o orquestrador da CLI no caminho `--avaliar`."""
+    vistos = []
+    monkeypatch.setattr(main, "_carregar_env", lambda: vistos.append("env"))
+    monkeypatch.setattr(
+        main, "_parse_args",
+        lambda argv: argparse.Namespace(avaliar="gabarito.json", provider="regras"),
+    )
+    monkeypatch.setattr(
+        main, "avaliar",
+        lambda caminho, provider=None: vistos.append((caminho, provider)),
+    )
+
+    assert main.main(["--avaliar", "gabarito.json"]) == 0
+    assert vistos == ["env", (Path("gabarito.json"), "regras")]
+
+
+def test_main_sem_avaliar_despacha_demonstracao(monkeypatch):
+    """Sem `--avaliar`, a CLI roda a demonstração com o provider informado."""
+    vistos = []
+    monkeypatch.setattr(main, "_carregar_env", lambda: vistos.append("env"))
+    monkeypatch.setattr(
+        main, "_parse_args",
+        lambda argv: argparse.Namespace(avaliar=None, provider="ml_local"),
+    )
+    monkeypatch.setattr(main, "demonstrar", lambda provider=None: vistos.append(provider))
+
+    assert main.main([]) == 0
+    assert vistos == ["env", "ml_local"]

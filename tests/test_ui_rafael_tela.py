@@ -147,6 +147,48 @@ tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
     assert valores[TXT["finops_kpi_savings"]] == "1"
 
 
+def test_rafael_finops_sinaliza_tarifa_desconhecida_em_vez_de_zero(eventos_regras, itens_regras):
+    casos = [
+        (0.0, TXT["finops_cost_unknown"]),
+        (0.00004375, TXT["finops_cost_partial"].format(custo="$0.000044")),
+    ]
+    for custo_usd, esperado in casos:
+        script_sem_tarifa = f"""
+from src.finops import ResumoFinOps
+from src.textos import I18N
+from src.ui_rafael import tela_rafael
+
+resumo = ResumoFinOps(
+    chamadas=2,
+    tokens_entrada=400,
+    tokens_saida=100,
+    custo_usd={custo_usd},
+    chamadas_sem_tarifa=1,
+)
+tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
+"""
+        with ExitStack() as pilha:
+            pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=eventos_regras))
+            pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
+            pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch(
+                    "src.ui_rafael.carregar_config",
+                    return_value={"ativas": list(LEITURAS), "aprovacoes": []},
+                )
+            )
+            at = AppTest.from_string(script_sem_tarifa)
+            at.run(timeout=10)
+
+        assert not at.exception
+        valores = {m.label: m.value for m in at.metric}
+        assert valores[TXT["finops_kpi_cost"]] == esperado
+        assert valores[TXT["finops_kpi_cost"]] != "$0.000000"
+        avisos = [aviso.value for aviso in at.warning]
+        assert TXT["finops_unpriced_warn"].format(n=1) in avisos
+
+
 def test_rafael_drift_curadoria_respeita_rbac_calibrar_ia(eventos_regras, itens_regras):
     script_permitido = """
 from src.textos import I18N

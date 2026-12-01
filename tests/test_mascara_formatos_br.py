@@ -125,3 +125,61 @@ def test_texto_livre_idempotente():
         uma = mascarar_texto_livre("Olá Carlos Souza, CPF 123.456.789-09")
         duas = mascarar_texto_livre(uma)
     assert uma == duas
+
+
+def test_mascara_senha_e_nomes_sem_acento():
+    for frase, segredo in [
+        ("minha senha e Abc@2026", "Abc@2026"),
+        ("minha senha e 123456", "123456"),
+        ("minha senha e azulmarinho", "azulmarinho"),
+        ("a senha provisoria e mudarsenha.", "mudarsenha"),
+        ("minha senha e portal", "portal"),
+        ("minha senha e login", "login"),
+        ("minha senha e acesso", "acesso"),
+        ("Troquei minha senha, a nova senha e portal.", "portal"),
+        ("minha senha e portal não funciona", "portal"),
+        ("minha senha e portal nao funciona", "portal"),
+        ("minha senha e portal caiu desde ontem", "portal"),
+    ]:
+        r = mascarar(frase)
+        assert "SENHA" in r.tipos_encontrados, frase
+        assert "[SENHA]" in r.texto and segredo not in r.texto, (frase, r.texto)
+
+    r_repetida = mascarar("minha senha e senha")
+    assert r_repetida.texto == "minha senha e [SENHA]"
+    assert "SENHA" in r_repetida.tipos_encontrados
+
+    # Frases naturais sem atribuição declarativa não podem virar [SENHA]
+    for frase_comum in [
+        "Esqueci minha senha e preciso resetar",
+        "Preciso trocar senha e login",
+        "Solicito liberar senha e acesso",
+        "Esqueci minha senha do portal e não consigo entrar.",
+        "Troquei minha senha e 2 colegas tambem",
+        "Digitei minha senha e não entrou",
+        "Minha senha e meu login nao funcionam",
+        "A senha e o acesso foram bloqueados",
+    ]:
+        assert "[SENHA]" not in mascarar(frase_comum).texto, frase_comum
+
+    with patch("src.mascara._nomes_por_ner", return_value=([], False)):
+        for texto_marco in ["Olá Marco, preciso de ajuda", "Bom dia, aqui e o Marco."]:
+            r_marco = mascarar(texto_marco)
+            assert "Marco" not in r_marco.texto and "[NOME]" in r_marco.texto, r_marco.texto
+
+    with patch("src.mascara._nomes_por_ner", return_value=([], True)):
+        for texto, nome in [
+            ("Bom dia, aqui e o Carlos.", "Carlos"),
+            ("Meu nome e Maria Clara.", "Maria Clara"),
+            ("Instalar na maquina da Paula.", "Paula"),
+            ("Liberar usuario do Joao.", "Joao"),
+        ]:
+            r = mascarar(texto)
+            assert nome not in r.texto and "[NOME]" in r.texto, (texto, r.texto)
+
+        assinatura = mascarar("Att. Carlos Tecnico de Suporte")
+        assert "Carlos" not in assinatura.texto
+        assert "Tecnico de Suporte" in assinatura.texto
+
+        assert "[NOME]" not in mascarar("Reuniao marcada para Terca em Marco.").texto
+

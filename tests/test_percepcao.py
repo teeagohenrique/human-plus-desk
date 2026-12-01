@@ -90,3 +90,63 @@ def test_guardrail_rejeita_hipotese_com_rotulo():
         update={"hipotese": "Pode ser que uma solução provisória ajude antes da correção."}
     )
     _validar_hipoteses([palpite_limpo])
+
+
+def test_guardrail_rejeita_rotulo_sem_acento_e_reconhece_provisoria_sem_acento():
+    from src.painel import Palpite
+    from src.percepcao import _validar_hipoteses
+    from src.triagem import Motivo
+
+    palpite = Palpite(
+        tipo="padrao",
+        hipotese="Voce esta muito nervoso com o atraso.",
+        evidencias=[Motivo(sinal="chamado", trecho="atraso")],
+        confianca="baixa",
+        pergunta_confirmacao="Faz sentido revisar este atendimento?",
+        leituras=["pressa_prazo"],
+    )
+    with pytest.raises(ValueError, match="rótulo"):
+        _validar_hipoteses([palpite])
+
+    texto = "O sistema travou e preciso ate meio-dia, tem alguma solucao provisoria?"
+    ps = perceber(texto, triar(texto))
+    assert all(p.tipo != "necessidade_nao_dita" for p in ps)
+
+
+def test_leituras_fallback_sem_texto_prioriza_sinais_esperados():
+    from src.percepcao import _leituras
+
+    ordem_prazo = _leituras({"prazo", "bloqueio"}, pelo_historico=False, texto_mascarado="")
+    assert ordem_prazo[0] == "pressa_prazo"
+    assert len(ordem_prazo) == 5
+
+    ordem_confianca = _leituras(
+        {"risco_saida", "recorrencia"}, pelo_historico=True, texto_mascarado=""
+    )
+    assert ordem_confianca[0] == "perda_de_confianca"
+    assert ordem_confianca[1] == "cansaco_repeticao"
+
+
+def test_trechos_da_leitura_retorna_evidencias_unicas_por_tipo():
+    from src.percepcao import trechos_da_leitura
+    from src.triagem import Motivo
+
+    t = triar(CARLOS)
+    ps = perceber(CARLOS, t, HIST)
+
+    trechos_prazo = trechos_da_leitura("pressa_prazo", t, ps)
+    assert trechos_prazo
+    assert all(m.sinal in ("prazo", "bloqueio") for m in trechos_prazo)
+
+    trechos_cansaco = trechos_da_leitura("cansaco_repeticao", t, ps)
+    sinais_cansaco = {m.sinal for m in trechos_cansaco}
+    assert "historico:H1" in sinais_cansaco
+    assert "historico:H2" in sinais_cansaco
+    assert len(trechos_cansaco) == len({(m.sinal, m.trecho) for m in trechos_cansaco})
+
+    assert trechos_da_leitura("inseguranca_solucao", t, ps) == []
+
+    t_duvida = triar("Como faço para alterar a assinatura do meu e-mail no portal?")
+    trechos_duvida = trechos_da_leitura("duvida_de_uso", t_duvida, [])
+    assert trechos_duvida
+    assert all(isinstance(m, Motivo) for m in trechos_duvida)

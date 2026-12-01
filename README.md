@@ -12,7 +12,7 @@ Assistente de service desk em Python e Streamlit para apoiar triagem, percepçã
 
 ### Governança LGPD (`fail-closed`)
 
-A máscara roda offline em `src/mascara.py` e `src/ner_local.py`, combinando regex, heurísticas e NER local (Presidio + spaCy `pt_core_news_sm`) antes de qualquer processamento externo. Se o NER falhar, a trava `fail-closed` bloqueia o envio para a nuvem (`mascara_incompleta`) e mantém a execução em regras locais.
+A máscara roda offline em `src/mascara.py` e `src/ner_local.py`, combinando regex, heurísticas contextuais e NER local (Presidio + spaCy `pt_core_news_sm`) antes de qualquer processamento externo. Em senhas ditas em texto livre com `"e"` sem acento (ex.: `"minha senha e portal"`), a detecção avalia o contexto da cláusula, sem lista global de substantivos excluídos: em atribuição clara (`"minha senha e portal não funciona"`) o valor é mascarado por padrão, e só ficam preservadas frases de ação (`"Digitei minha senha e não entrou"`) ou coordenações (`"Minha senha e meu login não funcionam"`). Se o NER falhar, a trava `fail-closed` bloqueia o envio para a nuvem (`mascara_incompleta`) e mantém a execução em regras locais.
 
 ### Humano no controle (`human-in-the-loop`)
 
@@ -24,21 +24,21 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 ### Roteamento multi-provider (`src/llm.py`)
 
-1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas a custo `US$ 0.00` sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
-2. **Camada local (`regras`):** execução determinística, offline e gratuita por padrão.
+1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas sem custo de API e sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
+2. **Camada local (`regras` e `ml_local`):** execução determinística e offline. `ml_local` atua apenas como *fallback* de intenção quando `regras` retorna `"indefinida"` (sem corrigir erros já cometidos pelas regras nem recalcular urgência), utilizando similaridade de cosseno sobre TF-IDF + subpalavras e `softmax_scores` (escores relativos normalizados com soma `1.0`, não probabilidades calibradas).
 3. **Camadas em nuvem (`gemini` e `bedrock`):** Google Gemini com *pacer* de 4,6 s para a cota gratuita e *backoff* em 429/503; AWS Bedrock via Converse API, com importação tardia de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais. Falhas geram fallback determinístico automático.
 
 ### FinOps, drift (PSI) e curadoria ativa
 
 `src/finops.py`, `src/drift_curadoria.py` e `src/ui_rafael.py` concentram:
 
-- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD e economia por cache ou fallback, protegido por `ver_finops`;
+- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD (com aproximação pré-voo por heurística em `estimar_custo_usd` — sem garantia de limite superior nem equivalência à fatura oficial —, data de referência das tarifas em `DATA_REFERENCIA_TARIFAS` e sinalização de chamadas sem tarifa em `tarifa_conhecida` / `chamadas_sem_tarifa`, exibindo *"Tarifa desconhecida"* ou custo parcial com alerta na interface em vez de `$0`) e economia por cache ou fallback, protegido por `ver_finops`;
 - cálculo estatístico em Python puro do **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e de intervenção na resposta;
 - exportação de dataset de curadoria ativa em `.jsonl`, duplamente mascarado pela trava LGPD (`src/mascara.py`), com exclusão de dados simulados por padrão e acesso protegido por `calibrar_ia`.
 
 ### Engenharia verificada
 
-A suíte atual reúne **366 testes automatizados passando** (`pytest` + `AppTest` + regressões de máscara/NER, RBAC, FinOps e Drift), com tipagem estática verificada por `mypy` (usando `--ignore-missing-imports` para dependências sem stubs), lint com `ruff`, auditoria de dependências com `pip-audit` e CI no GitHub Actions.
+A suíte automatizada cobre domínio, máscara LGPD/NER com e sem acentos, negação local na triagem, espaço vetorial offline (`ml_local`), RBAC, FinOps, Drift (PSI) e fluxos de tela (`AppTest`), acompanhada de verificação estática com `mypy` (`--ignore-missing-imports`), lint com `ruff`, `compileall`, auditoria de dependências com `pip-audit` e CI no GitHub Actions. Os números vigentes de testes, cobertura, commit avaliado e status de CI ficam consolidados em [`docs/status.md`](docs/status.md).
 
 ---
 
@@ -49,7 +49,7 @@ flowchart TD
     A["Recepção do Chamado"] --> B["Máscara LGPD Offline: Regex + NER Local"]
     B -->|NER indisponível| C["Trava Fail-Closed: Somente Regras Locais"]
     B -->|Mascarado| D{"Cache Injetado / Memória?"}
-    D -->|Hit - US$ 0.00| G["Agente 1: Triagem + Evidência Literal"]
+    D -->|Hit - sem custo de API| G["Agente 1: Triagem + Evidência Literal"]
     D -->|Miss| E{"Roteador Multi-Provider (src/llm.py)"}
     E -->|regras| G
     E -->|gemini / bedrock| F["Chamada Nuvem + Telemetria FinOps"]
@@ -76,8 +76,9 @@ human-plus-desk/
 │   ├── seguranca.py           # Matriz de papéis (analista, gerente, admin) e retenção de logs
 │   ├── mascara.py             # Mascaramento LGPD determinístico + integração NER
 │   ├── ner_local.py           # Reconhecimento de entidades nomeadas offline (Presidio + spaCy)
-│   ├── llm.py                 # Roteador Multi-Provider (Regras, Gemini, Bedrock) + Guardrails
-│   ├── finops.py              # Tabela de tarifas por 1M tokens e cálculo de custo em USD
+│   ├── llm.py                 # Roteador Multi-Provider (Regras, ML Local, Gemini, Bedrock) + Guardrails
+│   ├── vetor_local.py         # Espaço vetorial TF-IDF + subpalavras + cosseno + softmax (offline, sem custo de API)
+│   ├── finops.py              # Tarifas de referência por 1M tokens, estimativa pré-voo e cálculo em USD
 │   ├── drift_curadoria.py     # Detector de Drift (PSI) e exportação JSONL mascarada
 │   ├── triagem.py             # Agente 1: Intenção, urgência e trechos literais
 │   ├── percepcao.py           # Agente 2: Hipóteses contextuais e vínculo com Acervo
@@ -101,7 +102,7 @@ human-plus-desk/
 │   ├── fundamentos-visuais.md # Guia curto de reutilização dos tokens visuais
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 366 testes (domínio, LGPD/NER, RBAC, FinOps, Drift e AppTest)
+└── tests/                     # Suíte automatizada (domínio, LGPD/NER, vetor local, RBAC, FinOps, Drift e AppTest)
 ```
 
 ---
@@ -148,36 +149,47 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 ---
 
-## Benchmark de Validação (50 Chamados Sintéticos)
+## Piloto Organizado de Avaliação (89 Chamados: `50 V` + `39 SYN`)
 
-`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Todos os dados são fictícios e os resultados são exploratórios.
+`data/piloto_89_avaliacao.json` (`SHA256: 0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`) consolida **89 chamados sintéticos únicos**, preservando o campo `"origem"` de cada registro:
 
-**Baseline verificado para o motor de regras (50 chamados):**
+* **50 de origem `V`** (`V01–V50`, oriundos de `data/chamados_validacao_independente.json`, rotulados na taxonomia original de 6 rótulos);
+* **39 de origem `SYN`** (`SYN-001` a `SYN-393`, 1 representante canônico limpo por bloco de cenário dos 166 chamados de TI — 127 variações repetidas de molde removidas por critério puramente textual, sem consultar o modelo).
 
-| Métrica | Regras (offline) | Resultado |
-|---|---:|---:|
-| Intenção | 16/50 | 32% |
-| Urgência | 29/50 | 58% |
+O conjunto cobre todas as **10 classes da taxonomia vigente** (`falha_sistema`: 21, `acesso`: 17, `solicitacao`: 14, `duvida`: 10, `reclamacao`: 6, `indefinida`: 5, `rede_conectividade`: 4, `email_comunicacao`: 4, `hardware_perifericos`: 4, `dados_integracao`: 4) e **22 casos de urgência `alta`** (`13 V` + `9 SYN`). Deve ser lido como **piloto organizado de avaliação** congelado (não usar para ajustar regras, protótipos ou *few-shot*), e não como prova estatística definitiva.
 
-`[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras]`
+**Medição reproduzível na mesma execução (`commit 5bbaa37`, taxonomia estrita de 10 rótulos):**
 
-**Medição histórica no lote original (36 chamados — V01–V36):**
+| Subconjunto | `regras` Intenção (F1 macro) | `ml_local` Intenção (F1 macro) | Urgência (ambos) | Recall `alta` (sub / graves) |
+|---|---:|---:|---:|---:|
+| Origem `V` (`50`) | 16/50 — 32,0% (32,6%) | 22/50 — 44,0% (43,3%) | 31/50 — 62,0% | 5/13 — 38,5% (8 / 2) |
+| Origem `SYN` (`39`) | 22/39 — 56,4% (64,5%) | 26/39 — 66,7% (68,9%) | 25/39 — 64,1% | 6/9 — 66,7% (3 / 0) |
+| **Total Piloto (`89`)** | **38/89 — 42,7% (46,4%)** | **48/89 — 53,9% (54,2%)** | **56/89 — 62,9%** | **11/22 — 50,0% (11 / 2)** |
 
-| Métrica | Regras | Gemini (histórico) | Diferença |
-|---|---|---|---|
-| Intenção | 8/36 (22%) | **32/36 (89%)** | +24 acertos |
-| Urgência | 20/36 (56%) | **27/36 (75%)** | +7 acertos |
+A urgência é idêntica nos dois provedores porque `ml_local` (`src/vetor_local.py`) atua **exclusivamente como fallback de intenção quando `regras` retorna `"indefinida"`**, nunca sobrescrevendo regras literais nem recalculando urgência.
 
-`[Fonte: saída histórica de rodar_comparativo.ps1 em V01–V36: "Origem: gemini=36 | regras=0 | fallback=0"]`
+* **Leitura comparativa colapsada em 6 rótulos (sem penalizar `V` pelos 4 rótulos novos de TI):** `regras` `42/89 (47,2%)` e `ml_local` `53/89 (59,6%)` — trata-se de comparação taxonômica justa entre rótulos antigos e novos, não de melhoria do modelo.
+* **Recorte curado complementar (85 casos, removendo 3 casos de contorno ambíguo e separando `SYN-104` para revisão humana):** `ml_local` `45/85 (52,9%)` em intenção, `55/85 (64,7%)` em urgência e `11/22 (50,0%)` no recall de `alta` (confirmando estabilidade sem viés otimista).
+
+```powershell
+python -m src.main --avaliar data/piloto_89_avaliacao.json --provider regras
+python -m src.main --avaliar data/piloto_89_avaliacao.json --provider ml_local
+```
+
+`[Fonte: execução local em 2026-12-01 sobre data/piloto_89_avaliacao.json, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; suíte medida no commit c59a25b via python -m pytest -q --cov=src --cov-report=term → 452 passed, 0 warnings, 95% cobertura]`
+
+O histórico de desenvolvimento nos 166 chamados brutos de TI (*in-sample*, com repetições de molde) e as medições anteriores em `V01–V50` e `V01–V36` ficam registrados em `docs/status.md`.
 
 ---
 
 ## Limites Honestos desta Versão
 
-* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk. Métricas em amostra sintética não substituem validação em produção.
+* **Amostra sintética (dev set exploratório) e escopo de `ml_local`:** os 50 casos de `data/chamados_validacao_independente.json` são fictícios, já foram consultados em diagnósticos e na calibração do limiar de `ml_local` (portanto **não** constituem validação cega independente) e ainda dependem de revisão por especialistas humanos de service desk antes da criação de um futuro lote cego reservado (`V51–V100`, estritamente proibido para ajustes). Além disso, `ml_local` complementa apenas intenções `"indefinida"` nas regras literais (não corrige classificações erradas das regras), e `softmax_scores` gera escores relativos normalizados (soma `1.0`), não probabilidades calibradas. Métricas em amostra sintética não substituem validação em produção.
+* **Compatibilidade Python:** o projeto exige `Python >=3.14` (`pyproject.toml`, `Dockerfile` e CI); ampliar para versões anteriores (`3.12`/`3.13`) requer validar uma matriz de testes e dependências antes de relaxar o requisito.
 * **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36). Ainda não há benchmark em nuvem sobre o lote ampliado de 50 casos, nem para Bedrock.
 * **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada. Antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
 * **Escopo ético:** o sistema analisa apenas sinais textuais, nunca diagnostica nem rotula pessoas. Áudio transcrito permanece em fase futura planejada (`docs/audio-transcricao-futura.md`), sem análise de emoção na voz.
+* **Escopo da negação heurística:** em `src/triagem.py` e `src/vetor_local.py`, a detecção de negação atua em janela local de cláusula (até 40 caracteres, delimitada por pontuação e conjunções adversativas como `mas`/`porém`), cobrindo modificadores e preposições usuais (ex.: `"não é muito urgente"`, `"não é para hoje"`, `"não está fora do ar"`) enquanto preserva falta real de acesso (`"não tem acesso"`) e sintomas afirmados após mudança de cláusula — sem análise sintática profunda de longa distância. No vetor, só a locução negada (e o sujeito neutro acoplado a ela, como em `"o sistema não está lento"`) é removida; sintomas afirmados antes da negação (`"o sistema travou e não está lento"`) e construções `não só`/`não apenas` são preservados.
 * **Máscara por formato, com exageros aceitos:** a máscara prioriza não vazar e não valida dígitos verificadores de CPF/CNPJ. Como consequência, identificadores comuns podem ser mascarados como dados pessoais — decisão aceita pelo dono do projeto no espírito de "prefere mascarar demais a vazar". Casos verificados localmente: `sala 3456-7890 reservada` vira `sala [TELEFONE] reservada`; `Estrada Real 5 km` vira `[ENDERECO] km`; `Chamado 20261129123456` vira `Chamado [CNPJ]`. `[Fonte: saída local de mascarar() em src/mascara.py e testes em tests/test_mascara_formatos_br.py]`
 
 ---

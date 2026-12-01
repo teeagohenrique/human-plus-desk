@@ -91,6 +91,8 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
     with usar_contadores():
         zerar_contadores()
         acertos_i = acertos_u = 0
+        urgencia_alta_total = urgencia_alta_acertos = 0
+        subestimacao_critica = subestimacao_grave = 0
         chamados = carregar(caminho)
         for c in chamados:
             m = mascarar(c["texto"])
@@ -103,6 +105,14 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
             ok_i, ok_u = t.intencao == g["intencao"], t.urgencia == g["urgencia"]
             acertos_i += ok_i
             acertos_u += ok_u
+            if g["urgencia"] == "alta":
+                urgencia_alta_total += 1
+                if t.urgencia == "alta":
+                    urgencia_alta_acertos += 1
+                else:
+                    subestimacao_critica += 1
+                    if t.urgencia == "baixa":
+                        subestimacao_grave += 1
             if not (ok_i and ok_u):
                 print(f'{c["id"]}: previsto {t.intencao}/{t.urgencia} | gabarito {g["intencao"]}/{g["urgencia"]}')
         n = len(chamados)
@@ -112,12 +122,16 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
             print("Origem: gemini=0 | regras=0 | fallback=0")
             print("Fallbacks: nenhum")
             print("Arquivo: (vazio) | Provider: (vazio) | Intenção: 0/0 (0%) | Urgência: 0/0 (0%)")
+            print("Urgência crítica (alta): recall 0/0 (indefinido) | subestimações=0 (graves=0)")
             return {"arquivo": Path(caminho).name, "provider": ativo, "n": 0,
                     "acertos_intencao": 0, "acertos_urgencia": 0,
+                    "urgencia_alta_total": 0, "urgencia_alta_acertos": 0,
+                    "subestimacao_critica": 0, "subestimacao_grave": 0,
                     "origem": origem, "fallback_motivos": motivos}
+    extra_ml = f" | ml_local={origem['ml_local']}" if "ml_local" in origem else ""
     extra_bedrock = f" | bedrock={origem['bedrock']}" if "bedrock" in origem else ""
     print(
-        f"Origem: gemini={origem['gemini']}{extra_bedrock} "
+        f"Origem: gemini={origem['gemini']}{extra_ml}{extra_bedrock} "
         f"| regras={origem['regras']} | fallback={origem['fallback']}"
     )
     detalhes = ", ".join(f"{motivo}={qtd}" for motivo, qtd in motivos.items() if qtd) or "nenhum"
@@ -125,8 +139,22 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
     print(f"Arquivo: {Path(caminho).name} | Provider: {ativo} | "
           f"Intenção: {acertos_i}/{n} ({acertos_i/n:.0%}) | "
           f"Urgência: {acertos_u}/{n} ({acertos_u/n:.0%})")
+    recall_texto = (
+        f"{urgencia_alta_acertos}/{urgencia_alta_total} "
+        f"({urgencia_alta_acertos / urgencia_alta_total:.0%})"
+        if urgencia_alta_total
+        else "0/0 (indefinido)"
+    )
+    print(
+        f"Urgência crítica (alta): recall {recall_texto} | "
+        f"subestimações={subestimacao_critica} (graves={subestimacao_grave})"
+    )
     return {"arquivo": Path(caminho).name, "provider": ativo, "n": n,
             "acertos_intencao": acertos_i, "acertos_urgencia": acertos_u,
+            "urgencia_alta_total": urgencia_alta_total,
+            "urgencia_alta_acertos": urgencia_alta_acertos,
+            "subestimacao_critica": subestimacao_critica,
+            "subestimacao_grave": subestimacao_grave,
             "origem": origem, "fallback_motivos": motivos}
 
 
@@ -142,7 +170,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         default=None,
-        help="Adaptador de IA: regras (padrão), gemini ou bedrock",
+        help="Adaptador de IA: regras (padrão), ml_local, gemini ou bedrock",
     )
     return parser.parse_args(argv)
 

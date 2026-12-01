@@ -196,6 +196,7 @@ def _acumular_finops_sessao(delta: ResumoFinOps) -> ResumoFinOps:
         custo_usd=round(atual.custo_usd + delta.custo_usd, 8),
         hits_cache=atual.hits_cache + delta.hits_cache,
         fallbacks=atual.fallbacks + delta.fallbacks,
+        chamadas_sem_tarifa=atual.chamadas_sem_tarifa + delta.chamadas_sem_tarifa,
     )
     st.session_state["finops_sessao"] = acumulado
     return acumulado

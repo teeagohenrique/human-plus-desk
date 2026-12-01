@@ -99,6 +99,7 @@ I18N: dict[str, dict[str, Any]] = {
             "gemini": "Gemini (API)",
             "bedrock": "AWS Bedrock (API)",
             "regras": "Motor de regras (offline)",
+            "ml_local": "Vetor cosseno (offline)",
             "fallback": "Contingência por regras",
             "cache_semantico": "Cache semântico",
         },
@@ -346,7 +347,7 @@ I18N: dict[str, dict[str, Any]] = {
         ),
         "finops_title": "FinOps — Consumo de tokens e custo estimado",
         "finops_caption": (
-            "Acumulado nesta sessão (regras offline e cache semântico custam US$ 0.00). "
+            "Acumulado nesta sessão (regras offline e cache semântico não geram custo de API). "
             "Valores de referência em dólares por 1 milhão de tokens."
         ),
         "finops_origem_notice": (
@@ -354,6 +355,12 @@ I18N: dict[str, dict[str, Any]] = {
         ),
         "finops_kpi_tokens": "Tokens consumidos",
         "finops_kpi_cost": "Custo estimado (USD)",
+        "finops_cost_unknown": "Tarifa desconhecida",
+        "finops_cost_partial": "{custo} (parcial)",
+        "finops_unpriced_warn": (
+            "{n} chamada(s) usaram modelo sem tarifa cadastrada na tabela de referência; "
+            "o custo real não é US$ 0 e deve ser conferido na fatura do provedor."
+        ),
         "finops_kpi_savings": "Economia (cache / offline)",
         "finops_kpi_calls": "Chamadas registradas",
         "finops_tokens_detail": "Entrada: {entrada} · Saída: {saida}",
@@ -478,6 +485,7 @@ I18N: dict[str, dict[str, Any]] = {
             "gemini": "Gemini (API)",
             "bedrock": "AWS Bedrock (API)",
             "regras": "Rules engine (offline)",
+            "ml_local": "Cosine vector (offline)",
             "fallback": "Rules contingency",
             "cache_semantico": "Semantic cache",
         },
@@ -725,7 +733,7 @@ I18N: dict[str, dict[str, Any]] = {
         ),
         "finops_title": "FinOps — Token usage and estimated cost",
         "finops_caption": (
-            "Accumulated in this session (offline rules and semantic cache cost US$ 0.00). "
+            "Accumulated in this session (offline rules and semantic cache incur no API cost). "
             "Reference rates in USD per 1 million tokens."
         ),
         "finops_origem_notice": (
@@ -733,6 +741,12 @@ I18N: dict[str, dict[str, Any]] = {
         ),
         "finops_kpi_tokens": "Tokens consumed",
         "finops_kpi_cost": "Estimated cost (USD)",
+        "finops_cost_unknown": "Unknown rate",
+        "finops_cost_partial": "{custo} (partial)",
+        "finops_unpriced_warn": (
+            "{n} call(s) used a model without a registered reference rate; "
+            "actual cost is not $0 and must be checked on the provider invoice."
+        ),
         "finops_kpi_savings": "Savings (cache / offline)",
         "finops_kpi_calls": "Logged calls",
         "finops_tokens_detail": "Input: {entrada} · Output: {saida}",

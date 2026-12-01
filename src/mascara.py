@@ -37,11 +37,39 @@ PLACEHOLDER_OMITIDO = "[TEXTO OMITIDO: máscara incompleta]"
 
 # --- Formatos adicionais -----------------------------------------------------
 # Credencial dita em texto livre: "minha senha é X", "senha: X", "password=X".
-_SENHA = re.compile(
+# Com "e" sem acento e valor alfabético, analisa o contexto sintático da cláusula
+# em vez de manter lista global de substantivos excluídos (evita vazar "minha senha e portal").
+_QUALIFICADOR_SENHA = (
+    r"(?:atual|nova|antiga|provis[óo]ria|tempor[áa]ria|inicial|padr[ãa]o|corporativa"
+    r"|de[ \t]+[a-zà-ú0-9_-]{2,15})"
+)
+_SENHA_EXPLICITA = re.compile(
     r"(?i:\b(?:senha|password|pwd|pin)\b)"
-    r"(?P<meio>(?:[ \t]+[a-zà-ú]{3,12}){0,2}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+)"
+    r"(?:[ \t]+[a-zà-ú]{2,12}){0,2}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+"
     r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))"
 )
+_SENHA_SEM_ACENTO = re.compile(
+    r"(?P<det>\b(?i:a|o|minha|meu|sua|seu|nossa|nosso)(?:[ \t]+(?i:nova|atual|antiga))?[ \t]+"
+    r"|(?:^|(?<=[.,;:!?\n]))[ \t]*)"
+    r"(?i:\b(?:senha|password|pwd|pin)\b)"
+    rf"(?:[ \t]+(?i:{_QUALIFICADOR_SENHA}))?[ \t]+(?i:e)[ \t]+"
+    r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))",
+    re.MULTILINE,
+)
+_VERBO_OBJETO_SENHA = re.compile(
+    r"\b(?:esquec\w*|perd\w*|err\w*|bloque\w*|troqu\w*|mud\w*|alter\w*|troc\w*|"
+    r"reset\w*|redefin\w*|recuper\w*|liber\w*|cri\w*|cadastr\w*|solicit\w*|ped\w*|"
+    r"digit\w*|us\w*|test\w*|inform\w*|coloc\w*|pus|botei)\s*$",
+    re.IGNORECASE,
+)
+# Quando a atribuição "minha senha e <valor>" é clara, mascara por padrão; só preserva
+# se <valor> for partícula de coordenação (início de outra oração ou outro substantivo).
+_INICIO_COORDENACAO_SENHA = re.compile(
+    r"^(?:nao|n[ãa]o|nem|precis\w*|quer\w*|gostar\w*|consig\w*|tent\w*|estou|fui|tenho|tive|"
+    r"o|a|os|as|um|uma|meu|minha|meus|minhas|seu|sua|seus|suas|nosso|nossa)$",
+    re.IGNORECASE,
+)
+_TEM_DIGITO_OU_SIMBOLO = re.compile(r"(?:\d|[@#$%&*!_+=~^/-])")
 
 # RG com pontuação (12.345.678-9) vale sozinho; sem pontuação, só com a palavra-chave.
 _RG_FORMATADO = re.compile(r"(?<![\d.])\d{1,2}\.\d{3}\.\d{3}-[\dXx](?!\d)")
@@ -84,8 +112,43 @@ def _luhn_ok(digitos: str) -> bool:
     return soma % 10 == 0
 
 
+def _substituir_valor(m: re.Match[str]) -> str:
+    bruto = m.group(0)
+    ini = m.start("valor") - m.start(0)
+    fim = m.end("valor") - m.start(0)
+    return f"{bruto[:ini]}[SENHA]{bruto[fim:]}"
+
+
 def _mascarar_senhas(texto: str) -> tuple[str, int]:
-    return _SENHA.subn(lambda m: m.group(0).replace(m.group("valor"), "[SENHA]"), texto)
+    total = 0
+
+    def _sub_explicito(m: re.Match[str]) -> str:
+        nonlocal total
+        total += 1
+        return _substituir_valor(m)
+
+    texto = _SENHA_EXPLICITA.sub(_sub_explicito, texto)
+
+    def _sub_sem_acento(m: re.Match[str]) -> str:
+        nonlocal total
+        valor = m.group("valor")
+        depois = texto[m.end() :]
+        if _TEM_DIGITO_OU_SIMBOLO.search(valor):
+            if re.fullmatch(r"\d{1,3}", valor) and re.match(
+                r"^[ \t]+[a-zà-ú]", depois, re.IGNORECASE
+            ):
+                return m.group(0)
+        else:
+            antes = re.split(r"[,.;:!?\n]", texto[max(0, m.start() - 35) : m.start()])[-1]
+            if _VERBO_OBJETO_SENHA.search(antes):
+                return m.group(0)
+            if _INICIO_COORDENACAO_SENHA.fullmatch(valor) and re.match(r"^[ \t]+\S", depois):
+                return m.group(0)
+        total += 1
+        return _substituir_valor(m)
+
+    texto = _SENHA_SEM_ACENTO.sub(_sub_sem_acento, texto)
+    return texto, total
 
 
 def _mascarar_documentos(texto: str) -> tuple[str, int]:
@@ -152,9 +215,9 @@ _NOME_GRUPO = (
 # (?i:...) fica apenas no prefixo para que _NOME_GRUPO continue exigindo inicial maiúscula.
 _PADROES_NOME = [
     re.compile(rf"\b((?:Sr\.?|Sra\.?|Srta\.?|Dr\.?|Dra\.?)\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:aqui\s+é|sou|quem\s+fala\s+é)\s+(?:o|a))\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:meu\s+nome\s+é|me\s+chamo|chamo-me))\s+){_NOME_GRUPO}"),
-    re.compile(rf"\b((?i:(?:para\s+(?:o|a)|máquina\s+(?:do|da)|computador\s+(?:do|da)|usuário\s+(?:do|da)|conta\s+(?:do|da)))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:aqui\s+[ée]|sou|quem\s+fala\s+[ée])\s+(?:o|a))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:meu\s+nome\s+[ée]|me\s+chamo|chamo-me))\s+){_NOME_GRUPO}"),
+    re.compile(rf"\b((?i:(?:para\s+(?:o|a)|m[áa]quina\s+(?:do|da)|computador\s+(?:do|da)|usu[áa]rio\s+(?:do|da)|conta\s+(?:do|da)))\s+){_NOME_GRUPO}"),
     re.compile(rf"\b((?i:(?:atenciosamente|att\.?|obrigad[oa]|abs\.?)),?\s+){_NOME_GRUPO}"),
     # Saudações: "Olá Carlos Souza", "Prezada Ana", "Bom dia Marina".
     re.compile(
@@ -167,8 +230,8 @@ _PADROES_NOME = [
 _NAO_NOMES = {
     "Excel", "Word", "Outlook", "Teams", "Power", "Windows", "Linux", "Mac",
     "Google", "Microsoft", "Oracle", "Salesforce", "ServiceNow", "Zendesk",
-    "Campinas", "Brasil", "Segunda", "Terça", "Quarta", "Quinta", "Sexta",
-    "Sábado", "Domingo", "Janeiro", "Fevereiro", "Março", "Abril", "Maio",
+    "Campinas", "Brasil", "Segunda", "Terça", "Terca", "Quarta", "Quinta", "Sexta",
+    "Sábado", "Sabado", "Domingo", "Janeiro", "Fevereiro", "Março", "Abril", "Maio",
     "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
     "Senhor", "Senhora", "Senhores", "Senhoras", "Equipe", "Time", "Pessoal", "Todos",
 }
@@ -176,9 +239,9 @@ _NAO_NOMES = {
 # Palavras de cargo/área: encerram o nome (ex.: assinatura "Marina Analista de Suporte").
 _PALAVRAS_CARGO = {
     "Analista", "Suporte", "Atendimento", "Atendente", "Gerente", "Coordenador",
-    "Coordenadora", "Diretor", "Diretora", "Técnico", "Técnica", "Supervisor",
-    "Supervisora", "Assistente", "Especialista", "Cliente", "Clientes", "Helpdesk",
-    "Service", "Desk",
+    "Coordenadora", "Diretor", "Diretora", "Técnico", "Tecnico", "Técnica", "Tecnica",
+    "Supervisor", "Supervisora", "Assistente", "Especialista", "Cliente", "Clientes",
+    "Helpdesk", "Service", "Desk",
 }
 _LIGACOES = {"da", "de", "do", "dos", "das"}
 

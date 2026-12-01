@@ -51,6 +51,13 @@ from src.ui_comum import (
 
 LEITURA_PROPRIA = "__propria__"
 VISOES = ("fila", "critica", "finalizados")
+MAX_CACHE_RASCUNHOS = 128
+
+
+def _limitar_cache_rascunhos(cache: dict, limite: int = MAX_CACHE_RASCUNHOS) -> None:
+    """Remove entradas mais antigas (FIFO) para evitar crescimento ilimitado em sessões longas."""
+    while len(cache) > limite:
+        cache.pop(next(iter(cache)))
 
 
 # ---------------------------------------------------------------- estado e callbacks
@@ -680,7 +687,7 @@ def _etapa_acervo(item, estado: dict, txt: dict) -> None:
             }
             for faixa, cenario in zip(topico.tabela_tempo, cenarios)
         ]
-        st.table(linhas_tempo)
+        st.table(linhas_tempo, alt=txt["acervo_sim_title"])
 
         opcoes_idx = list(range(len(topico.tabela_tempo)))
         idx_padrao = st.session_state.get(f"sim_cenario_{item.id}", estado.get("cenario_tempo_idx", 0))
@@ -832,6 +839,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     chave_cache = (item.id, leitura_registro or "", provider or "regras", modelo or "")
     veio_do_cache = chave_cache in cache_rascunhos
     rascunho, origem = rascunho_adaptado(item, leitura_registro, provider, modelo, cache_rascunhos)
+    _limitar_cache_rascunhos(cache_rascunhos)
     texto_sugestao_ia = estado.get("sugestao_acervo") or rascunho.texto
     chave_sugestao = f"sug_ui_{item.id}_{leitura_registro or 'base'}"
     chave_resposta = f"resp_ui_{item.id}"
