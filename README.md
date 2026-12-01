@@ -149,30 +149,41 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 ---
 
-## Conjunto Exploratório de Desenvolvimento (50 Chamados Sintéticos)
+## Conjunto de Desenvolvimento de TI (166 Chamados)
 
-`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Apesar do nome histórico do arquivo, todo o lote `V01–V50` já foi consultado em diagnósticos e na escolha do limiar `LIMIAR_COSSENO_INTENCAO = 0.06` (`src/vetor_local.py`), devendo ser lido como **conjunto exploratório de desenvolvimento (*dev set*)** — não como validação independente cega (*holdout*).
+`chamados_desk_ti_completo.json` (com versões `.csv` e `.xlsx`) reúne 166 chamados adaptados para Service Desk de TI, ordenados pelo sufixo numérico (`SYN-001` a `SYN-398`). É **conjunto de desenvolvimento**: regras e protótipos vetoriais foram ajustados com base nele. Não é *holdout* cego — nenhum número desta seção deve ser lido como generalização. `data/chamados_validacao_independente.json` (`V01–V50`) segue intacto e fora desta medição; a base original `holdout_sintetico_398_chamados.json` também não foi alterada.
 
-**Comparativo offline exploratório (50 chamados — `regras` vs. `ml_local`):**
+**Taxonomia vigente:** 10 rótulos de TI — `falha_sistema`, `acesso`, `reclamacao`, `solicitacao`, `duvida`, `rede_conectividade`, `email_comunicacao`, `hardware_perifericos`, `dados_integracao` e `indefinida`. Para comparar com os gabaritos antigos, `desempenho_sistema` é mapeado para `falha_sistema`, `acesso_autenticacao`/`permissao_acesso` para `acesso` e `solicitacao_servico` para `solicitacao`.
+
+**Medição vigente (166 chamados, 10 rótulos, in-sample):**
 
 | Métrica | `regras` (offline) | `ml_local` (fallback vetorial, offline) |
 |---|---:|---:|
-| Intenção | 16/50 (32%) | **25/50 (50%)** (+9 acertos em `indefinida`, sem custo de API) |
-| Urgência | 31/50 (62%) | 31/50 (62%) |
-| Urgência crítica (`alta` — recall) | 5/13 (38%, subestimações=8, graves=3) | 5/13 (38%, subestimações=8, graves=3) |
+| Intenção — acurácia | 108/166 (65,1%) | **129/166 (77,7%)** |
+| Intenção — precisão macro | 69,7% | 68,1% |
+| Intenção — recall macro | 54,6% | 59,9% |
+| Intenção — F1 macro | 60,6% | 62,7% |
+| Urgência — acurácia | 80/166 (48,2%) | 80/166 (48,2%) |
+| Urgência — precisão macro | 58,5% | 58,5% |
+| Urgência — recall macro | 58,9% | 58,9% |
+| Urgência — F1 macro | 51,4% | 51,4% |
+| Urgência crítica (`alta`) — recall | 30/47 (63,8%) | 30/47 (63,8%) |
 
-Os centroides de `ml_local` são construídos apenas a partir de `data/chamados_simulados.json` (incluindo a região `"indefinida"`) e `data/acervo_simulado.json` (sem ingerir documentos de `V01–V50`), atuando **exclusivamente como fallback quando `regras` retorna `"indefinida"`** — o motor vetorial não corrige eventuais erros de intenção já definidos pelas regras literais nem recalcula urgência, e exige evidência literal positiva não negada no chamado. Por compartilhar `chamados_simulados.json` na construção dos centroides, verificações sobre esses 16 casos valem apenas como **teste de regressão in-sample** (não como métrica de generalização).
+A urgência é igual nos dois provedores porque, conforme `src/vetor_local.py:8-10`, o fallback **nunca recalcula urgência**: ele apenas preenche intenções que `regras` devolveu como `indefinida`, com evidência literal positiva. Subestimações de `alta`: 17, sendo 1 grave (`alta`→`baixa`). As confusões de intenção que mais pesam no `ml_local` são `acesso`→`falha_sistema` (10), `falha_sistema`→`acesso` (6) e `email_comunicacao`→`acesso` (3).
 
-`[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras e --provider ml_local]`
+**Linha de base e delta registrados:** antes do ajuste de vocabulário, a medição nos mesmos 166 chamados era intenção `123/166 (74,1%)`, urgência `56/166 (33,7%)` e recall de `alta` `13/47 (27,7%)`. O ganho foi de **+3,6 p.p.** em intenção, **+14,5 p.p.** em urgência e **+36,1 p.p.** no recall crítico. Um termo candidato (`bloqueado`) foi removido porque transformava o caso `C12` de `baixa` em `media` e quebrava a regressão in-sample; os 433 testes voltaram a passar.
 
-**Medição histórica no lote original (36 chamados — V01–V36):**
+**Integridade dos arquivos consolidados** (gerados em `AppData\Local\Temp\opencode`, sem cópia para `Downloads` nesta rodada):
 
-| Métrica | Regras | Gemini (histórico) | Diferença |
-|---|---|---|---|
-| Intenção | 8/36 (22%) | **32/36 (89%)** | +24 acertos |
-| Urgência | 20/36 (56%) | **27/36 (75%)** | +7 acertos |
+| Arquivo | Bytes | SHA256 |
+|---|---:|---|
+| `chamados_desk_ti_completo.json` | 63.143 | `9D0664606F4DFCFA5D396AC7640F8EFAB55CA7CD157D70E02998072DEB50987A` |
+| `chamados_desk_ti_completo.csv` | 42.259 | `11B41EEFBAFD9C9317437772C721306D356DE771EFCA096283FE473D7D8EB747` |
+| `chamados_desk_ti_completo.xlsx` | 17.640 | `957B2E6DBFAEC9825FDCBC2608F8B43BC081CE1740F0DEBE968454E022D9B26E` |
 
-`[Fonte: saída histórica de rodar_comparativo.ps1 em V01–V36: "Origem: gemini=36 | regras=0 | fallback=0"]`
+`[Fonte: medição local em 2026-12-01 sobre o conjunto consolidado, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; python -m pytest -q --cov=src --cov-report=term → 433 passed, 0 warnings, 92% cobertura]`
+
+As medições antigas de `V01–V50` e `V01–V36` ficam registradas como histórico superado em `docs/status.md`; elas não são mais a referência vigente deste projeto.
 
 ---
 
