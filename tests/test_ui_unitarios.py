@@ -276,3 +276,20 @@ def test_marina_janela_simulada_e_retraducao_respeita_edicao_humana(monkeypatch,
         ui_marina._retraduzir_sugestao_acervo(item, estado, TXT_EN)
     assert estado["sugestao_acervo_lang"] == "EN"
     assert st_falso.session_state[f"sug_ui_{item.id}_base"] == estado["sugestao_acervo"]
+
+
+def test_marina_limita_cache_rascunhos_em_ordem_fifo():
+    cache = {f"k{i}": i for i in range(5)}
+    ui_marina._limitar_cache_rascunhos(cache, limite=3)
+    assert list(cache.keys()) == ["k2", "k3", "k4"]
+
+
+def test_tema_carrega_fontes_por_link_preconnect_sem_at_import():
+    from src import tema_dxc
+
+    with patch.object(tema_dxc.st, "markdown") as mock_md:
+        tema_dxc.render_tema(dark_mode=True)
+        bloco = mock_md.call_args[0][0]
+    assert "@import" not in bloco
+    assert '<link rel="preconnect" href="https://fonts.googleapis.com">' in bloco
+    assert '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter' in bloco
