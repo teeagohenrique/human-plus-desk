@@ -96,3 +96,46 @@ def test_tarifa_conhecida_metadados_e_alerta_em_uso_llm(caplog):
     assert resumo.chamadas_sem_tarifa == 1
     assert "sem tarifa" in caplog.text.lower()
 
+
+def test_provedores_locais_e_fallback_nunca_incrementam_chamadas_sem_tarifa():
+    from src.llm import (
+        gerar_resposta_roteada,
+        obter_resumo_finops,
+        triagem_com_origem,
+        usar_contadores,
+    )
+
+    with usar_contadores():
+        gerar_resposta_roteada(
+            "teste regras",
+            provider="regras",
+            modelo="modelo-inexistente",
+            fallback_offline_fn=lambda p: "ok",
+        )
+        gerar_resposta_roteada(
+            "teste ml_local",
+            provider="ml_local",
+            modelo="modelo-inexistente",
+            fallback_offline_fn=lambda p: "ok",
+        )
+        gerar_resposta_roteada(
+            "teste fallback lgpd",
+            provider="bedrock",
+            modelo="modelo-inexistente",
+            fallback_offline_fn=lambda p: "ok",
+            ner_disponivel=False,
+        )
+        gerar_resposta_roteada(
+            "teste cache",
+            provider="regras",
+            cache_lookup_fn=lambda p: "hit",
+            fallback_offline_fn=lambda p: "ok",
+        )
+        triagem_com_origem("Preciso instalar o Excel", provider="regras", ner_disponivel=True)
+        triagem_com_origem("Preciso instalar o Excel", provider="ml_local", ner_disponivel=True)
+        resumo = obter_resumo_finops()
+
+    assert resumo.chamadas == 4
+    assert resumo.chamadas_sem_tarifa == 0
+    assert resumo.custo_usd == 0.0
+

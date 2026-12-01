@@ -125,9 +125,11 @@ class Triagem(BaseModel):
 
 
 _NEGACAO_DIRETA = re.compile(
-    r"\b(?:nao|nem)\s+(?:e\s+|eh\s+|era\s+|eram\s+|esta\s+|estao\s+|estava\s+|estavam\s+|"
-    r"foi\s+|ficou\s+|parece\s+|tem\s+|tenho\s+|temos\s+|ha\s+|houve\s+|quero\s+|"
-    r"preciso\s+|vou\s+)?$",
+    r"\b(?:nao|nem)\s+"
+    r"(?:(?:e|eh|era|eram|esta|estao|estava|estavam|estou|foi|ficou|parece|"
+    r"tem|tenho|temos|ha|houve|quero|preciso|precisa|vou|vai)\s+)?"
+    r"(?:(?:ser|sair|ficar|estar)\s+)?"
+    r"(?:(?:muito|tao|nada|mais|bem|realmente|mesmo|para|pra|ate|de|com|em)\s+){0,2}$",
     re.IGNORECASE,
 )
 _FALTA_DE_RECURSO = frozenset({"acesso", "senha", "login", "permissao", "retorno"})
@@ -135,8 +137,12 @@ _AUXILIAR_FALTA = re.compile(r"\b(?:nao|nem)\s+(?:tem|tenho|temos|ha)\s+$", re.I
 
 
 def _negado_no_contexto(dobrado: str, inicio: int, termo: str = "") -> bool:
-    """Detecta negação direta na mesma cláusula (preserva 'não tem acesso')."""
-    janela = dobrado[max(0, inicio - 30) : inicio]
+    """Detecta negação em janela local de cláusula (preserva 'não tem acesso').
+
+    Atua por janela de até 40 caracteres delimitada por pontuação e conjunções
+    adversativas (heurística local, sem análise sintática de longa distância).
+    """
+    janela = dobrado[max(0, inicio - 40) : inicio]
     clausula = re.split(r"[,.;:!?]|\b(?:mas|porem|contudo|entretanto)\b", janela)[-1]
     if not _NEGACAO_DIRETA.search(clausula):
         return False

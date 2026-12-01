@@ -145,10 +145,32 @@ def test_avaliar_mantem_semente_vazia_sem_excecao(monkeypatch, capsys, tmp_path)
     resultado = main.avaliar(caminho)
     saida = capsys.readouterr().out
     assert "0/0 (0%)" in saida
+    assert "recall 0/0 (indefinido)" in saida
     assert resultado["n"] == 0
     assert resultado["acertos_intencao"] == 0
     assert resultado["acertos_urgencia"] == 0
     assert resultado["subestimacao_critica"] == 0
+
+
+def test_avaliar_recall_indefinido_quando_nao_ha_casos_urgencia_alta(monkeypatch, capsys, tmp_path):
+    chamados = [
+        {"id": "B1", "texto": "Duvida simples.", "gabarito": {"intencao": "duvida", "urgencia": "baixa"}},
+    ]
+    caminho = tmp_path / "sem_alta.json"
+    caminho.write_text(json.dumps({"chamados": chamados}), encoding="utf-8")
+    triagem = type("T", (), {
+        "intencao": "duvida", "urgencia": "baixa",
+        "pontuacao_urgencia": 0, "confianca": "media",
+        "motivos_intencao": [], "motivos_urgencia": [],
+    })()
+    monkeypatch.setattr(main, "triagem_com_llm", lambda *a, **k: triagem)
+
+    resultado = main.avaliar(caminho)
+    saida = capsys.readouterr().out
+
+    assert resultado["urgencia_alta_total"] == 0
+    assert "recall 0/0 (indefinido)" in saida
+    assert "recall 0/0 (0%)" not in saida
 
 
 def test_avaliar_calcula_recall_e_subestimacao_urgencia_alta(monkeypatch, capsys, tmp_path):

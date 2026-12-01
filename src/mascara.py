@@ -37,23 +37,36 @@ PLACEHOLDER_OMITIDO = "[TEXTO OMITIDO: máscara incompleta]"
 
 # --- Formatos adicionais -----------------------------------------------------
 # Credencial dita em texto livre: "minha senha é X", "senha: X", "password=X".
+# Com "e" sem acento e valor alfabético, analisa o contexto sintático da cláusula
+# em vez de manter lista global de substantivos excluídos (evita vazar "minha senha e portal").
 _QUALIFICADOR_SENHA = (
     r"(?:atual|nova|antiga|provis[óo]ria|tempor[áa]ria|inicial|padr[ãa]o|corporativa"
     r"|de[ \t]+[a-zà-ú0-9_-]{2,15})"
 )
-_NAO_VALOR_SENHA = (
-    r"(?!(?i:(?:precis\w*|quer\w*|gostar\w*|tent\w*|consig\w*|estou|esta|est[áa]"
-    r"|foi|ficou|nao|n[ãa]o|sem|mas|porem|por[ée]m|login|logon|usu[áa]rio|acesso"
-    r"|e-?mail|token|conta|sistema|portal|computador|m[áa]quina|rede|pasta|vpn|erp"
-    r"|crm|chamado|erro|ajuda|favor|como|onde|quando|porque|tambem|tamb[ée]m"
-    r"|agora|hoje|ontem)\b))(?![0-9]{1,3}\b)"
-)
-_SENHA = re.compile(
+_SENHA_EXPLICITA = re.compile(
     r"(?i:\b(?:senha|password|pwd|pin)\b)"
-    rf"(?P<meio>(?:[ \t]+[a-zà-ú]{{3,12}}){{0,2}}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+"
-    rf"|(?:[ \t]+(?i:{_QUALIFICADOR_SENHA}))?[ \t]+(?i:e)[ \t]+{_NAO_VALOR_SENHA})"
+    r"(?:[ \t]+[a-zà-ú]{2,12}){0,2}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+"
     r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))"
 )
+_SENHA_SEM_ACENTO = re.compile(
+    r"(?P<det>\b(?i:a|o|minha|meu|sua|seu|nossa|nosso)(?:[ \t]+(?i:nova|atual|antiga))?[ \t]+"
+    r"|(?:^|(?<=[.,;:!?\n]))[ \t]*)"
+    r"(?i:\b(?:senha|password|pwd|pin)\b)"
+    rf"(?:[ \t]+(?i:{_QUALIFICADOR_SENHA}))?[ \t]+(?i:e)[ \t]+"
+    r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))",
+    re.MULTILINE,
+)
+_VERBO_OBJETO_SENHA = re.compile(
+    r"\b(?:esquec\w*|perd\w*|err\w*|bloque\w*|troqu\w*|mud\w*|alter\w*|troc\w*|"
+    r"reset\w*|redefin\w*|recuper\w*|liber\w*|cri\w*|cadastr\w*|solicit\w*|ped\w*)\s*$",
+    re.IGNORECASE,
+)
+_FIM_PREDICADO_SENHA = re.compile(
+    r"^[.,;!?]*(?:\s*$|[\r\n]|\s+(?:mas|porem|por[ée]m|porque|pois|para|pra|e|so|s[óo]"
+    r"|obrigad\w*|att|atenciosamente)\b)",
+    re.IGNORECASE,
+)
+_TEM_DIGITO_OU_SIMBOLO = re.compile(r"(?:\d|[@#$%&*!_+=~^/-])")
 
 # RG com pontuação (12.345.678-9) vale sozinho; sem pontuação, só com a palavra-chave.
 _RG_FORMATADO = re.compile(r"(?<![\d.])\d{1,2}\.\d{3}\.\d{3}-[\dXx](?!\d)")
@@ -96,8 +109,41 @@ def _luhn_ok(digitos: str) -> bool:
     return soma % 10 == 0
 
 
+def _substituir_valor(m: re.Match[str]) -> str:
+    bruto = m.group(0)
+    ini = m.start("valor") - m.start(0)
+    fim = m.end("valor") - m.start(0)
+    return f"{bruto[:ini]}[SENHA]{bruto[fim:]}"
+
+
 def _mascarar_senhas(texto: str) -> tuple[str, int]:
-    return _SENHA.subn(lambda m: m.group(0).replace(m.group("valor"), "[SENHA]"), texto)
+    total = 0
+
+    def _sub_explicito(m: re.Match[str]) -> str:
+        nonlocal total
+        total += 1
+        return _substituir_valor(m)
+
+    texto = _SENHA_EXPLICITA.sub(_sub_explicito, texto)
+
+    def _sub_sem_acento(m: re.Match[str]) -> str:
+        nonlocal total
+        valor = m.group("valor")
+        depois = texto[m.end() :]
+        if _TEM_DIGITO_OU_SIMBOLO.search(valor):
+            if re.fullmatch(r"\d{1,3}", valor) and re.match(
+                r"^[ \t]+[a-zà-ú]", depois, re.IGNORECASE
+            ):
+                return m.group(0)
+        else:
+            antes = re.split(r"[,.;:!?\n]", texto[max(0, m.start() - 35) : m.start()])[-1]
+            if _VERBO_OBJETO_SENHA.search(antes) or not _FIM_PREDICADO_SENHA.match(depois):
+                return m.group(0)
+        total += 1
+        return _substituir_valor(m)
+
+    texto = _SENHA_SEM_ACENTO.sub(_sub_sem_acento, texto)
+    return texto, total
 
 
 def _mascarar_documentos(texto: str) -> tuple[str, int]:

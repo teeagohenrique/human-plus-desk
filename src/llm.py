@@ -274,7 +274,11 @@ def _registrar_uso_llm(resposta: RespostaLLM) -> None:
         fin["hits_cache"] = int(fin["hits_cache"]) + 1
     if resposta.fallback_acionado:
         fin["fallbacks"] = int(fin["fallbacks"]) + 1
-    elif not resposta.via_cache and not tarifa_conhecida(resposta.modelo):
+    elif (
+        not resposta.via_cache
+        and resposta.provider in PROVIDERS_EXTERNOS
+        and not tarifa_conhecida(resposta.modelo)
+    ):
         fin["chamadas_sem_tarifa"] = int(fin.get("chamadas_sem_tarifa", 0)) + 1
         logger.warning(
             "finops: modelo %r sem tarifa cadastrada; custo USD reportado como 0.0",

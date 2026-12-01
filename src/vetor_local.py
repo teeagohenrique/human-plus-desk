@@ -54,7 +54,7 @@ RADICAIS_SINTOMA_NEGAVEL: tuple[str, ...] = (
     "urgent", "urgenc", "pressa", "prazo", "atras", "demor",
     "absurd", "pessim", "inaceit", "cancel", "desist", "recorr", "novament",
 )
-TERMOS_PRAZO_NEGAVEIS: frozenset[str] = frozenset({"hoje", "amanha"})
+TERMOS_PRAZO_NEGAVEIS: frozenset[str] = frozenset({"hoje", "amanha", "fora"})
 
 # Protótipos textuais apenas de sinais da situação operacional (zero rótulos pessoais).
 PROTOTIPOS_LEITURA: dict[str, str] = {

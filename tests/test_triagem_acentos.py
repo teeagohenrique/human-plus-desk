@@ -93,15 +93,34 @@ def test_entrada_decomposta_nfd_preserva_diacritico_final_no_trecho():
 
 
 def test_negacao_em_urgencia_e_contraste_com_falta_de_acesso():
-    t_urg = triar("Não é urgente, pode ver quando puder")
-    assert t_urg.urgencia == "baixa"
-    assert t_urg.motivos_urgencia == []
+    for frase_nao_urg in [
+        "Não é urgente, pode ver quando puder",
+        "Não é muito urgente, pode ver quando puder",
+        "Isso não é para hoje, pode ficar para a próxima semana",
+    ]:
+        t_urg = triar(frase_nao_urg)
+        assert t_urg.urgencia == "baixa", frase_nao_urg
+        assert t_urg.motivos_urgencia == [], frase_nao_urg
 
-    # Negação de incapacidade ("não consigo trabalhar ainda hoje") continua sendo bloqueio + prazo
+    # Negação de incapacidade ("não consigo trabalhar") e sintomas afirmados seguem válidos
     t_bloq = triar("Não consigo trabalhar ainda hoje por causa do bloqueio")
     assert t_bloq.urgencia == "alta"
+
+    t_fora = triar("O portal está fora do ar desde cedo")
+    assert t_fora.intencao == "falha_sistema"
+    assert [m.trecho for m in t_fora.motivos_intencao] == ["fora do ar"]
+
+    # Mudança de cláusula após conjunção adversativa preserva o sintoma/prazo afirmado
+    t_mas_fora = triar("O sistema não está lento, mas está fora do ar")
+    assert t_mas_fora.intencao == "falha_sistema"
+    assert [m.trecho for m in t_mas_fora.motivos_intencao] == ["fora do ar"]
+
+    t_mas_prazo = triar("Não é para hoje, mas precisa sair até amanhã")
+    assert t_mas_prazo.urgencia == "media"
+    assert [m.trecho for m in t_mas_prazo.motivos_urgencia] == ["até amanhã"]
 
     # Ausência real de acesso ("não tem acesso" / "nao tenho acesso") permanece positiva
     assert triar("O usuário não tem acesso ao ERP").intencao == "acesso"
     assert triar("Nao tenho acesso ao portal").intencao == "acesso"
     assert triar("O sistema não está lento").intencao == "indefinida"
+    assert triar("O sistema não está fora do ar").intencao == "indefinida"

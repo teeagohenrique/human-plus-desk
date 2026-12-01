@@ -140,14 +140,27 @@ def test_negacao_seletiva_contrasta_sintoma_negado_e_incapacidade_real():
     assert t_duvida.urgencia == "baixa"
     assert all(m.trecho.lower() != "lento" for m in t_duvida.motivos_intencao)
 
-    # 2. Sintoma + urgência negados não elevam urgência nem alimentam pressa_prazo
-    texto_nao_urg = "O relatorio nao esta lento e nao e urgente"
+    # 2. Sintoma + urgência negados (incl. modificadores) não elevam urgência nem pressa_prazo
+    texto_nao_urg = "O relatorio nao esta lento e nao e muito urgente e nem e para hoje"
     assert triar(texto_nao_urg).intencao == "indefinida"
     t_nao_urg = triar_vetorial(texto_nao_urg)
     assert t_nao_urg.intencao != "falha_sistema"
     assert t_nao_urg.urgencia == "baixa"
     assert t_nao_urg.motivos_urgencia == []
     assert ranquear_leituras_vetorial(texto_nao_urg).similaridades["pressa_prazo"] == 0.0
+
+    # 2b. "nao esta fora do ar" filtra "fora" e não empurra para falha_sistema
+    texto_nao_fora = "O sistema nao esta fora do ar, onde configuro minha assinatura?"
+    assert triar(texto_nao_fora).intencao == "indefinida"
+    t_nao_fora = triar_vetorial(texto_nao_fora)
+    assert t_nao_fora.intencao == "duvida"
+
+    # 2c. Mudança de cláusula após "mas" preserva falha afirmada na rota vetorial
+    texto_mas_falha = "Nao e muito urgente, mas houve falha no modulo de faturamento"
+    assert triar(texto_mas_falha).intencao == "indefinida"
+    t_mas_falha = triar_vetorial(texto_mas_falha)
+    assert t_mas_falha.intencao == "falha_sistema"
+    assert [m.sinal for m in t_mas_falha.motivos_urgencia] == ["processo_critico"]
 
     # 3. Negação de incapacidade real ("nao consigo acessar") NÃO é descartada
     texto_acesso = "Nao consigo acessar o portal corporativo"

@@ -122,7 +122,7 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
             print("Origem: gemini=0 | regras=0 | fallback=0")
             print("Fallbacks: nenhum")
             print("Arquivo: (vazio) | Provider: (vazio) | Intenção: 0/0 (0%) | Urgência: 0/0 (0%)")
-            print("Urgência crítica (alta): recall 0/0 (0%) | subestimações=0 (graves=0)")
+            print("Urgência crítica (alta): recall 0/0 (indefinido) | subestimações=0 (graves=0)")
             return {"arquivo": Path(caminho).name, "provider": ativo, "n": 0,
                     "acertos_intencao": 0, "acertos_urgencia": 0,
                     "urgencia_alta_total": 0, "urgencia_alta_acertos": 0,
@@ -139,9 +139,14 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
     print(f"Arquivo: {Path(caminho).name} | Provider: {ativo} | "
           f"Intenção: {acertos_i}/{n} ({acertos_i/n:.0%}) | "
           f"Urgência: {acertos_u}/{n} ({acertos_u/n:.0%})")
-    recall_alta = (urgencia_alta_acertos / urgencia_alta_total) if urgencia_alta_total else 0.0
+    recall_texto = (
+        f"{urgencia_alta_acertos}/{urgencia_alta_total} "
+        f"({urgencia_alta_acertos / urgencia_alta_total:.0%})"
+        if urgencia_alta_total
+        else "0/0 (indefinido)"
+    )
     print(
-        f"Urgência crítica (alta): recall {urgencia_alta_acertos}/{urgencia_alta_total} ({recall_alta:.0%}) | "
+        f"Urgência crítica (alta): recall {recall_texto} | "
         f"subestimações={subestimacao_critica} (graves={subestimacao_grave})"
     )
     return {"arquivo": Path(caminho).name, "provider": ativo, "n": n,
