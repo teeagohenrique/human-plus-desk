@@ -403,11 +403,22 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
     """Painel FinOps da sessão: consumo de tokens, custo estimado em USD e tarifas."""
     total_tokens = finops.tokens_entrada + finops.tokens_saida
     economias = finops.hits_cache + finops.fallbacks
+    if finops.chamadas_sem_tarifa > 0:
+        valor_custo = (
+            txt["finops_cost_unknown"]
+            if finops.custo_usd == 0.0
+            else txt["finops_cost_partial"].format(custo=f"${finops.custo_usd:.6f}")
+        )
+    else:
+        valor_custo = f"${finops.custo_usd:.6f}"
+
     with st.expander(txt["finops_title"], expanded=False):
         st.caption(txt["finops_caption"])
         st.caption(txt["finops_origem_notice"])
         st.subheader(txt["rafael_q_finops"])
         st.caption(txt["rafael_finops_ctx"])
+        if finops.chamadas_sem_tarifa > 0:
+            render_estado("aviso", txt["finops_unpriced_warn"].format(n=finops.chamadas_sem_tarifa))
         if exibir_metricas:
             cols = st.columns(4)
             cols[0].metric(
@@ -417,7 +428,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
                     entrada=finops.tokens_entrada, saida=finops.tokens_saida
                 ),
             )
-            cols[1].metric(txt["finops_kpi_cost"], f"${finops.custo_usd:.6f}")
+            cols[1].metric(txt["finops_kpi_cost"], valor_custo)
             cols[2].metric(
                 txt["finops_kpi_savings"],
                 economias,
@@ -429,7 +440,7 @@ def _expander_finops(finops: ResumoFinOps, txt: dict, exibir_metricas: bool = Tr
         else:
             st.caption(
                 f"{txt['finops_kpi_tokens']}: {total_tokens:,} · "
-                f"{txt['finops_kpi_cost']}: ${finops.custo_usd:.6f} · "
+                f"{txt['finops_kpi_cost']}: {valor_custo} · "
                 f"{txt['finops_kpi_calls']}: {finops.chamadas}"
             )
 

@@ -68,7 +68,7 @@ def test_resumo_finops_padrao_imutavel():
     resumo = ResumoFinOps()
     assert resumo.chamadas == 0
     assert resumo.custo_usd == 0.0
-    assert resumo.modelos_sem_tarifa == 0
+    assert resumo.chamadas_sem_tarifa == 0
 
 
 def test_tarifa_conhecida_metadados_e_alerta_em_uso_llm(caplog):
@@ -93,6 +93,6 @@ def test_tarifa_conhecida_metadados_e_alerta_em_uso_llm(caplog):
         resumo = obter_resumo_finops()
 
     assert resumo.chamadas == 1
-    assert resumo.modelos_sem_tarifa == 1
+    assert resumo.chamadas_sem_tarifa == 1
     assert "sem tarifa" in caplog.text.lower()
 

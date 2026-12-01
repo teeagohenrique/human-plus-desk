@@ -90,3 +90,18 @@ def test_entrada_decomposta_nfd_preserva_diacritico_final_no_trecho():
     assert prazos == [unicodedata.normalize("NFD", "até amanhã")]
     ok, invalidos = validar_triagem_trechos(t, texto_nfd)
     assert ok, invalidos
+
+
+def test_negacao_em_urgencia_e_contraste_com_falta_de_acesso():
+    t_urg = triar("Não é urgente, pode ver quando puder")
+    assert t_urg.urgencia == "baixa"
+    assert t_urg.motivos_urgencia == []
+
+    # Negação de incapacidade ("não consigo trabalhar ainda hoje") continua sendo bloqueio + prazo
+    t_bloq = triar("Não consigo trabalhar ainda hoje por causa do bloqueio")
+    assert t_bloq.urgencia == "alta"
+
+    # Ausência real de acesso ("não tem acesso" / "nao tenho acesso") permanece positiva
+    assert triar("O usuário não tem acesso ao ERP").intencao == "acesso"
+    assert triar("Nao tenho acesso ao portal").intencao == "acesso"
+    assert triar("O sistema não está lento").intencao == "indefinida"

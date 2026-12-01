@@ -1,12 +1,13 @@
 """Espaço vetorial local em Python puro (TF-IDF + subpalavras + cosseno + softmax).
 
-Apoia duas decisões mantendo 100% do funcionamento offline e o Escopo Ético
-(analisa apenas sinais textuais da situação de atendimento, nunca rotula pessoas):
+Apoia duas decisões mantendo execução 100% offline (sem custo de API) e o
+Escopo Ético (analisa apenas sinais textuais da situação, nunca rotula pessoas):
 
 1. Ranquear as 5 leituras de `src/percepcao.py` por proximidade vetorial com a
    situação descrita no chamado, calibrável com exemplos validados pela analista.
-2. Classificar a intenção de chamados em que as regras literais de `src/triagem.py`
-   retornam `"indefinida"`, exigindo evidência literal do próprio chamado.
+2. Fallback de intenção quando `src/triagem.py` retorna `"indefinida"`, exigindo
+   evidência literal positiva no próprio chamado; nunca sobrescreve classificações
+   já definidas pelas regras literais nem recalcula urgência.
 """
 from __future__ import annotations
 
@@ -36,14 +37,24 @@ CAMINHO_ACERVO = RAIZ / "data" / "acervo_simulado.json"
 
 LIMIAR_COSSENO_INTENCAO = 0.06
 
-# Conectores funcionais. Nunca remover "nao", "nem" ou "sem" para preservar negação/ausência.
+# Conectores funcionais + advérbios de negação: sintomas negados são filtrados
+# seletivamente antes da expansão de subpalavras, enquanto verbos e substantivos
+# de incapacidade (ex.: "consigo", "acessar") permanecem no vetor; "sem" fica para
+# preservar sinais de ausência ("sem retorno", "sem conseguir").
 STOPWORDS_PT: frozenset[str] = frozenset({
     "o", "a", "os", "as", "um", "uma", "uns", "umas",
     "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas",
     "por", "para", "pra", "com", "que", "se", "ao", "aos", "ou",
     "eu", "meu", "minha", "aqui", "bom", "dia", "boa", "tarde", "noite",
-    "ola", "oi", "e", "eh", "esta", "estao", "isso", "este",
+    "ola", "oi", "e", "eh", "esta", "estao", "isso", "este", "nao", "nem",
 })
+
+RADICAIS_SINTOMA_NEGAVEL: tuple[str, ...] = (
+    "lent", "trav", "caiu", "qued", "erro", "falh", "parad", "bloque",
+    "urgent", "urgenc", "pressa", "prazo", "atras", "demor",
+    "absurd", "pessim", "inaceit", "cancel", "desist", "recorr", "novament",
+)
+TERMOS_PRAZO_NEGAVEIS: frozenset[str] = frozenset({"hoje", "amanha"})
 
 # Protótipos textuais apenas de sinais da situação operacional (zero rótulos pessoais).
 PROTOTIPOS_LEITURA: dict[str, str] = {
@@ -90,15 +101,23 @@ def _subpalavras_de(palavra: str) -> list[str]:
     ]
 
 
+def _sintoma_negado(dobrado: str, inicio: int, palavra: str) -> bool:
+    """Identifica sintoma/urgência negado sem remover expressões de incapacidade real."""
+    alvo = palavra.lower()
+    eh_sintoma = any(r in alvo for r in RADICAIS_SINTOMA_NEGAVEL) or alvo in TERMOS_PRAZO_NEGAVEIS
+    return eh_sintoma and _negado_no_contexto(dobrado, inicio, alvo)
+
+
 def tokenizar_subpalavras(texto: str) -> list[str]:
-    """Normaliza acentos, remove stopwords funcionais e expande com subpalavras."""
+    """Normaliza acentos, filtra sintomas negados e expande com subpalavras."""
     limpo = _MARCADOR_MASCARA.sub(" ", texto)
     dobrado = _sem_acentos(limpo).lower()
-    palavras = [
-        m.group(0)
-        for m in _PALAVRA_DOBRADA.finditer(dobrado)
-        if m.group(0) not in STOPWORDS_PT
-    ]
+    palavras: list[str] = []
+    for m in _PALAVRA_DOBRADA.finditer(dobrado):
+        palavra = m.group(0)
+        if palavra in STOPWORDS_PT or _sintoma_negado(dobrado, m.start(), palavra):
+            continue
+        palavras.append(palavra)
     tokens = list(palavras)
     for palavra in palavras:
         tokens.extend(_subpalavras_de(palavra))
@@ -122,7 +141,11 @@ def similaridade_cosseno(vetor_a: dict[str, float], vetor_b: dict[str, float]) -
 
 
 def softmax_scores(scores: dict[str, float], temperatura: float = 0.15) -> dict[str, float]:
-    """Converte notas brutas em probabilidades que somam 1.0 usando `temperatura`."""
+    """Converte notas brutas em escores relativos normalizados (soma 1.0).
+
+    Produz distribuição relativa entre as classes avaliadas usando `temperatura`;
+    não representa probabilidades estatisticamente calibradas.
+    """
     if temperatura <= 0:
         raise ValueError("temperatura deve ser maior que zero")
     if not scores:
@@ -181,7 +204,7 @@ class _EspacoVetorial:
 
 @dataclass(frozen=True)
 class RankingLeituras:
-    """Resultado completo do ranqueamento vetorial de leituras operacionais."""
+    """Resultado do ranqueamento vetorial de leituras (`probabilidades` = escores relativos)."""
 
     ordem: list[str]
     similaridades: dict[str, float]
@@ -247,7 +270,7 @@ def _espaco_intencoes_padrao() -> _EspacoVetorial:
         for chamado in dados_sim.get("chamados", []):
             intencao = chamado.get("gabarito", {}).get("intencao")
             texto = chamado.get("texto", "")
-            if intencao and texto and intencao != "indefinida":
+            if intencao and texto:
                 docs.setdefault(intencao, []).append(texto)
 
     if CAMINHO_ACERVO.exists():
@@ -260,7 +283,7 @@ def _espaco_intencoes_padrao() -> _EspacoVetorial:
                     " ".join(topico.get("palavras_chave", [])),
                 ])
                 for intencao in topico.get("intencoes", []):
-                    if intencao and intencao != "indefinida":
+                    if intencao:
                         docs.setdefault(intencao, []).append(trecho)
 
     return _EspacoVetorial(docs)
@@ -280,7 +303,7 @@ def _melhor_evidencia_literal(
     melhor_score = 0.0
     for m in _PALAVRA_EVIDENCIA.finditer(dobrado):
         palavra = m.group(0)
-        if palavra in STOPWORDS_PT or _negado_no_contexto(dobrado, m.start()):
+        if palavra in STOPWORDS_PT or _sintoma_negado(dobrado, m.start(), palavra):
             continue
         termos = [palavra, *_subpalavras_de(palavra)]
         contribuicao = sum(
@@ -293,11 +316,12 @@ def _melhor_evidencia_literal(
 
 
 def triar_vetorial(texto_mascarado: str) -> Triagem:
-    """Classifica intenção e urgência combinando `triar()` com fallback vetorial offline.
+    """Fallback vetorial offline de intenção para casos `indefinida` nas regras.
 
-    Quando `triar()` já encontra palavra-chave literal, preserva o resultado exato.
-    Quando retorna `"indefinida"`, consulta o espaço vetorial por similaridade de
-    cosseno e exige um trecho literal positivo não negado no chamado.
+    Quando `triar()` já define uma intenção, preserva o resultado literal exato
+    (não corrige eventuais erros das regras nem recalcula urgência). Quando
+    retorna `"indefinida"`, consulta o espaço vetorial por similaridade de cosseno
+    e exige um trecho literal positivo não negado no chamado.
     """
     base = triar(texto_mascarado)
     if base.intencao != "indefinida":

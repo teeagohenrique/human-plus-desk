@@ -47,7 +47,7 @@ class ResumoFinOps:
     custo_usd: float = 0.0
     hits_cache: int = 0
     fallbacks: int = 0
-    modelos_sem_tarifa: int = 0
+    chamadas_sem_tarifa: int = 0
 
 
 def _normalizar_modelo_tarifa(modelo: str) -> str:

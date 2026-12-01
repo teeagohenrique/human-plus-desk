@@ -37,10 +37,21 @@ PLACEHOLDER_OMITIDO = "[TEXTO OMITIDO: máscara incompleta]"
 
 # --- Formatos adicionais -----------------------------------------------------
 # Credencial dita em texto livre: "minha senha é X", "senha: X", "password=X".
+_QUALIFICADOR_SENHA = (
+    r"(?:atual|nova|antiga|provis[óo]ria|tempor[áa]ria|inicial|padr[ãa]o|corporativa"
+    r"|de[ \t]+[a-zà-ú0-9_-]{2,15})"
+)
+_NAO_VALOR_SENHA = (
+    r"(?!(?i:(?:precis\w*|quer\w*|gostar\w*|tent\w*|consig\w*|estou|esta|est[áa]"
+    r"|foi|ficou|nao|n[ãa]o|sem|mas|porem|por[ée]m|login|logon|usu[áa]rio|acesso"
+    r"|e-?mail|token|conta|sistema|portal|computador|m[áa]quina|rede|pasta|vpn|erp"
+    r"|crm|chamado|erro|ajuda|favor|como|onde|quando|porque|tambem|tamb[ée]m"
+    r"|agora|hoje|ontem)\b))(?![0-9]{1,3}\b)"
+)
 _SENHA = re.compile(
     r"(?i:\b(?:senha|password|pwd|pin)\b)"
-    r"(?P<meio>(?:[ \t]+[a-zà-ú]{3,12}){0,2}[ \t]*"
-    r"(?:(?:(?:é|eh|:|=)[ \t]*)+|e[ \t]+(?=\S*(?:\d|[@#$%&*!_+=~^/-]))))"
+    rf"(?P<meio>(?:[ \t]+[a-zà-ú]{{3,12}}){{0,2}}[ \t]*(?:(?:é|eh|:|=)[ \t]*)+"
+    rf"|(?:[ \t]+(?i:{_QUALIFICADOR_SENHA}))?[ \t]+(?i:e)[ \t]+{_NAO_VALOR_SENHA})"
     r"(?P<valor>[^\s,;]+?)(?=[.,;!?]*(?:\s|$))"
 )
 
@@ -169,7 +180,7 @@ _NAO_NOMES = {
     "Excel", "Word", "Outlook", "Teams", "Power", "Windows", "Linux", "Mac",
     "Google", "Microsoft", "Oracle", "Salesforce", "ServiceNow", "Zendesk",
     "Campinas", "Brasil", "Segunda", "Terça", "Terca", "Quarta", "Quinta", "Sexta",
-    "Sábado", "Sabado", "Domingo", "Janeiro", "Fevereiro", "Março", "Marco", "Abril", "Maio",
+    "Sábado", "Sabado", "Domingo", "Janeiro", "Fevereiro", "Março", "Abril", "Maio",
     "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
     "Senhor", "Senhora", "Senhores", "Senhoras", "Equipe", "Time", "Pessoal", "Todos",
 }

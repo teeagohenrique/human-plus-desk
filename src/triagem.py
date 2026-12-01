@@ -125,16 +125,22 @@ class Triagem(BaseModel):
 
 
 _NEGACAO_DIRETA = re.compile(
-    r"\b(?:nao|nem)\s+(?:esta\s+|estao\s+|estava\s+|estavam\s+|foi\s+|ficou\s+|parece\s+|tem\s+|houve\s+)?$",
+    r"\b(?:nao|nem)\s+(?:e\s+|eh\s+|era\s+|eram\s+|esta\s+|estao\s+|estava\s+|estavam\s+|"
+    r"foi\s+|ficou\s+|parece\s+|tem\s+|tenho\s+|temos\s+|ha\s+|houve\s+|quero\s+|"
+    r"preciso\s+|vou\s+)?$",
     re.IGNORECASE,
 )
+_FALTA_DE_RECURSO = frozenset({"acesso", "senha", "login", "permissao", "retorno"})
+_AUXILIAR_FALTA = re.compile(r"\b(?:nao|nem)\s+(?:tem|tenho|temos|ha)\s+$", re.IGNORECASE)
 
 
-def _negado_no_contexto(dobrado: str, inicio: int) -> bool:
-    """Detecta negação direta imediata na mesma cláusula (ex.: 'não está lento')."""
+def _negado_no_contexto(dobrado: str, inicio: int, termo: str = "") -> bool:
+    """Detecta negação direta na mesma cláusula (preserva 'não tem acesso')."""
     janela = dobrado[max(0, inicio - 30) : inicio]
-    clausula = re.split(r"[,.;:!?]", janela)[-1]
-    return bool(_NEGACAO_DIRETA.search(clausula))
+    clausula = re.split(r"[,.;:!?]|\b(?:mas|porem|contudo|entretanto)\b", janela)[-1]
+    if not _NEGACAO_DIRETA.search(clausula):
+        return False
+    return not (termo.strip().lower() in _FALTA_DE_RECURSO and _AUXILIAR_FALTA.search(clausula))
 
 
 def _achar_palavras(texto: str, palavras: list[str]) -> list[Motivo]:
@@ -154,7 +160,7 @@ def _achar_palavras(texto: str, palavras: list[str]) -> list[Motivo]:
         vistas.add(chave)
         checar_negacao = not chave.startswith("nao ")
         for m in re.finditer(rf"\b{re.escape(chave)}\w*", dobrado, re.IGNORECASE):
-            if checar_negacao and _negado_no_contexto(dobrado, m.start()):
+            if checar_negacao and _negado_no_contexto(dobrado, m.start(), chave):
                 continue
             trecho = _trecho_original(texto, mapa, m.start(), m.end())
             achados.append(Motivo(sinal="palavra_chave", trecho=trecho))
@@ -182,16 +188,20 @@ def triar(texto_mascarado: str) -> Triagem:
         if len(motivos) > len(melhores_motivos):
             melhor, melhores_motivos = intencao, motivos
 
-    # Urgência: soma dos pesos dos sinais encontrados.
+    # Urgência: soma dos pesos dos sinais encontrados, ignorando ocorrências negadas.
     motivos_urg, pontos, recorrente = [], 0, False
     dobrado, mapa = _dobrar_com_mapa(texto_mascarado)
     for sinal, (regex, peso) in SINAIS_URGENCIA.items():
-        m = _regex_sem_acentos(regex).search(dobrado)
-        if m:
+        for m in _regex_sem_acentos(regex).finditer(dobrado):
+            if not m.group(0).lower().startswith(("nao ", "sem ")) and _negado_no_contexto(
+                dobrado, m.start(), m.group(0)
+            ):
+                continue
             trecho = _trecho_original(texto_mascarado, mapa, m.start(), m.end())
             motivos_urg.append(Motivo(sinal=sinal, trecho=trecho))
             pontos += peso
             recorrente = recorrente or sinal == "recorrencia"
+            break
 
     urgencia: Literal["baixa", "media", "alta"] = (
         "alta" if pontos >= LIMIAR_ALTA else "media" if pontos >= LIMIAR_MEDIA else "baixa"

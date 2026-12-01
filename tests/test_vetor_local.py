@@ -107,7 +107,13 @@ def test_triar_vetorial_recupera_casos_indefinidos_nas_regras(texto, intencao_es
     assert ok, invalidos
 
 
-def test_ml_local_preserva_invariante_literal_nos_simulados_e_respeita_negacao():
+def test_ml_local_regressao_in_sample_nos_simulados():
+    """Guarda de regressão in-sample sobre `chamados_simulados.json`.
+
+    Como `chamados_simulados.json` também alimenta os centroides do espaço vetorial,
+    este teste verifica ausência de regressão nos 16 casos de referência — não é
+    métrica de precisão nem evidência de generalização fora da amostra.
+    """
     assert resolver_provider("Vetor cosseno (offline)") == "ml_local"
 
     caminho = Path(__file__).resolve().parent.parent / "data" / "chamados_simulados.json"
@@ -119,10 +125,36 @@ def test_ml_local_preserva_invariante_literal_nos_simulados_e_respeita_negacao()
             m.texto, provider="ml_local", ner_disponivel=m.ner_disponivel
         )
         assert origem == "ml_local"
+        assert t_vec.intencao == c["gabarito"]["intencao"], c["id"]
+        assert t_vec.urgencia == c["gabarito"]["urgencia"], c["id"]
         ok, invalidos = validar_triagem_trechos(t_vec, m.texto)
         assert ok, (c["id"], invalidos)
 
-    # Negação local continua respeitada no modo vetorial
-    t_neg = triar_vetorial("O sistema nao esta lento, mas preciso de ajuda no relatorio")
-    for motivo in t_neg.motivos_intencao:
-        assert motivo.trecho.lower() != "lento"
+
+def test_negacao_seletiva_contrasta_sintoma_negado_e_incapacidade_real():
+    # 1. Sintoma negado ("nao esta lento") não puxa vetor nem motivo para falha_sistema
+    texto_duvida = "O modulo nao esta lento, como configurar o filtro do painel?"
+    assert triar(texto_duvida).intencao == "indefinida"  # garante caminho vetorial
+    t_duvida = triar_vetorial(texto_duvida)
+    assert t_duvida.intencao == "duvida"
+    assert t_duvida.urgencia == "baixa"
+    assert all(m.trecho.lower() != "lento" for m in t_duvida.motivos_intencao)
+
+    # 2. Sintoma + urgência negados não elevam urgência nem alimentam pressa_prazo
+    texto_nao_urg = "O relatorio nao esta lento e nao e urgente"
+    assert triar(texto_nao_urg).intencao == "indefinida"
+    t_nao_urg = triar_vetorial(texto_nao_urg)
+    assert t_nao_urg.intencao != "falha_sistema"
+    assert t_nao_urg.urgencia == "baixa"
+    assert t_nao_urg.motivos_urgencia == []
+    assert ranquear_leituras_vetorial(texto_nao_urg).similaridades["pressa_prazo"] == 0.0
+
+    # 3. Negação de incapacidade real ("nao consigo acessar") NÃO é descartada
+    texto_acesso = "Nao consigo acessar o portal corporativo"
+    assert triar(texto_acesso).intencao == "indefinida"
+    t_acesso = triar_vetorial(texto_acesso)
+    assert t_acesso.intencao == "acesso"
+    assert any(
+        m.sinal == "regiao_vetorial" and m.trecho.lower() == "acessar"
+        for m in t_acesso.motivos_intencao
+    )

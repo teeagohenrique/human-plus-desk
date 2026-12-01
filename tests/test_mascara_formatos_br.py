@@ -128,14 +128,28 @@ def test_texto_livre_idempotente():
 
 
 def test_mascara_senha_e_nomes_sem_acento():
-    for frase in ["minha senha e Abc@2026", "minha senha e 123456"]:
+    for frase in [
+        "minha senha e Abc@2026",
+        "minha senha e 123456",
+        "minha senha e azulmarinho",
+        "a senha provisoria e mudarsenha.",
+    ]:
         r = mascarar(frase)
         assert "SENHA" in r.tipos_encontrados, frase
         assert "[SENHA]" in r.texto, frase
 
-    # "e" conjunção seguida de palavra comum não pode virar [SENHA]
-    for frase_comum in ["Esqueci minha senha e preciso resetar", "Preciso trocar senha e login"]:
+    # "e" conjunção seguida de palavra comum ou quantidade curta não pode virar [SENHA]
+    for frase_comum in [
+        "Esqueci minha senha e preciso resetar",
+        "Preciso trocar senha e login",
+        "Troquei minha senha e 2 colegas tambem",
+    ]:
         assert "[SENHA]" not in mascarar(frase_comum).texto, frase_comum
+
+    with patch("src.mascara._nomes_por_ner", return_value=([], False)):
+        for texto_marco in ["Olá Marco, preciso de ajuda", "Bom dia, aqui e o Marco."]:
+            r_marco = mascarar(texto_marco)
+            assert "Marco" not in r_marco.texto and "[NOME]" in r_marco.texto, r_marco.texto
 
     with patch("src.mascara._nomes_por_ner", return_value=([], True)):
         for texto, nome in [

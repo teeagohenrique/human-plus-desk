@@ -163,7 +163,7 @@ def _finops_inicial() -> dict[str, int | float]:
         "custo_usd": 0.0,
         "hits_cache": 0,
         "fallbacks": 0,
-        "modelos_sem_tarifa": 0,
+        "chamadas_sem_tarifa": 0,
     }
 
 
@@ -260,7 +260,7 @@ def obter_resumo_finops() -> ResumoFinOps:
         custo_usd=round(float(fin["custo_usd"]), 8),
         hits_cache=int(fin["hits_cache"]),
         fallbacks=int(fin["fallbacks"]),
-        modelos_sem_tarifa=int(fin.get("modelos_sem_tarifa", 0)),
+        chamadas_sem_tarifa=int(fin.get("chamadas_sem_tarifa", 0)),
     )
 
 
@@ -275,7 +275,7 @@ def _registrar_uso_llm(resposta: RespostaLLM) -> None:
     if resposta.fallback_acionado:
         fin["fallbacks"] = int(fin["fallbacks"]) + 1
     elif not resposta.via_cache and not tarifa_conhecida(resposta.modelo):
-        fin["modelos_sem_tarifa"] = int(fin.get("modelos_sem_tarifa", 0)) + 1
+        fin["chamadas_sem_tarifa"] = int(fin.get("chamadas_sem_tarifa", 0)) + 1
         logger.warning(
             "finops: modelo %r sem tarifa cadastrada; custo USD reportado como 0.0",
             resposta.modelo,
