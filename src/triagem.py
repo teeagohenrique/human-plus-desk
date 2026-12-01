@@ -44,8 +44,16 @@ def _dobrar_com_mapa(texto: str) -> tuple[str, list[int]]:
 
 
 def _trecho_original(texto: str, mapa: list[int], inicio: int, fim: int) -> str:
-    """Converte o intervalo [inicio, fim) do texto dobrado no trecho do original."""
-    return texto[mapa[inicio]: mapa[fim - 1] + 1]
+    """Converte o intervalo [inicio, fim) do texto dobrado no trecho do original.
+
+    Inclui marcas combinantes ('Mn') após a última letra base para preservar
+    entradas já decompostas em NFD (ex.: 'amanha\\u0303').
+    """
+    pos_inicio = mapa[inicio]
+    pos_fim = mapa[fim - 1] + 1
+    while pos_fim < len(texto) and unicodedata.category(texto[pos_fim]) == "Mn":
+        pos_fim += 1
+    return texto[pos_inicio:pos_fim]
 
 
 _CACHE_REGEX_DOBRADO: dict[re.Pattern, re.Pattern] = {}
@@ -117,7 +125,7 @@ class Triagem(BaseModel):
 
 
 _NEGACAO_DIRETA = re.compile(
-    r"\b(?:nao|nem)\s+(?:esta\s+|estao\s+|ficou\s+|parece\s+|tem\s+|houve\s+)?$",
+    r"\b(?:nao|nem)\s+(?:esta\s+|estao\s+|estava\s+|estavam\s+|foi\s+|ficou\s+|parece\s+|tem\s+|houve\s+)?$",
     re.IGNORECASE,
 )
 

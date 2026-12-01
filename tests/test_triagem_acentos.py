@@ -1,7 +1,10 @@
 """Triagem insensível a acentos: chamados reais costumam ser digitados sem acentuação."""
 
+import unicodedata
+
 import pytest
 
+from src.llm import validar_triagem_trechos
 from src.triagem import triar
 
 COM_ACENTO = (
@@ -68,3 +71,22 @@ def test_negacao_local_evita_falso_positivo_de_falha():
     # "sem acesso" significa ausência de acesso (positivo para acesso), nunca negação
     t4 = triar("Estou sem acesso ao ERP desde cedo")
     assert t4.intencao == "acesso"
+
+    # Negação com "estava" e conjunção adversativa "mas" (com e sem vírgula)
+    assert triar("Antes não estava lento, só tenho uma dúvida").intencao == "duvida"
+    for frase_mas in [
+        "O sistema não está lento, mas travou.",
+        "O sistema não está lento mas travou.",
+    ]:
+        t_mas = triar(frase_mas)
+        assert t_mas.intencao == "falha_sistema"
+        assert [m.trecho for m in t_mas.motivos_intencao] == ["travou"]
+
+
+def test_entrada_decomposta_nfd_preserva_diacritico_final_no_trecho():
+    texto_nfd = unicodedata.normalize("NFD", "Preciso até amanhã")
+    t = triar(texto_nfd)
+    prazos = [m.trecho for m in t.motivos_urgencia if m.sinal == "prazo"]
+    assert prazos == [unicodedata.normalize("NFD", "até amanhã")]
+    ok, invalidos = validar_triagem_trechos(t, texto_nfd)
+    assert ok, invalidos
