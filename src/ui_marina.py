@@ -680,7 +680,7 @@ def _etapa_acervo(item, estado: dict, txt: dict) -> None:
             }
             for faixa, cenario in zip(topico.tabela_tempo, cenarios)
         ]
-        st.table(linhas_tempo)
+        st.table(linhas_tempo, alt=txt["acervo_sim_title"])
 
         opcoes_idx = list(range(len(topico.tabela_tempo)))
         idx_padrao = st.session_state.get(f"sim_cenario_{item.id}", estado.get("cenario_tempo_idx", 0))
