@@ -54,7 +54,7 @@
 
 * **`agente` x `usuario`:** não substituir `"agente": "analista"` pelo username. Os filtros em `src/painel.py:125`, `src/calibracao.py:47` e `src/autonomia.py:82` exigem esse literal. O username fica no campo `usuario` do payload; `Evento` aceita campos extras e o campo não entra em `_CAMPOS_LIVRES`, portanto não é corrompido pela máscara.
 * **Build Docker:** o daemon local está indisponível (`npipe:////./pipe/dockerDesktopLinuxEngine`), então `docker build --check` não roda neste ambiente. O CI constrói a imagem em job próprio (`docker build`, sem publicar); o job `docker` ficou verde no PR 21 e no PR 23. A imagem só deve ser publicada após autorização explícita.
-* **Polimento de dados sinalizado na auditoria:** revisar o encaixe em inglês dos 17 itens de `M01-T01` a `M05-T01` (T01–T04 em M01–M04 e T01 em M05) mais `M05-T03` de `data/acervo_simulado_en.json`; revisar a persona em `C07`/`C13` e a função atribuída a Patrícia Gomes em `C09` de `data/supervisao_simulada.json`.
+* **Polimento de dados concluído:** encaixe gramatical em inglês padronizado nos 18 tópicos (`M01-T01` a `M05-T01` + `M05-T03`) de `data/acervo_simulado_en.json` para `formatar_sugestao_acervo(..., idioma="EN")`; personas de `C07`/`C13` e função de Patrícia Gomes em `C09` alinhadas em `data/supervisao_simulada.json`.
 * **Validação com dados reais:** benchmark Gemini/Bedrock segue bloqueado sem chave real de nuvem; todo o lote `V01–V50` (`chamados_validacao_independente.json`) já foi usado como *dev set* exploratório (diagnósticos e escolha do limiar `0.06` de `ml_local`), portanto um futuro lote cego `V51–V100` revisado por especialista de service desk é necessário como *holdout* real.
 
 ---
