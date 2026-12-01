@@ -121,3 +121,70 @@ def test_ner_indisponivel_nao_apaga_texto(origem):
         ).fetchone()["texto_mascarado"]
     assert PLACEHOLDER_OMITIDO not in texto
     _sem_dados_cruos(texto)
+
+
+def test_mascara_json_preserva_vazio_e_json_invalido():
+    from src.migracao_lgpd import _mascara_json
+
+    assert _mascara_json(None) == (None, False)
+    assert _mascara_json("") == ("", False)
+    assert _mascara_json("{json quebrado") == ("{json quebrado", False)
+
+
+def test_planejar_jsonl_lida_com_ausente_vazio_invalido_e_nao_objeto(tmp_path):
+    from src.migracao_lgpd import Relatorio, _planejar_jsonl
+
+    relatorio = Relatorio()
+    assert _planejar_jsonl(tmp_path / "inexistente.jsonl", relatorio) is None
+
+    caminho = tmp_path / "misto.jsonl"
+    caminho.write_text(
+        "\n"
+        "{linha invalida\n"
+        '["lista", "nao", "objeto"]\n'
+        + json.dumps({"chamado_id": "C01", "texto_final": CHAMADO}, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+
+    resultado = _planejar_jsonl(caminho, relatorio)
+    assert resultado is not None
+    assert relatorio.linhas_jsonl == 1
+    linhas = resultado.splitlines()
+    assert linhas[0] == ""
+    assert linhas[1] == "{linha invalida"
+    assert linhas[2] == '["lista", "nao", "objeto"]'
+    _sem_dados_cruos(linhas[3])
+
+
+def test_cli_main_exibe_dry_run_e_aplicado_com_backups(tmp_path, monkeypatch, capsys):
+    from src import migracao_lgpd
+    from src.migracao_lgpd import Relatorio
+
+    backup_falso = tmp_path / "human_desk.bak.db"
+    chamadas: list[bool] = []
+
+    def _migrar_falso(*, aplicar: bool = False) -> Relatorio:
+        chamadas.append(aplicar)
+        return Relatorio(
+            textos_mascarados=1,
+            respostas_finais=2,
+            detalhes_eventos=3,
+            payloads_eventos=4,
+            linhas_jsonl=5,
+            backups=[backup_falso] if aplicar else [],
+        )
+
+    monkeypatch.setattr(migracao_lgpd, "migrar", _migrar_falso)
+
+    assert migracao_lgpd.main([]) == 0
+    saida_dry = capsys.readouterr().out
+    assert "Modo: DRY-RUN" in saida_dry
+    assert "Total de alterações: 15" in saida_dry
+    assert "Backup:" not in saida_dry
+
+    assert migracao_lgpd.main(["--aplicar"]) == 0
+    saida_aplicado = capsys.readouterr().out
+    assert "Modo: APLICADO" in saida_aplicado
+    assert f"Backup: {backup_falso}" in saida_aplicado
+    assert chamadas == [False, True]

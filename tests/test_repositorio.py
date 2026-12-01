@@ -266,3 +266,187 @@ def test_decisao_sem_texto_preserva_resposta_ja_gravada(db):
     assert atual["status"] == "concluido"
     assert atual["resposta_final"] == "Texto enviado ao cliente."
 
+
+def test_init_db_migra_colunas_legadas_da_tabela_eventos(tmp_path):
+    import sqlite3
+
+    caminho = tmp_path / "legado.db"
+    with closing(sqlite3.connect(caminho)) as conn, conn:
+        conn.executescript(
+            """
+            CREATE TABLE tickets (
+                id TEXT PRIMARY KEY,
+                dataset TEXT NOT NULL,
+                texto_mascarado TEXT NOT NULL,
+                urgencia_sugerida TEXT NOT NULL,
+                pontuacao_sugerida INTEGER NOT NULL,
+                urgencia_confirmada TEXT,
+                pontuacao_analista INTEGER,
+                status TEXT NOT NULL DEFAULT 'pendente',
+                resposta_final TEXT,
+                resolvido_por TEXT,
+                resolvido_em TEXT,
+                criado_em TEXT NOT NULL
+            );
+            CREATE TABLE eventos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chamado_id TEXT NOT NULL,
+                acao TEXT NOT NULL,
+                agente TEXT NOT NULL,
+                criado_em TEXT NOT NULL,
+                detalhes TEXT
+            );
+            """
+        )
+
+    repositorio.init_db(caminho)
+    with closing(repositorio.conectar(caminho)) as conn:
+        colunas = {linha[1] for linha in conn.execute("PRAGMA table_info(eventos)")}
+    assert {"jsonl_exportado", "payload_auditoria"} <= colunas
+
+
+def test_reconciliacao_preenche_resposta_mascarada_e_ignora_entradas_invalidas(
+    tmp_path, monkeypatch
+):
+    caminho = tmp_path / "recon_full.db"
+    repositorio.init_db(caminho)
+    with closing(repositorio.conectar(caminho)) as conn, conn:
+        repositorio._reconciliar_respostas(conn, {"C01"})
+        conn.execute(
+            "UPDATE tickets SET status = 'concluido', resposta_final = NULL WHERE id = 'C01'"
+        )
+
+    monkeypatch.setattr(repositorio, "RAIZ", tmp_path)
+    log = tmp_path / "data" / "painel_log.jsonl"
+    log.parent.mkdir()
+    log.write_text(
+        "\n"
+        '["nao", "objeto"]\n'
+        + json.dumps({
+            "chamado_id": "C01",
+            "texto_final": "Contato de ana@empresa.com resolvido.",
+            "quando": "2026-12-01T10:00:00+00:00",
+        }, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with closing(repositorio.conectar(caminho)) as conn, conn:
+        repositorio._reconciliar_respostas(conn, {"C01"})
+
+    ticket = repositorio.estado(caminho=caminho)["C01"]
+    assert "ana@empresa.com" not in (ticket["resposta_final"] or "")
+    assert "[EMAIL]" in (ticket["resposta_final"] or "")
+    assert ticket["resolvido_por"] == "Marina"
+    assert ticket["resolvido_em"] == "2026-12-01T10:00:00+00:00"
+
+
+def test_erros_de_chamado_inexistente_e_decisao_invalida(db):
+    with pytest.raises(KeyError, match="chamado não encontrado"):
+        repositorio.registrar_urgencia("INEXISTENTE", "alta", "Marina", caminho=db)
+
+    with pytest.raises(ValueError, match="decisão inválida"):
+        repositorio.registrar_decisao("C01", "cancelou", "Texto", "Marina", caminho=db)
+
+    with pytest.raises(KeyError, match="chamado não encontrado"):
+        repositorio.registrar_decisao("INEXISTENTE", "aprovou", "Texto", "Marina", caminho=db)
+
+    with pytest.raises(KeyError, match="chamado não encontrado"):
+        repositorio.reabrir("INEXISTENTE", "Rafael", caminho=db)
+
+
+def test_exportacao_retenta_begin_immediate_busy_e_rejeita_payload_nao_objeto(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    caminho_db = tmp_path / "retry.db"
+    caminho_log = tmp_path / "audit.jsonl"
+    repositorio.init_db(caminho_db)
+
+    with closing(repositorio.conectar(caminho_db)) as conn, conn:
+        conn.execute(
+            "INSERT INTO eventos "
+            "(chamado_id, acao, agente, criado_em, detalhes, jsonl_exportado, payload_auditoria) "
+            "VALUES ('C01', 'decisao', 'Marina', '2026-12-01T10:00:00+00:00', '{}', 0, '[]')"
+        )
+
+    real_conectar = repositorio.conectar
+    falhas_restantes = [1]
+
+    class _ConnProxy:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def execute(self, sql, *args, **kwargs):
+            if sql == "BEGIN IMMEDIATE" and falhas_restantes[0] > 0:
+                falhas_restantes[0] -= 1
+                raise sqlite3.OperationalError("database is busy")
+            return self._inner.execute(sql, *args, **kwargs)
+
+        def __getattr__(self, nome):
+            return getattr(self._inner, nome)
+
+    monkeypatch.setattr(repositorio, "conectar", lambda p=caminho_db: _ConnProxy(real_conectar(p)))
+    monkeypatch.setattr(repositorio.time, "sleep", lambda _: None)
+
+    assert repositorio.exportar_auditoria_pendente(caminho_log, caminho_db) == 0
+    assert falhas_restantes[0] == 0
+    assert repositorio.eventos(caminho_db, "C01")[-1]["jsonl_exportado"] == 0
+
+
+def test_exportacao_faz_rollback_em_erro_inesperado_e_propaga_erro_nao_busy(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    caminho_db = tmp_path / "erro.db"
+    caminho_log = tmp_path / "audit.jsonl"
+    repositorio.init_db(caminho_db)
+
+    class _ConnErroNaoBusy:
+        def execute(self, sql, *args, **kwargs):
+            raise sqlite3.OperationalError("disk I/O error")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(repositorio, "conectar", lambda p=caminho_db: _ConnErroNaoBusy())
+    with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
+        repositorio.exportar_auditoria_pendente(caminho_log, caminho_db)
+
+    rollbacks: list[bool] = []
+
+    class _ConnErroSelect:
+        def execute(self, sql, *args, **kwargs):
+            if sql == "BEGIN IMMEDIATE":
+                return None
+            raise RuntimeError("falha inesperada na leitura")
+
+        def rollback(self):
+            rollbacks.append(True)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(repositorio, "conectar", lambda p=caminho_db: _ConnErroSelect())
+    with pytest.raises(RuntimeError, match="falha inesperada"):
+        repositorio.exportar_auditoria_pendente(caminho_log, caminho_db)
+    assert rollbacks == [True]
+
+
+def test_filtros_por_dataset_em_estado_e_ids_concluidos(db):
+    repositorio.registrar_decisao("C01", "aprovou", "OK", "Marina", caminho=db)
+    repositorio.registrar_decisao("V01", "aprovou", "OK", "Marina", caminho=db)
+
+    fila = repositorio.estado(dataset=repositorio.DATASET_FILA, caminho=db)
+    assert len(fila) == 16
+    assert all(t["dataset"] == repositorio.DATASET_FILA for t in fila.values())
+
+    concluidos_fila = repositorio.ids_concluidos(dataset=repositorio.DATASET_FILA, caminho=db)
+    assert concluidos_fila == {"C01"}
+    concluidos_bench = repositorio.ids_concluidos(
+        dataset=repositorio.DATASET_BENCHMARK, caminho=db
+    )
+    assert concluidos_bench == {"V01"}
+
