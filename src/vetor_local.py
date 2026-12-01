@@ -80,6 +80,28 @@ PROTOTIPOS_LEITURA: dict[str, str] = {
     ),
 }
 
+# Protótipos apenas das quatro intenções de TI que não existem nos arquivos de
+# treino antigos. Assim o fallback pode escolher esses rótulos sem precisar ler
+# o conjunto de desenvolvimento.
+PROTOTIPOS_INTENCAO_TI: dict[str, str] = {
+    "rede_conectividade": (
+        "internet rede cabeada vpn conectividade cabo de porta link caiu "
+        "sem internet acesso remoto"
+    ),
+    "email_comunicacao": (
+        "e-mail email correio eletronico outlook caixa de saida "
+        "mensagens externas servidor de email"
+    ),
+    "hardware_perifericos": (
+        "impressora leitor de codigo de barras teclado tecla nao liga "
+        "folhas em branco paginas em branco"
+    ),
+    "dados_integracao": (
+        "integracao crm erp sincronizacao divergencia saldo estoque "
+        "importacao arquivo de rotina duplicou"
+    ),
+}
+
 _MARCADOR_MASCARA = re.compile(r"\[[^\]]*\]")
 _PALAVRA_DOBRADA = re.compile(r"(?<!\w)[a-z0-9]{2,}(?!\w)")
 _PALAVRA_EVIDENCIA = re.compile(r"(?<!\w)[a-z0-9]{3,}(?!\w)")
@@ -329,6 +351,9 @@ def _espaco_intencoes_padrao() -> _EspacoVetorial:
                 for intencao in topico.get("intencoes", []):
                     if intencao:
                         docs.setdefault(intencao, []).append(trecho)
+
+    for classe, prototipo in PROTOTIPOS_INTENCAO_TI.items():
+        docs.setdefault(classe, []).append(prototipo)
 
     return _EspacoVetorial(docs)
 
