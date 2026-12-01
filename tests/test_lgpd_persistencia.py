@@ -4,6 +4,7 @@ Dados 100% fictícios. O objetivo é provar que nenhum texto cru chega ao
 armazenamento, inclusive quando o NER falha.
 """
 import json
+from contextlib import closing
 from unittest.mock import patch
 
 import pytest
@@ -43,7 +44,7 @@ def _sem_dados_cruos(valor):
 
 
 def _colunas_texto(caminho, tabela, chamado_id):
-    with repositorio.conectar(caminho) as conn:
+    with closing(repositorio.conectar(caminho)) as conn, conn:
         linhas = conn.execute(
             f"SELECT * FROM {tabela} WHERE chamado_id = ?", (chamado_id,)
         ).fetchall()
@@ -90,13 +91,14 @@ def test_reconciliar_respostas_mascara_texto_vindo_do_jsonl(tmp_path, db, monkey
         "quando": "2026-11-29T12:00:00+00:00",
     }, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    with repositorio.conectar(db) as conn:
+    with closing(repositorio.conectar(db)) as conn, conn:
         conn.execute(
             "UPDATE tickets SET status = 'concluido', resposta_final = NULL WHERE id = 'C01'"
         )
     with (
         patch("src.mascara._nomes_por_ner", return_value=([], True)),
-        repositorio.conectar(db) as conn,
+        closing(repositorio.conectar(db)) as conn,
+        conn,
     ):
         repositorio._reconciliar_respostas(conn, {"C01"})
 

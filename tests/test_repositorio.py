@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import pytest
 
@@ -44,14 +45,14 @@ def test_seed_reconcilia_decisoes_anteriores(tmp_path):
 def test_reconciliacao_ignora_linha_jsonl_corrompida(tmp_path, monkeypatch):
     caminho = tmp_path / "recon.db"
     repositorio.init_db(caminho)
-    with repositorio.conectar(caminho) as conn:
+    with closing(repositorio.conectar(caminho)) as conn, conn:
         conn.execute("UPDATE tickets SET status = 'concluido', resposta_final = NULL WHERE id = 'C01'")
 
     monkeypatch.setattr(repositorio, "RAIZ", tmp_path)
     log = tmp_path / "data" / "painel_log.jsonl"
     log.parent.mkdir()
     log.write_text("{linha incompleta\n", encoding="utf-8")
-    with repositorio.conectar(caminho) as conn:
+    with closing(repositorio.conectar(caminho)) as conn, conn:
         repositorio._reconciliar_respostas(conn, {"C01"})
 
     assert repositorio.estado(caminho=caminho)["C01"]["status"] == "concluido"
@@ -91,7 +92,7 @@ def test_decisao_outbox_exporta_jsonl_idempotente(tmp_path):
         payload_auditoria=payload, caminho=caminho_db,
     )
     repositorio.exportar_auditoria_pendente(caminho_log, caminho_db)
-    with repositorio.conectar(caminho_db) as conn:
+    with closing(repositorio.conectar(caminho_db)) as conn, conn:
         conn.execute("UPDATE eventos SET jsonl_exportado = 0 WHERE id = 1")
     repositorio.exportar_auditoria_pendente(caminho_log, caminho_db)
 

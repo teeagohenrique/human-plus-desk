@@ -170,7 +170,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         default=None,
-        help="Adaptador de IA: regras (padrão), gemini ou bedrock",
+        help="Adaptador de IA: regras (padrão), ml_local, gemini ou bedrock",
     )
     return parser.parse_args(argv)
 
