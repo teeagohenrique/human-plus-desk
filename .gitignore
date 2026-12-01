@@ -36,9 +36,10 @@ data/_backup/*.db-shm
 Thumbs.db
 .DS_Store
 
-# Notas de estudo, revisões e roteiros locais (fora do pacote de código)
+# Notas de estudo, revisões, patches de experimento e roteiros locais (fora do pacote de código)
 # Histórico de trabalho local, não publicado
 HANDOFF.md
 _revisoes/
+_patches_antigos/
+*.patch
 *_Roteiro_Apresentacao*
-!2026-11-23_Human_Plus_Desk_Roteiro_Apresentacao.md
