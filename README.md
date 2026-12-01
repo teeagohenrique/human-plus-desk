@@ -176,7 +176,7 @@ python -m src.main --avaliar data/piloto_89_avaliacao.json --provider regras
 python -m src.main --avaliar data/piloto_89_avaliacao.json --provider ml_local
 ```
 
-`[Fonte: execução local em 2026-12-01 sobre data/piloto_89_avaliacao.json, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; python -m pytest -q --cov=src --cov-report=term → 433 passed, 0 warnings, 92% cobertura]`
+`[Fonte: execução local em 2026-12-01 sobre data/piloto_89_avaliacao.json, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; suíte medida no commit c59a25b via python -m pytest -q --cov=src --cov-report=term → 452 passed, 0 warnings, 95% cobertura]`
 
 O histórico de desenvolvimento nos 166 chamados brutos de TI (*in-sample*, com repetições de molde) e as medições anteriores em `V01–V50` e `V01–V36` ficam registrados em `docs/status.md`.
 
