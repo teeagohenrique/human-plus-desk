@@ -52,6 +52,7 @@ from src.redator import (
     validar_rascunho,
 )
 from src.triagem import Triagem, triar
+from src.vetor_local import triar_vetorial
 
 __all__ = [
     "AWS_REGION_PADRAO",
@@ -93,7 +94,7 @@ logger = logging.getLogger(__name__)
 # configuração, permitindo redefini-la via .env sem tocar no código.
 TIMEOUT_S = 30
 
-PROVIDERS = ("regras", "gemini", "bedrock")
+PROVIDERS = ("regras", "ml_local", "gemini", "bedrock")
 PROVIDERS_EXTERNOS = ("gemini", "bedrock")
 PROVIDERS_CASCATA = ("regras", "ml_local", "gemini", "bedrock")
 
@@ -430,10 +431,22 @@ def _triagem_regras_validada(texto_mascarado: str, origem: str) -> tuple[Triagem
     return triagem, origem
 
 
+def _triagem_ml_local_validada(texto_mascarado: str) -> tuple[Triagem, str]:
+    """Triagem híbrida local (regras + vetor cosseno) com `validar_triagem_trechos`."""
+    triagem = triar_vetorial(texto_mascarado)
+    ok, invalidos = validar_triagem_trechos(triagem, texto_mascarado)
+    if not ok:
+        raise ValueError(f"Trechos inválidos na triagem vetorial: {invalidos}")
+    return triagem, "ml_local"
+
+
 _APELIDOS_PROVIDER = {
     "motor de regras (offline)": "regras",
     "regras (offline)": "regras",
     "rule engine (offline)": "regras",
+    "vetor cosseno (offline)": "ml_local",
+    "cosine vector (offline)": "ml_local",
+    "ml local": "ml_local",
     "rules": "regras",
     "gemini (api)": "gemini",
     "aws bedrock": "bedrock",
@@ -1172,6 +1185,8 @@ def triagem_com_origem(
         triagem, origem = _triagem_gemini(texto_mascarado, model=model)
     elif ativo == "bedrock":
         triagem, origem = _triagem_bedrock(texto_mascarado, model=model)
+    elif ativo == "ml_local":
+        triagem, origem = _triagem_ml_local_validada(texto_mascarado)
     else:
         triagem, origem = _triagem_regras_validada(texto_mascarado, "regras")
     _registrar_triagem(origem)

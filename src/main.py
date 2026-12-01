@@ -128,9 +128,10 @@ def avaliar(caminho: Path = DADOS, provider: str | None = None) -> dict:
                     "urgencia_alta_total": 0, "urgencia_alta_acertos": 0,
                     "subestimacao_critica": 0, "subestimacao_grave": 0,
                     "origem": origem, "fallback_motivos": motivos}
+    extra_ml = f" | ml_local={origem['ml_local']}" if "ml_local" in origem else ""
     extra_bedrock = f" | bedrock={origem['bedrock']}" if "bedrock" in origem else ""
     print(
-        f"Origem: gemini={origem['gemini']}{extra_bedrock} "
+        f"Origem: gemini={origem['gemini']}{extra_ml}{extra_bedrock} "
         f"| regras={origem['regras']} | fallback={origem['fallback']}"
     )
     detalhes = ", ".join(f"{motivo}={qtd}" for motivo, qtd in motivos.items() if qtd) or "nenhum"
