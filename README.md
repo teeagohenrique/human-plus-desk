@@ -149,11 +149,11 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 ---
 
-## Benchmark de Validação (50 Chamados Sintéticos)
+## Conjunto Exploratório de Desenvolvimento (50 Chamados Sintéticos)
 
-`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Todos os dados são fictícios e os resultados são exploratórios.
+`data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Apesar do nome histórico do arquivo, todo o lote `V01–V50` já foi consultado em diagnósticos e na escolha do limiar `LIMIAR_COSSENO_INTENCAO = 0.06` (`src/vetor_local.py`), devendo ser lido como **conjunto exploratório de desenvolvimento (*dev set*)** — não como validação independente cega (*holdout*).
 
-**Comparativo offline verificado (50 chamados — `regras` vs. `ml_local`):**
+**Comparativo offline exploratório (50 chamados — `regras` vs. `ml_local`):**
 
 | Métrica | `regras` (offline) | `ml_local` (vetor cosseno, offline) |
 |---|---:|---:|
@@ -161,7 +161,7 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 | Urgência | 29/50 (58%) | 29/50 (58%) |
 | Urgência crítica (`alta` — recall) | 5/13 (38%, subestimações=8, graves=3) | 5/13 (38%, subestimações=8, graves=3) |
 
-O espaço vetorial de `ml_local` é construído apenas com `data/chamados_simulados.json` e `data/acervo_simulado.json` (zero vazamento de `chamados_validacao_independente.json`) e exige evidência literal do chamado para cada intenção classificada.
+Os centroides de `ml_local` são construídos apenas a partir de `data/chamados_simulados.json` e `data/acervo_simulado.json` (sem ingerir documentos de `V01–V50`) e exigem evidência literal do chamado para cada intenção classificada.
 
 `[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras e --provider ml_local]`
 
@@ -178,7 +178,7 @@ O espaço vetorial de `ml_local` é construído apenas com `data/chamados_simula
 
 ## Limites Honestos desta Versão
 
-* **Amostra sintética:** os 50 casos de validação são fictícios e ainda dependem de revisão por especialistas humanos de service desk. Como `V37–V50` já foram usados em diagnóstico, um futuro lote cego reservado (`holdout`) ainda é necessário. Métricas em amostra sintética não substituem validação em produção.
+* **Amostra sintética (dev set exploratório):** os 50 casos de `data/chamados_validacao_independente.json` são fictícios, já foram consultados em diagnósticos e na calibração do limiar de `ml_local` (portanto **não** constituem validação cega independente) e ainda dependem de revisão por especialistas humanos de service desk antes da criação de um futuro lote cego reservado (`holdout`). Métricas em amostra sintética não substituem validação em produção.
 * **Compatibilidade Python:** o projeto exige `Python >=3.14` (`pyproject.toml`, `Dockerfile` e CI); ampliar para versões anteriores (`3.12`/`3.13`) requer validar uma matriz de testes e dependências antes de relaxar o requisito.
 * **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36). Ainda não há benchmark em nuvem sobre o lote ampliado de 50 casos, nem para Bedrock.
 * **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada. Antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
