@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import subprocess
@@ -224,3 +225,34 @@ def test_execucao_direta_do_arquivo_funciona():
 
     assert resultado.returncode == 0, resultado.stderr
     assert "usage:" in resultado.stdout.lower()
+
+
+def test_main_carrega_env_e_despacha_avaliar(monkeypatch):
+    """Cobre o orquestrador da CLI no caminho `--avaliar`."""
+    vistos = []
+    monkeypatch.setattr(main, "_carregar_env", lambda: vistos.append("env"))
+    monkeypatch.setattr(
+        main, "_parse_args",
+        lambda argv: argparse.Namespace(avaliar="gabarito.json", provider="regras"),
+    )
+    monkeypatch.setattr(
+        main, "avaliar",
+        lambda caminho, provider=None: vistos.append((caminho, provider)),
+    )
+
+    assert main.main(["--avaliar", "gabarito.json"]) == 0
+    assert vistos == ["env", (Path("gabarito.json"), "regras")]
+
+
+def test_main_sem_avaliar_despacha_demonstracao(monkeypatch):
+    """Sem `--avaliar`, a CLI roda a demonstração com o provider informado."""
+    vistos = []
+    monkeypatch.setattr(main, "_carregar_env", lambda: vistos.append("env"))
+    monkeypatch.setattr(
+        main, "_parse_args",
+        lambda argv: argparse.Namespace(avaliar=None, provider="ml_local"),
+    )
+    monkeypatch.setattr(main, "demonstrar", lambda provider=None: vistos.append(provider))
+
+    assert main.main([]) == 0
+    assert vistos == ["env", "ml_local"]
