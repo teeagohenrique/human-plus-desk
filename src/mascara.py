@@ -58,12 +58,15 @@ _SENHA_SEM_ACENTO = re.compile(
 )
 _VERBO_OBJETO_SENHA = re.compile(
     r"\b(?:esquec\w*|perd\w*|err\w*|bloque\w*|troqu\w*|mud\w*|alter\w*|troc\w*|"
-    r"reset\w*|redefin\w*|recuper\w*|liber\w*|cri\w*|cadastr\w*|solicit\w*|ped\w*)\s*$",
+    r"reset\w*|redefin\w*|recuper\w*|liber\w*|cri\w*|cadastr\w*|solicit\w*|ped\w*|"
+    r"digit\w*|us\w*|test\w*|inform\w*|coloc\w*|pus|botei)\s*$",
     re.IGNORECASE,
 )
-_FIM_PREDICADO_SENHA = re.compile(
-    r"^[.,;!?]*(?:\s*$|[\r\n]|\s+(?:mas|porem|por[ée]m|porque|pois|para|pra|e|so|s[óo]"
-    r"|obrigad\w*|att|atenciosamente)\b)",
+# Quando a atribuição "minha senha e <valor>" é clara, mascara por padrão; só preserva
+# se <valor> for partícula de coordenação (início de outra oração ou outro substantivo).
+_INICIO_COORDENACAO_SENHA = re.compile(
+    r"^(?:nao|n[ãa]o|nem|precis\w*|quer\w*|gostar\w*|consig\w*|tent\w*|estou|fui|tenho|tive|"
+    r"o|a|os|as|um|uma|meu|minha|meus|minhas|seu|sua|seus|suas|nosso|nossa)$",
     re.IGNORECASE,
 )
 _TEM_DIGITO_OU_SIMBOLO = re.compile(r"(?:\d|[@#$%&*!_+=~^/-])")
@@ -137,7 +140,9 @@ def _mascarar_senhas(texto: str) -> tuple[str, int]:
                 return m.group(0)
         else:
             antes = re.split(r"[,.;:!?\n]", texto[max(0, m.start() - 35) : m.start()])[-1]
-            if _VERBO_OBJETO_SENHA.search(antes) or not _FIM_PREDICADO_SENHA.match(depois):
+            if _VERBO_OBJETO_SENHA.search(antes):
+                return m.group(0)
+            if _INICIO_COORDENACAO_SENHA.fullmatch(valor) and re.match(r"^[ \t]+\S", depois):
                 return m.group(0)
         total += 1
         return _substituir_valor(m)

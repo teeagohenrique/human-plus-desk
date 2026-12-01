@@ -108,16 +108,60 @@ def _sintoma_negado(dobrado: str, inicio: int, palavra: str) -> bool:
     return eh_sintoma and _negado_no_contexto(dobrado, inicio, alvo)
 
 
+_SUJEITOS_NEUTROS_NEG = (
+    r"(?:sistema|portal|modulo|relatorio|painel|aplicativo|app|tela|pagina|"
+    r"chamado|servico|site|ferramenta|ambiente|plataforma)"
+)
+_AUXILIARES_SPAN_NEG = (
+    r"(?:(?:e|eh|era|eram|esta|estao|estava|estavam|estou|foi|ficou|parece|"
+    r"tem|tenho|temos|ha|houve|quero|preciso|precisa|vou|vai)\s+)?"
+    r"(?:(?:ser|sair|ficar|estar)\s+)?"
+    r"(?:(?:muito|tao|nada|mais|bem|realmente|mesmo|para|pra|ate|de|com|em)\s+){0,2}"
+)
+_SPAN_NEGADO_CANDIDATO = re.compile(
+    rf"(?:\b(?:o|a|este|esse|meu|nosso)\s+)?(?:\b{_SUJEITOS_NEUTROS_NEG}\s+)?"
+    rf"\b(?:nao|nem)(?!\s+(?:so|apenas)\b)\s+{_AUXILIARES_SPAN_NEG}(?:fora\s+do\s+ar|[a-z0-9]+)",
+    re.IGNORECASE,
+)
+
+
+def _limpar_spans_negados(dobrado: str) -> str:
+    """Apaga (com espaços, preservando índices) só a locução de sintoma negado.
+
+    Remove o sintoma/prazo negado e o sujeito neutro imediatamente acoplado a ele
+    (ex.: "o sistema nao esta lento"), sem tocar em sintomas afirmados antes da
+    negação ("o sistema travou e nao esta lento") nem em "nao so/apenas".
+    """
+
+    def _sub(m: re.Match[str]) -> str:
+        trecho = m.group(0)
+        m_neg = re.search(r"\b(?:nao|nem)\b", trecho)
+        if not m_neg:
+            return trecho
+        a_partir_da_negacao = trecho[m_neg.start() :]
+        tem_alvo = any(
+            _sintoma_negado(a_partir_da_negacao, w.start(), w.group(0))
+            for w in _PALAVRA_DOBRADA.finditer(a_partir_da_negacao)
+        )
+        return " " * len(trecho) if tem_alvo else trecho
+
+    anterior = None
+    atual = dobrado
+    while atual != anterior:
+        anterior = atual
+        atual = _SPAN_NEGADO_CANDIDATO.sub(_sub, atual)
+    return atual
+
+
 def tokenizar_subpalavras(texto: str) -> list[str]:
-    """Normaliza acentos, filtra sintomas negados e expande com subpalavras."""
+    """Normaliza acentos, remove sintomas negados e expande com subpalavras."""
     limpo = _MARCADOR_MASCARA.sub(" ", texto)
-    dobrado = _sem_acentos(limpo).lower()
-    palavras: list[str] = []
-    for m in _PALAVRA_DOBRADA.finditer(dobrado):
-        palavra = m.group(0)
-        if palavra in STOPWORDS_PT or _sintoma_negado(dobrado, m.start(), palavra):
-            continue
-        palavras.append(palavra)
+    dobrado = _limpar_spans_negados(_sem_acentos(limpo).lower())
+    palavras = [
+        m.group(0)
+        for m in _PALAVRA_DOBRADA.finditer(dobrado)
+        if m.group(0) not in STOPWORDS_PT
+    ]
     tokens = list(palavras)
     for palavra in palavras:
         tokens.extend(_subpalavras_de(palavra))
@@ -297,7 +341,7 @@ def _melhor_evidencia_literal(
     """Localiza a palavra literal não negada que mais contribuiu para o cosseno."""
     sem_marcadores = _mascarar_marcadores_com_espacos(texto_mascarado)
     dobrado_raw, mapa = _dobrar_com_mapa(sem_marcadores)
-    dobrado = dobrado_raw.lower()
+    dobrado = _limpar_spans_negados(dobrado_raw.lower())
 
     melhor_trecho: str | None = None
     melhor_score = 0.0

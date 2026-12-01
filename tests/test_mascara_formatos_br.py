@@ -137,6 +137,9 @@ def test_mascara_senha_e_nomes_sem_acento():
         ("minha senha e login", "login"),
         ("minha senha e acesso", "acesso"),
         ("Troquei minha senha, a nova senha e portal.", "portal"),
+        ("minha senha e portal não funciona", "portal"),
+        ("minha senha e portal nao funciona", "portal"),
+        ("minha senha e portal caiu desde ontem", "portal"),
     ]:
         r = mascarar(frase)
         assert "SENHA" in r.tipos_encontrados, frase
@@ -153,6 +156,9 @@ def test_mascara_senha_e_nomes_sem_acento():
         "Solicito liberar senha e acesso",
         "Esqueci minha senha do portal e não consigo entrar.",
         "Troquei minha senha e 2 colegas tambem",
+        "Digitei minha senha e não entrou",
+        "Minha senha e meu login nao funcionam",
+        "A senha e o acesso foram bloqueados",
     ]:
         assert "[SENHA]" not in mascarar(frase_comum).texto, frase_comum
 

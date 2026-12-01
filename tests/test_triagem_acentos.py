@@ -124,3 +124,12 @@ def test_negacao_em_urgencia_e_contraste_com_falta_de_acesso():
     assert triar("Nao tenho acesso ao portal").intencao == "acesso"
     assert triar("O sistema não está lento").intencao == "indefinida"
     assert triar("O sistema não está fora do ar").intencao == "indefinida"
+
+    # Sintoma afirmado antes da negação e "não só/apenas" não são descartados
+    t_antes = triar("O sistema travou e não está lento")
+    assert t_antes.intencao == "falha_sistema"
+    assert [m.trecho for m in t_antes.motivos_intencao] == ["travou"]
+
+    t_nao_so = triar("Não só está lento como também travou")
+    assert t_nao_so.intencao == "falha_sistema"
+    assert {m.trecho for m in t_nao_so.motivos_intencao} >= {"travou", "lento"}

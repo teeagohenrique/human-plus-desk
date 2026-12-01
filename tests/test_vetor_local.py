@@ -171,3 +171,42 @@ def test_negacao_seletiva_contrasta_sintoma_negado_e_incapacidade_real():
         m.sinal == "regiao_vetorial" and m.trecho.lower() == "acessar"
         for m in t_acesso.motivos_intencao
     )
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "O sistema nao esta fora do ar",
+        "O sistema nao esta lento",
+        "O portal nao esta fora do ar",
+    ],
+)
+def test_frase_negada_isolada_nao_vira_falha_no_vetor(texto):
+    """Sem outra cláusula para 'salvar' o resultado, o vetor sozinho não deve classificar."""
+    assert triar(texto).intencao == "indefinida"
+    t = triar_vetorial(texto)
+    assert t.intencao == "indefinida"
+    assert t.urgencia == "baixa"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "O sistema travou e nao esta lento",
+        "O modulo de faturamento fechou sozinho e nao esta lento",
+        "Nao apenas fechou sozinho no faturamento como sumiu a nota fiscal",
+        "Nao so esta lento como tambem travou",
+    ],
+)
+def test_sintoma_afirmado_antes_da_negacao_ou_em_nao_so_e_preservado(texto):
+    t = triar_vetorial(texto)
+    assert t.intencao == "falha_sistema"
+    assert all(m.trecho.lower() != "lento" or "so" in texto for m in t.motivos_intencao)
+
+
+def test_modulo_fechou_sozinho_exercita_a_rota_vetorial():
+    texto = "O modulo de faturamento fechou sozinho e nao esta lento"
+    assert triar(texto).intencao == "indefinida"
+    t = triar_vetorial(texto)
+    assert t.intencao == "falha_sistema"
+    assert all(m.trecho.lower() != "lento" for m in t.motivos_intencao)

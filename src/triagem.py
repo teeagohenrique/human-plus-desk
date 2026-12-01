@@ -125,7 +125,7 @@ class Triagem(BaseModel):
 
 
 _NEGACAO_DIRETA = re.compile(
-    r"\b(?:nao|nem)\s+"
+    r"\b(?:nao|nem)(?!\s+(?:so|apenas)\b)\s+"
     r"(?:(?:e|eh|era|eram|esta|estao|estava|estavam|estou|foi|ficou|parece|"
     r"tem|tenho|temos|ha|houve|quero|preciso|precisa|vou|vai)\s+)?"
     r"(?:(?:ser|sair|ficar|estar)\s+)?"
