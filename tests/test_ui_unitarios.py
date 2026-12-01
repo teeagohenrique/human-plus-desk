@@ -285,11 +285,19 @@ def test_marina_limita_cache_rascunhos_em_ordem_fifo():
 
 
 def test_tema_carrega_fontes_por_link_preconnect_sem_at_import():
+    from markdown_it import MarkdownIt
+
     from src import tema_dxc
 
-    with patch.object(tema_dxc.st, "markdown") as mock_md:
-        tema_dxc.render_tema(dark_mode=True)
-        bloco = mock_md.call_args[0][0]
-    assert "@import" not in bloco
-    assert '<link rel="preconnect" href="https://fonts.googleapis.com">' in bloco
-    assert '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter' in bloco
+    md = MarkdownIt("commonmark", {"html": True})
+    for modo in (False, True):
+        with patch.object(tema_dxc.st, "markdown") as mock_md:
+            tema_dxc.render_tema(dark_mode=modo)
+            bloco = mock_md.call_args[0][0]
+        assert "@import" not in bloco
+        assert '<link rel="preconnect" href="https://fonts.googleapis.com">' in bloco
+        assert '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter' in bloco
+        renderizado = md.render(bloco)
+        assert "<p>" not in renderizado
+        assert "<pre>" not in renderizado
+        assert "<style>" in renderizado and "</style>" in renderizado

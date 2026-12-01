@@ -15,6 +15,7 @@ Como reutilizar os tokens:
 Nenhuma regra de negócio, persistência ou chamada de modelo vive aqui.
 """
 import html
+import textwrap
 from dataclasses import dataclass
 from typing import Literal
 
@@ -364,12 +365,13 @@ def render_tema(dark_mode: bool = False) -> None:
     btn_dis_bg, btn_dis_fg = t.fundo_desabilitado, t.texto_desabilitado
 
     st.markdown(
-        f"""
+        textwrap.dedent(
+            f"""
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
-        <style>
 
+        <style>
         :root {{
             --hpd-bg-sidebar: {bg_side};
             --hpd-bg-card: {bg_card};
@@ -952,7 +954,8 @@ def render_tema(dark_mode: bool = False) -> None:
             margin-bottom: 32px !important;
         }}
         </style>
-        """,
+        """
+        ).strip(),
         unsafe_allow_html=True,
     )
 
