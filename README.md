@@ -24,15 +24,15 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 ### Roteamento multi-provider (`src/llm.py`)
 
-1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas a custo `US$ 0.00` sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
-2. **Camada local (`regras`):** execução determinística, offline e gratuita por padrão.
+1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas sem custo de API e sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
+2. **Camada local (`regras` e `ml_local`):** execução determinística e offline. `ml_local` atua apenas como *fallback* de intenção quando `regras` retorna `"indefinida"` (sem corrigir erros já cometidos pelas regras nem recalcular urgência), utilizando similaridade de cosseno sobre TF-IDF + subpalavras e `softmax_scores` (escores relativos normalizados com soma `1.0`, não probabilidades calibradas).
 3. **Camadas em nuvem (`gemini` e `bedrock`):** Google Gemini com *pacer* de 4,6 s para a cota gratuita e *backoff* em 429/503; AWS Bedrock via Converse API, com importação tardia de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais. Falhas geram fallback determinístico automático.
 
 ### FinOps, drift (PSI) e curadoria ativa
 
 `src/finops.py`, `src/drift_curadoria.py` e `src/ui_rafael.py` concentram:
 
-- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD (com aproximação pré-voo por heurística em `estimar_custo_usd` — sem garantia de limite superior nem equivalência à fatura oficial —, data de referência das tarifas em `DATA_REFERENCIA_TARIFAS` e sinalização de modelos sem tarifa em `tarifa_conhecida` / `modelos_sem_tarifa`) e economia por cache ou fallback, protegido por `ver_finops`;
+- monitoramento acumulado por sessão de tokens de entrada e saída, custo estimado em USD (com aproximação pré-voo por heurística em `estimar_custo_usd` — sem garantia de limite superior nem equivalência à fatura oficial —, data de referência das tarifas em `DATA_REFERENCIA_TARIFAS` e sinalização de chamadas sem tarifa em `tarifa_conhecida` / `chamadas_sem_tarifa`, exibindo *"Tarifa desconhecida"* ou custo parcial com alerta na interface em vez de `$0`) e economia por cache ou fallback, protegido por `ver_finops`;
 - cálculo estatístico em Python puro do **PSI (*Population Stability Index*)** para intenções e urgências, além das taxas de discordância humano-IA e de intervenção na resposta;
 - exportação de dataset de curadoria ativa em `.jsonl`, duplamente mascarado pela trava LGPD (`src/mascara.py`), com exclusão de dados simulados por padrão e acesso protegido por `calibrar_ia`.
 
@@ -49,7 +49,7 @@ flowchart TD
     A["Recepção do Chamado"] --> B["Máscara LGPD Offline: Regex + NER Local"]
     B -->|NER indisponível| C["Trava Fail-Closed: Somente Regras Locais"]
     B -->|Mascarado| D{"Cache Injetado / Memória?"}
-    D -->|Hit - US$ 0.00| G["Agente 1: Triagem + Evidência Literal"]
+    D -->|Hit - sem custo de API| G["Agente 1: Triagem + Evidência Literal"]
     D -->|Miss| E{"Roteador Multi-Provider (src/llm.py)"}
     E -->|regras| G
     E -->|gemini / bedrock| F["Chamada Nuvem + Telemetria FinOps"]
@@ -77,7 +77,7 @@ human-plus-desk/
 │   ├── mascara.py             # Mascaramento LGPD determinístico + integração NER
 │   ├── ner_local.py           # Reconhecimento de entidades nomeadas offline (Presidio + spaCy)
 │   ├── llm.py                 # Roteador Multi-Provider (Regras, ML Local, Gemini, Bedrock) + Guardrails
-│   ├── vetor_local.py         # Espaço vetorial TF-IDF + subpalavras + cosseno + softmax (offline, US$ 0.00)
+│   ├── vetor_local.py         # Espaço vetorial TF-IDF + subpalavras + cosseno + softmax (offline, sem custo de API)
 │   ├── finops.py              # Tarifas de referência por 1M tokens, estimativa pré-voo e cálculo em USD
 │   ├── drift_curadoria.py     # Detector de Drift (PSI) e exportação JSONL mascarada
 │   ├── triagem.py             # Agente 1: Intenção, urgência e trechos literais
@@ -155,13 +155,13 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 **Comparativo offline exploratório (50 chamados — `regras` vs. `ml_local`):**
 
-| Métrica | `regras` (offline) | `ml_local` (vetor cosseno, offline) |
+| Métrica | `regras` (offline) | `ml_local` (fallback vetorial, offline) |
 |---|---:|---:|
-| Intenção | 16/50 (32%) | **23/50 (46%)** (+7 acertos, US$ 0.00) |
-| Urgência | 29/50 (58%) | 29/50 (58%) |
+| Intenção | 16/50 (32%) | **25/50 (50%)** (+9 acertos em `indefinida`, sem custo de API) |
+| Urgência | 31/50 (62%) | 31/50 (62%) |
 | Urgência crítica (`alta` — recall) | 5/13 (38%, subestimações=8, graves=3) | 5/13 (38%, subestimações=8, graves=3) |
 
-Os centroides de `ml_local` são construídos apenas a partir de `data/chamados_simulados.json` e `data/acervo_simulado.json` (sem ingerir documentos de `V01–V50`) e exigem evidência literal do chamado para cada intenção classificada.
+Os centroides de `ml_local` são construídos apenas a partir de `data/chamados_simulados.json` (incluindo a região `"indefinida"`) e `data/acervo_simulado.json` (sem ingerir documentos de `V01–V50`), atuando **exclusivamente como fallback quando `regras` retorna `"indefinida"`** — o motor vetorial não corrige eventuais erros de intenção já definidos pelas regras literais nem recalcula urgência, e exige evidência literal positiva não negada no chamado. Por compartilhar `chamados_simulados.json` na construção dos centroides, verificações sobre esses 16 casos valem apenas como **teste de regressão in-sample** (não como métrica de generalização).
 
 `[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras e --provider ml_local]`
 
@@ -178,7 +178,7 @@ Os centroides de `ml_local` são construídos apenas a partir de `data/chamados_
 
 ## Limites Honestos desta Versão
 
-* **Amostra sintética (dev set exploratório):** os 50 casos de `data/chamados_validacao_independente.json` são fictícios, já foram consultados em diagnósticos e na calibração do limiar de `ml_local` (portanto **não** constituem validação cega independente) e ainda dependem de revisão por especialistas humanos de service desk antes da criação de um futuro lote cego reservado (`holdout`). Métricas em amostra sintética não substituem validação em produção.
+* **Amostra sintética (dev set exploratório) e escopo de `ml_local`:** os 50 casos de `data/chamados_validacao_independente.json` são fictícios, já foram consultados em diagnósticos e na calibração do limiar de `ml_local` (portanto **não** constituem validação cega independente) e ainda dependem de revisão por especialistas humanos de service desk antes da criação de um futuro lote cego reservado (`V51–V100`, estritamente proibido para ajustes). Além disso, `ml_local` complementa apenas intenções `"indefinida"` nas regras literais (não corrige classificações erradas das regras), e `softmax_scores` gera escores relativos normalizados (soma `1.0`), não probabilidades calibradas. Métricas em amostra sintética não substituem validação em produção.
 * **Compatibilidade Python:** o projeto exige `Python >=3.14` (`pyproject.toml`, `Dockerfile` e CI); ampliar para versões anteriores (`3.12`/`3.13`) requer validar uma matriz de testes e dependências antes de relaxar o requisito.
 * **Comparativo em nuvem:** a medição histórica do Gemini cobre apenas os 36 casos iniciais (V01–V36). Ainda não há benchmark em nuvem sobre o lote ampliado de 50 casos, nem para Bedrock.
 * **Autenticação e armazenamento:** o login local (`src/auth.py`) e o SQLite local (`human_desk.db`) atendem demonstração e homologação controlada. Antes de qualquer dado real, são necessários SSO/autenticação corporativa no servidor, política de retenção auditada e armazenamento criptografado.
