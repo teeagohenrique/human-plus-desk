@@ -1,0 +1,951 @@
+{
+  "aviso": "Piloto organizado de avaliacao (89 chamados: 50 origem V + 39 origem SYN). Congelado exclusivamente para avaliacao (nao usar para ajustar regras, prototipos ou few-shot). Nao constitui prova estatistica definitiva.",
+  "auditoria_exclusoes_syn": {
+    "objetos_brutos_colados": 189,
+    "amostra_preliminar_duplicada_removida": 23,
+    "base_unica_syn": 166,
+    "artefatos_texto_removidos": 2,
+    "blocos_de_cenario_identificados": 39,
+    "mantidos_1_por_bloco": 39,
+    "variacoes_de_molde_descartadas": 127,
+    "conflitos_urgencia_dentro_dos_127_descartados": [
+      "SYN-053",
+      "SYN-093",
+      "SYN-213",
+      "SYN-253",
+      "SYN-333"
+    ],
+    "nota_revisao": "Selecao 100% textual/estrutural (1o representante sem conflito fechamento+unidade em media por dezena), sem consultar previsoes de regras ou ml_local."
+  },
+  "chamados": [
+    {
+      "id": "V01",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Oi, o módulo fiscal congelou na hora de transmitir a guia e o vencimento do imposto é hoje às 16h. Já é a segunda vez nesta semana.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V02",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Troquei de celular e o código do autenticador não chega mais, não entro no sistema corporativo desde cedo.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V03",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Pessoal, onde eu vejo o extrato de férias pelo aplicativo? Procurei no menu e não achei.",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V04",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Nossa filial inteira em Campinas ficou fora do ar depois da atualização da manhã, ninguém consegue emitir pedido.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V05",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Quando possível, gostaria de pedir uma licença do Power BI para o estagiário novo da controladoria.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V06",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Abri dois chamados semana passada sobre a lentidão do CRM, fecharam sem resolver e continuamos perdendo cadastro.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V07",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Bom dia, meu CPF é 321.654.987-00 e meu e-mail lucas.mendes@exemplo.com. Preciso de permissão na pasta de contratos para a reunião das 14h.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V08",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O portal do fornecedor está retornando tela branca para todo o time de compras e temos pregão agora às 11h.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V09",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Se continuar desse jeito vamos rever o contrato na renovação. Toda sexta o atendimento some quando precisamos.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V10",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Tem algum manual ensinando a cadastrar centro de custo? Quero evitar fazer errado.",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V11",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Precisamos criar um e-mail institucional para a nova coordenadora que entra na segunda-feira.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V12",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Meu notebook às vezes demora um pouco para ligar de manhã, mas depois funciona normal.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V13",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Não consigo logar no VPN de casa; aparece credencial expirada. Meu contato é (21) 99123-4567.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V14",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O fechamento contábil parou porque o servidor de banco de dados caiu e a diretoria cobra o balanço até as 18h.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V15",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Gostaria de solicitar um monitor extra para minha estação de trabalho, sem urgência.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V16",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Só passando para confirmar que a configuração de ontem resolveu tudo por aqui, valeu!",
+      "gabarito": {
+        "intencao": "indefinida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V17",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Três caminhões estão parados na portaria porque o sistema de expedição não gera o manifesto de carga e a janela de entrega vence às 13h.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V18",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Oi, aqui é o Renato. Meu crachá digital não está abrindo a catraca nem o sistema de ponto desde que voltei de férias.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V19",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Qual é a diferença entre o perfil de aprovador e o de visualizador no painel de compras?",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V20",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Precisamos provisionar três notebooks com pacote Office até quinta-feira para os analistas que entram no projeto de auditoria.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V21",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "É a terceira vez este mês que encerram meu ticket sem me ligar. A qualidade do suporte caiu demais e vou escalar para a gerência.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V22",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O gateway de pagamento parou de aprovar transações com cartão no e-commerce inteiro agora de manhã, estamos perdendo vendas a cada minuto.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V23",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Bom dia, podem resetar a autenticação em dois fatores para a Fernanda? O telefone dela é (31) 98811-2233 e ela precisa entrar na apresentação das 15h.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V24",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Alguém sabe me dizer se é possível anexar planilhas maiores que 10 MB no formulário de reembolso?",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V25",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Gostaria de pedir a criação de uma caixa postal compartilhada para o time de logística, pode ser na semana que vem sem pressa.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V26",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Estou muito insatisfeito com o atendimento de ontem: fiquei esperando retorno o dia todo e ninguém deu uma posição sobre o caso da filial, CNPJ 45.678.901/0001-23.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V27",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O aplicativo de vendas fecha sozinho quando abro o catálogo de fotos no celular, mas pelo navegador consigo usar normalmente.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V28",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Minha conta no ambiente de homologação perdeu permissão de leitura nas tabelas de estoque; preciso testar uma correção ainda hoje.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V29",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Olá, apenas avisando que a sala de reunião 4 já está liberada para a manutenção preventiva que vocês agendaram.",
+      "gabarito": {
+        "intencao": "indefinida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V30",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Todo o setor de atendimento ao cliente ficou sem telefonia VoIP e as ligações dos clientes estão caindo na hora.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V31",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Vocês conseguem me orientar sobre como configurar a assinatura padrão no Outlook novo?",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V32",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Solicito a inclusão do usuário marcos.lima@empresa.com no grupo de distribuição do comitê financeiro, sem urgência.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V33",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Pela quarta semana seguida o relatório semanal chega vazio e o suporte só manda resposta pronta dizendo que está normal. Assim fica inviável manter o serviço.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V34",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Não consigo abrir a pasta de projetos da engenharia; aparece mensagem de acesso negado, mas não é urgente porque só vou usar na sexta.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V35",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Boa tarde! Muito obrigado pela rapidez no ajuste de ontem, a equipe conseguiu entregar tudo no prazo.",
+      "gabarito": {
+        "intencao": "indefinida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V36",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Precisamos habilitar a integração do ERP com o banco antes das 17h de hoje, senão o lote de pagamentos de fornecedores não será processado.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V37",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O sistema de pedidos caiu para todo o setor e ninguém consegue registrar vendas. Precisamos de retorno urgente, a operação está parada.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V38",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Não estou conseguindo entrar no portal; acho que esqueci a senha. Podem me orientar quando possível?",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V39",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Já abri chamados duas vezes sobre os relatórios que somem e ninguém resolveu. Se isso continuar, vou levar o caso à gerência.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V40",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Podem instalar o leitor de PDF no computador da sala de treinamento? Vamos usar na próxima semana.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V41",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Na tela de consulta, como faço para baixar os resultados em planilha?",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V42",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Recebi a atualização do chamado. Obrigado pelo retorno!",
+      "gabarito": {
+        "intencao": "indefinida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V43",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O sistema de estoque fica lento quase toda tarde. Ainda dá para trabalhar, mas a conferência está demorando bem mais que o normal.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "V44",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O acesso ao sistema de folha foi bloqueado para a equipe toda e precisamos fechar a folha ainda hoje. Conseguem liberar imediatamente?",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V45",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Solicito a liberação de acesso ao painel de indicadores para a pessoa que vai assumir essa rotina a partir deste mês.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V46",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "A nova tela ficou bem menos prática do que a anterior. Não tenho mais nada a acrescentar por enquanto.",
+      "gabarito": {
+        "intencao": "reclamacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V47",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Quando atualizo o cadastro, as alterações ficam salvas automaticamente ou preciso confirmar em algum lugar?",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V48",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "O computador que controla a impressora de etiquetas não liga e a linha de expedição está parada. Precisamos de suporte agora.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "V49",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Vi que o chamado aparece como concluído no portal. Obrigada!",
+      "gabarito": {
+        "intencao": "indefinida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "V50",
+      "origem": "V",
+      "taxonomia_gabarito": "6_rotulos_originais",
+      "texto": "Precisamos de uma impressora instalada na sala de reuniões. Não é urgente; pode ser incluída na próxima visita técnica.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-001",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "falha_sistema",
+      "texto": "Oi, suporte! Tentei abrir o ERP agora no início do expediente e ele trava dando uma tela de erro. Acontece só na minha máquina, já reiniciei o PC e continua igual. Não tenho outro jeito de lançar os pedidos e meu trabalho está 100% parado.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-011",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "falha_sistema",
+      "texto": "Aqui é de Vendas: depois da atualização de ontem, o CRM fica rodando e não conclui nenhum pedido, fica tudo preso na fila pendente. Três pessoas da equipe estão com o fluxo travado e os clientes estão acumulando.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-024",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "falha_sistema",
+      "texto": "Olá, TI! Desde o patch de ontem, a função de exportar histórico no portal de compras está dando erro só no meu usuário. O resto do sistema funciona normal e eu consigo tirar esse dado manualmente, então não me trava.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-031",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "falha_sistema",
+      "texto": "Pessoal do suporte, o sistema de folha está caindo e voltando desde a troca de turno aqui na unidade inteira. O gestor já validou o ocorrido; parte das atividades atrasa, mas a equipe consegue ir trabalhando parcialmente.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-041",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "acesso_autenticacao",
+      "texto": "Bom dia, Service Desk! Não consigo logar no ERP desde cedo. Já redefini minha senha duas vezes e ele continua recusando. É só com o meu usuário; um colega do setor está quebrando o galho e fazendo minhas tarefas.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-051",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "acesso_autenticacao",
+      "texto": "Oi, aqui é de Vendas. Depois do update de ontem, o código de autenticação em dois fatores (MFA) do CRM não chega no celular de três pessoas da nossa equipe. Precisamos entrar ainda hoje para fechar umas propostas.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-064",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "acesso_autenticacao",
+      "texto": "Oi, TI! Depois da atualização de ontem, ao tentar logar no portal de compras aparece que minha conta foi bloqueada por tentativas de login. Afeta só o meu usuário e já anotamos o horário e o erro na tela.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-071",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "acesso_autenticacao",
+      "texto": "Urgente, TI! Ninguém da unidade consegue logar no sistema de folha desde a troca de turno. Dá erro de autenticação para todo mundo e a operação inteira está parada sem conseguir iniciar o dia.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-081",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "permissao_acesso",
+      "texto": "Tudo bem? No meu ERP sumiu o acesso à pasta compartilhada de rede que uso no dia a dia. Aconteceu hoje cedo só comigo, já reiniciei o PC e nada, mas o pessoal da equipe está me mandando os arquivos pelo Teams por enquanto.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-091",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "permissao_acesso",
+      "texto": "Alô, suporte! Depois da atualização de ontem, três pessoas de Vendas perderam o botão de aprovar documentos no CRM. Está atrasando um pouco a fila, mas outro gestor está conseguindo aprovar por nós.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-104",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "permissao_acesso",
+      "texto": "Oi, TI! Depois da atualização de ontem, sumiu do meu menu o módulo que preciso para executar uma tarefa crítica. Afeta só o meu usuário, já anotamos o horário e a tela, e minha atividade está parada temporariamente.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-111",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "permissao_acesso",
+      "texto": "Preciso de ajuda urgente no sistema de folha! Desde a troca de turno, os perfis de acesso de vários operadores aqui da unidade foram revogados do nada. O setor inteiro parou e não consegue rodar a folha.",
+      "gabarito": {
+        "intencao": "acesso",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-135",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "duvida",
+      "texto": "Oi, TI, é só uma dúvida rápida: desde a troca de turno estou tentando achar onde lanço uma requisição de compra e queria uma orientação. É só para o meu usuário, não dá erro nenhum e o procedimento pode aguardar.",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-144",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "duvida",
+      "texto": "Bom dia, Service Desk! Depois da atualização de ontem mudou o layout e não sei onde localizo o relatório mensal no sistema. Afeta só a mim, não tem erro nenhum e preciso apenas seguir o procedimento correto.",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-153",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "duvida",
+      "texto": "Olá, suporte! Troquei de equipamento agora e queria confirmar qual etapa devo seguir para concluir um cadastro no sistema. Não mexi em nenhuma configuração, a tarefa ainda está no prazo e é só dúvida minha.",
+      "gabarito": {
+        "intencao": "duvida",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-161",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "solicitacao_servico",
+      "texto": "Olá, pessoal! Preciso solicitar a instalação de um software homologado na minha estação para um projeto programado. Como é só para mim, podemos agendar um horário remoto que não interrompa meu expediente.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-175",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "solicitacao_servico",
+      "texto": "Bom dia, Service Desk! Estou abrindo requisição para criar o login e e-mail de um colaborador novo que só começa na semana que vem. Como o prazo é futuro, não bloqueia nada aqui hoje e segue o fluxo normal.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-184",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "solicitacao_servico",
+      "texto": "Oi, suporte! Preciso configurar uma estação de trabalho nova hoje porque o colaborador já iniciou e ainda não consegue operar. Se precisar de aprovação do gestor para liberar a máquina, pode seguir o fluxo.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-193",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "solicitacao_servico",
+      "texto": "Olá, Service Desk! Depois da troca de equipamentos, preciso que mapeiem uma impressora de rede na sala recém-aberta. Não precisa parar ninguém aqui, e enquanto não configuram estamos usando a impressora do corredor.",
+      "gabarito": {
+        "intencao": "solicitacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-201",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "rede_conectividade",
+      "texto": "Oi, TI! Meu computador está sem rede cabeada desde que liguei hoje cedo, aparece um 'X' vermelho no ícone da internet. Já reiniciei e troquei o cabo de porta, só a minha baia está assim. Estou usando um notebook reserva por enquanto.",
+      "gabarito": {
+        "intencao": "rede_conectividade",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-211",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "rede_conectividade",
+      "texto": "Aqui é de Vendas: estamos em home office e a VPN fica caindo durante o acesso remoto desde a atualização de ontem. Afeta três pessoas da equipe e deixa o trabalho instável, mas o pessoal presencial nas unidades não foi afetado.",
+      "gabarito": {
+        "intencao": "rede_conectividade",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-227",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "rede_conectividade",
+      "texto": "Urgente, Infraestrutura! Desde o início do expediente a unidade inteira ficou sem internet e sem acesso aos sistemas em nuvem. Não havia manutenção programada e todas as atividades essenciais da unidade estão paradas.",
+      "gabarito": {
+        "intencao": "rede_conectividade",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-233",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "rede_conectividade",
+      "texto": "Oi, suporte! Depois que trocaram meu equipamento, a rede está com lentidão em alguns momentos só na minha estação. Os sistemas continuam abrindo e tenho a opção de conectar no cabo de rede para contornar.",
+      "gabarito": {
+        "intencao": "rede_conectividade",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-241",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "email_comunicacao",
+      "texto": "Suporte, meu Outlook não envia nenhum e-mail desde cedo, fica tudo travado na Caixa de Saída. É só no meu PC, já reiniciei e nada. Estou mandando os arquivos pelo chat interno aprovado por enquanto.",
+      "gabarito": {
+        "intencao": "email_comunicacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-251",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "email_comunicacao",
+      "texto": "Aqui é de Vendas: depois da atualização de ontem, três pessoas da equipe pararam de receber e-mails externos importantes no aplicativo. Dá risco de atraso, mas estamos acompanhando pelo webmail no portal.",
+      "gabarito": {
+        "intencao": "email_comunicacao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-267",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "email_comunicacao",
+      "texto": "Urgente, pessoal! O servidor de e-mail caiu para toda a filial desde o início do expediente. Não havia manutenção programada, ninguém recebe nem envia nada e nossa comunicação operacional da unidade está comprometida.",
+      "gabarito": {
+        "intencao": "email_comunicacao",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-273",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "email_comunicacao",
+      "texto": "Oi, suporte! Depois da troca de equipamento, o Outlook não sincroniza minha agenda em um único dispositivo. Afeta só o meu usuário, já anotamos o erro, mas consigo consultar meu calendário normalmente pelo navegador.",
+      "gabarito": {
+        "intencao": "email_comunicacao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-281",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "hardware_perifericos",
+      "texto": "Oi, suporte! Meu computador não dá sinal de vida hoje cedo. Já conferi o cabo de força na tomada e no estabilizador e não liga. Só a minha máquina deu problema e estou usando um PC compartilhado da sala.",
+      "gabarito": {
+        "intencao": "hardware_perifericos",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-291",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "hardware_perifericos",
+      "texto": "Aqui é de Vendas: depois da atualização de ontem a impressora do setor só imprime folhas em branco para três pessoas da equipe. Reproduzimos o teste agora; impede a emissão aqui, mas há outra impressora em unidade próxima.",
+      "gabarito": {
+        "intencao": "hardware_perifericos",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-301",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "hardware_perifericos",
+      "texto": "Suporte, socorro aqui no setor! Faz meia hora que o leitor de código de barras parou de bipar os produtos no caixa. Não alteramos nada por aqui, mas o atendimento e a movimentação de mercadorias pararam completamente.",
+      "gabarito": {
+        "intencao": "hardware_perifericos",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-313",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "hardware_perifericos",
+      "texto": "Oi, suporte! Depois que trocaram meu equipamento, veio um teclado com uma tecla meio solta/danificada só na minha estação. Já registramos a ocorrência, mas dá para digitar normal e não atrapalha meu trabalho.",
+      "gabarito": {
+        "intencao": "hardware_perifericos",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-322",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "dados_integracao",
+      "texto": "Aqui é de Vendas: desde a troca de turno a integração entre o CRM e o ERP parou de atualizar os pedidos. Três pessoas do time reproduziram o erro, ninguém consegue confirmar pedido e o fluxo comercial travou.",
+      "gabarito": {
+        "intencao": "dados_integracao",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-331",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "dados_integracao",
+      "texto": "Aqui é de Vendas: após a atualização de ontem, o saldo físico do estoque não bate com o relatório do sistema para três pessoas da equipe. Dá para conferir manualmente, mas está atrasando a separação.",
+      "gabarito": {
+        "intencao": "dados_integracao",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-344",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "dados_integracao",
+      "texto": "Oi, TI! Depois da atualização de ontem, o sistema rejeitou a importação de um arquivo de rotina meu por formato inválido. Afeta só o meu usuário, já anotamos a mensagem e posso corrigir o arquivo e reenviar sem pressa.",
+      "gabarito": {
+        "intencao": "dados_integracao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-353",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "dados_integracao",
+      "texto": "Oi, TI! Depois da troca de equipamento, uma consulta no sistema duplicou as linhas na tela sem alterar os dados originais. Afeta só meu usuário, já registramos o erro e consigo conferir o dado por outro relatório.",
+      "gabarito": {
+        "intencao": "dados_integracao",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-361",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "desempenho_sistema",
+      "texto": "Oi, TI! Meu ERP está extremamente lento desde cedo, leva uns 5 minutos só para carregar as telas principais. Só o meu computador está assim, já reiniciei e continua; ele até responde, mas meu serviço está acumulando.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "media"
+      }
+    },
+    {
+      "id": "SYN-372",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "desempenho_sistema",
+      "texto": "Suporte, prioridade máxima! Desde hoje cedo o sistema de folha está travando e muito lento para todos os usuários do setor bem durante o fechamento financeiro. O prazo vence já e não temos outra alternativa viável.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "alta"
+      }
+    },
+    {
+      "id": "SYN-384",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "desempenho_sistema",
+      "texto": "Oi, TI! Depois da atualização de ontem, o portal de compras fica lento apenas quando abro um relatório não essencial. Afeta só o meu usuário, já registramos a ocorrência e todas as outras funções operam normalmente.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "baixa"
+      }
+    },
+    {
+      "id": "SYN-393",
+      "origem": "SYN",
+      "taxonomia_gabarito": "10_rotulos_ti_mapeado",
+      "intencao_original": "desempenho_sistema",
+      "texto": "Oi, suporte! Depois da troca de equipamento, o aplicativo corporativo consome muita memória e trava de vez em quando na minha estação. Afeta só meu usuário, já registramos o horário e consigo trabalhar em outro PC.",
+      "gabarito": {
+        "intencao": "falha_sistema",
+        "urgencia": "media"
+      }
+    }
+  ]
+}

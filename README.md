@@ -149,41 +149,36 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 ---
 
-## Conjunto de Desenvolvimento de TI (166 Chamados)
+## Piloto Organizado de Avaliação (89 Chamados: `50 V` + `39 SYN`)
 
-`chamados_desk_ti_completo.json` (com versões `.csv` e `.xlsx`) reúne 166 chamados adaptados para Service Desk de TI, ordenados pelo sufixo numérico (`SYN-001` a `SYN-398`). É **conjunto de desenvolvimento**: regras e protótipos vetoriais foram ajustados com base nele. Não é *holdout* cego — nenhum número desta seção deve ser lido como generalização. `data/chamados_validacao_independente.json` (`V01–V50`) segue intacto e fora desta medição; a base original `holdout_sintetico_398_chamados.json` também não foi alterada.
+`data/piloto_89_avaliacao.json` (`SHA256: 0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`) consolida **89 chamados sintéticos únicos**, preservando o campo `"origem"` de cada registro:
 
-**Taxonomia vigente:** 10 rótulos de TI — `falha_sistema`, `acesso`, `reclamacao`, `solicitacao`, `duvida`, `rede_conectividade`, `email_comunicacao`, `hardware_perifericos`, `dados_integracao` e `indefinida`. Para comparar com os gabaritos antigos, `desempenho_sistema` é mapeado para `falha_sistema`, `acesso_autenticacao`/`permissao_acesso` para `acesso` e `solicitacao_servico` para `solicitacao`.
+* **50 de origem `V`** (`V01–V50`, oriundos de `data/chamados_validacao_independente.json`, rotulados na taxonomia original de 6 rótulos);
+* **39 de origem `SYN`** (`SYN-001` a `SYN-393`, 1 representante canônico limpo por bloco de cenário dos 166 chamados de TI — 127 variações repetidas de molde removidas por critério puramente textual, sem consultar o modelo).
 
-**Medição vigente (166 chamados, 10 rótulos, in-sample):**
+O conjunto cobre todas as **10 classes da taxonomia vigente** (`falha_sistema`: 21, `acesso`: 17, `solicitacao`: 14, `duvida`: 10, `reclamacao`: 6, `indefinida`: 5, `rede_conectividade`: 4, `email_comunicacao`: 4, `hardware_perifericos`: 4, `dados_integracao`: 4) e **22 casos de urgência `alta`** (`13 V` + `9 SYN`). Deve ser lido como **piloto organizado de avaliação** congelado (não usar para ajustar regras, protótipos ou *few-shot*), e não como prova estatística definitiva.
 
-| Métrica | `regras` (offline) | `ml_local` (fallback vetorial, offline) |
-|---|---:|---:|
-| Intenção — acurácia | 108/166 (65,1%) | **129/166 (77,7%)** |
-| Intenção — precisão macro | 69,7% | 68,1% |
-| Intenção — recall macro | 54,6% | 59,9% |
-| Intenção — F1 macro | 60,6% | 62,7% |
-| Urgência — acurácia | 80/166 (48,2%) | 80/166 (48,2%) |
-| Urgência — precisão macro | 58,5% | 58,5% |
-| Urgência — recall macro | 58,9% | 58,9% |
-| Urgência — F1 macro | 51,4% | 51,4% |
-| Urgência crítica (`alta`) — recall | 30/47 (63,8%) | 30/47 (63,8%) |
+**Medição reproduzível na mesma execução (`commit 5bbaa37`, taxonomia estrita de 10 rótulos):**
 
-A urgência é igual nos dois provedores porque, conforme `src/vetor_local.py:8-10`, o fallback **nunca recalcula urgência**: ele apenas preenche intenções que `regras` devolveu como `indefinida`, com evidência literal positiva. Subestimações de `alta`: 17, sendo 1 grave (`alta`→`baixa`). As confusões de intenção que mais pesam no `ml_local` são `acesso`→`falha_sistema` (10), `falha_sistema`→`acesso` (6) e `email_comunicacao`→`acesso` (3).
+| Subconjunto | `regras` Intenção (F1 macro) | `ml_local` Intenção (F1 macro) | Urgência (ambos) | Recall `alta` (sub / graves) |
+|---|---:|---:|---:|---:|
+| Origem `V` (`50`) | 16/50 — 32,0% (32,6%) | 22/50 — 44,0% (43,3%) | 31/50 — 62,0% | 5/13 — 38,5% (8 / 2) |
+| Origem `SYN` (`39`) | 22/39 — 56,4% (64,5%) | 26/39 — 66,7% (68,9%) | 25/39 — 64,1% | 6/9 — 66,7% (3 / 0) |
+| **Total Piloto (`89`)** | **38/89 — 42,7% (46,4%)** | **48/89 — 53,9% (54,2%)** | **56/89 — 62,9%** | **11/22 — 50,0% (11 / 2)** |
 
-**Linha de base e delta registrados:** antes do ajuste de vocabulário, a medição nos mesmos 166 chamados era intenção `123/166 (74,1%)`, urgência `56/166 (33,7%)` e recall de `alta` `13/47 (27,7%)`. O ganho foi de **+3,6 p.p.** em intenção, **+14,5 p.p.** em urgência e **+36,1 p.p.** no recall crítico. Um termo candidato (`bloqueado`) foi removido porque transformava o caso `C12` de `baixa` em `media` e quebrava a regressão in-sample; os 433 testes voltaram a passar.
+A urgência é idêntica nos dois provedores porque `ml_local` (`src/vetor_local.py`) atua **exclusivamente como fallback de intenção quando `regras` retorna `"indefinida"`**, nunca sobrescrevendo regras literais nem recalculando urgência.
 
-**Integridade dos arquivos consolidados** (gerados em `AppData\Local\Temp\opencode`, sem cópia para `Downloads` nesta rodada):
+* **Leitura comparativa colapsada em 6 rótulos (sem penalizar `V` pelos 4 rótulos novos de TI):** `regras` `42/89 (47,2%)` e `ml_local` `53/89 (59,6%)` — trata-se de comparação taxonômica justa entre rótulos antigos e novos, não de melhoria do modelo.
+* **Recorte curado complementar (85 casos, removendo 3 casos de contorno ambíguo e separando `SYN-104` para revisão humana):** `ml_local` `45/85 (52,9%)` em intenção, `55/85 (64,7%)` em urgência e `11/22 (50,0%)` no recall de `alta` (confirmando estabilidade sem viés otimista).
 
-| Arquivo | Bytes | SHA256 |
-|---|---:|---|
-| `chamados_desk_ti_completo.json` | 63.143 | `9D0664606F4DFCFA5D396AC7640F8EFAB55CA7CD157D70E02998072DEB50987A` |
-| `chamados_desk_ti_completo.csv` | 42.259 | `11B41EEFBAFD9C9317437772C721306D356DE771EFCA096283FE473D7D8EB747` |
-| `chamados_desk_ti_completo.xlsx` | 17.640 | `957B2E6DBFAEC9825FDCBC2608F8B43BC081CE1740F0DEBE968454E022D9B26E` |
+```powershell
+python -m src.main --avaliar data/piloto_89_avaliacao.json --provider regras
+python -m src.main --avaliar data/piloto_89_avaliacao.json --provider ml_local
+```
 
-`[Fonte: medição local em 2026-12-01 sobre o conjunto consolidado, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; python -m pytest -q --cov=src --cov-report=term → 433 passed, 0 warnings, 92% cobertura]`
+`[Fonte: execução local em 2026-12-01 sobre data/piloto_89_avaliacao.json, branch feat/hardening-acentos-finops-vetor, commit de código 5bbaa37; python -m pytest -q --cov=src --cov-report=term → 433 passed, 0 warnings, 92% cobertura]`
 
-As medições antigas de `V01–V50` e `V01–V36` ficam registradas como histórico superado em `docs/status.md`; elas não são mais a referência vigente deste projeto.
+O histórico de desenvolvimento nos 166 chamados brutos de TI (*in-sample*, com repetições de molde) e as medições anteriores em `V01–V50` e `V01–V36` ficam registrados em `docs/status.md`.
 
 ---
 
