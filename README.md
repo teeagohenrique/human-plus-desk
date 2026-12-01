@@ -38,7 +38,7 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 ### Engenharia verificada
 
-A suíte reúne **408 testes verificados localmente nesta branch** (`pytest` + `AppTest` + regressões de máscara/NER sem acentos, negação local na triagem, RBAC, FinOps e Drift), com **92% de cobertura medida localmente** em `src/` (`3527` declarações, `271` não cobertas). A `main` remota em `9463b6b` registrou `386` testes no último CI; os números desta branch passam a ser validados pelo CI quando o commit correspondente rodar no GitHub Actions. A verificação estática local segue limpa em `mypy --ignore-missing-imports`, `ruff`, `compileall` e `pip-audit`.
+A suíte automatizada cobre domínio, máscara LGPD/NER com e sem acentos, negação local na triagem, espaço vetorial offline (`ml_local`), RBAC, FinOps, Drift (PSI) e fluxos de tela (`AppTest`), acompanhada de verificação estática com `mypy` (`--ignore-missing-imports`), lint com `ruff`, `compileall`, auditoria de dependências com `pip-audit` e CI no GitHub Actions. Os números vigentes de testes, cobertura, commit avaliado e status de CI ficam consolidados em [`docs/status.md`](docs/status.md).
 
 ---
 
@@ -76,7 +76,8 @@ human-plus-desk/
 │   ├── seguranca.py           # Matriz de papéis (analista, gerente, admin) e retenção de logs
 │   ├── mascara.py             # Mascaramento LGPD determinístico + integração NER
 │   ├── ner_local.py           # Reconhecimento de entidades nomeadas offline (Presidio + spaCy)
-│   ├── llm.py                 # Roteador Multi-Provider (Regras, Gemini, Bedrock) + Guardrails
+│   ├── llm.py                 # Roteador Multi-Provider (Regras, ML Local, Gemini, Bedrock) + Guardrails
+│   ├── vetor_local.py         # Espaço vetorial TF-IDF + subpalavras + cosseno + softmax (offline, US$ 0.00)
 │   ├── finops.py              # Tarifas de referência por 1M tokens, estimativa pré-voo e cálculo em USD
 │   ├── drift_curadoria.py     # Detector de Drift (PSI) e exportação JSONL mascarada
 │   ├── triagem.py             # Agente 1: Intenção, urgência e trechos literais
@@ -101,7 +102,7 @@ human-plus-desk/
 │   ├── fundamentos-visuais.md # Guia curto de reutilização dos tokens visuais
 │   ├── status.md              # Estado atual verificado do projeto
 │   └── audio-transcricao-futura.md
-└── tests/                     # 408 testes locais na branch (386 no último CI da main em 9463b6b)
+└── tests/                     # Suíte automatizada (domínio, LGPD/NER, vetor local, RBAC, FinOps, Drift e AppTest)
 ```
 
 ---
@@ -152,15 +153,17 @@ Copie `.env.example` para `.env` na raiz do projeto. O arquivo é ignorado pelo 
 
 `data/chamados_validacao_independente.json` reúne 50 casos sintéticos (V01–V36 originais e V37–V50 complementares, com revisão de V39 e V45 preservando backup em `data/_backup/`). Todos os dados são fictícios e os resultados são exploratórios.
 
-**Baseline verificado para o motor de regras (50 chamados):**
+**Comparativo offline verificado (50 chamados — `regras` vs. `ml_local`):**
 
-| Métrica | Regras (offline) | Resultado |
+| Métrica | `regras` (offline) | `ml_local` (vetor cosseno, offline) |
 |---|---:|---:|
-| Intenção | 16/50 | 32% |
-| Urgência | 29/50 | 58% |
-| Urgência crítica (`alta` — recall) | 5/13 | 38% (subestimações=8, graves=3) |
+| Intenção | 16/50 (32%) | **23/50 (46%)** (+7 acertos, US$ 0.00) |
+| Urgência | 29/50 (58%) | 29/50 (58%) |
+| Urgência crítica (`alta` — recall) | 5/13 (38%, subestimações=8, graves=3) | 5/13 (38%, subestimações=8, graves=3) |
 
-`[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras]`
+O espaço vetorial de `ml_local` é construído apenas com `data/chamados_simulados.json` e `data/acervo_simulado.json` (zero vazamento de `chamados_validacao_independente.json`) e exige evidência literal do chamado para cada intenção classificada.
+
+`[Fonte: saída local de python -m src.main --avaliar data/chamados_validacao_independente.json --provider regras e --provider ml_local]`
 
 **Medição histórica no lote original (36 chamados — V01–V36):**
 
