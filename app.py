@@ -16,6 +16,7 @@ import streamlit as st
 from src import auditoria, repositorio, seguranca
 from src.auth import (
     PERMISSAO_ATENDIMENTO,
+    PERMISSAO_DECISAO,
     PERMISSAO_GESTAO,
     PERMISSAO_TECNICO,
     UsuarioAutenticado,
@@ -357,7 +358,13 @@ def main() -> None:
         with usar_contadores():
             try:
                 if pagina == "marina":
-                    tela_marina(provider, txt, agente=usuario_atual.username)
+                    tela_marina(
+                        provider,
+                        txt,
+                        agente=usuario_atual.username,
+                        pode_decidir=usuario_atual.tem_permissao(PERMISSAO_DECISAO),
+                        pode_acervo=usuario_atual.tem_permissao("consultar_acervo"),
+                    )
                 elif pagina == "tecnico":
                     tela_tecnico(txt, agente=usuario_atual.username)
                 else:

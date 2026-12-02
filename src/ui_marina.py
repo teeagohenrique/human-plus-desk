@@ -1286,7 +1286,16 @@ def _render_passo_horario(item, estado: dict, txt: dict, chave_resposta: str) ->
         )
 
 
-def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -> None:
+def _etapa_resposta(
+    item,
+    estado: dict,
+    txt: dict,
+    agente: str,
+    provider: str,
+    *,
+    pode_decidir: bool = True,
+    pode_acervo: bool = True,
+) -> None:
     leitura_registro, leitura_livre = _leitura_para_registro(estado)
     _retraduzir_sugestao_acervo(item, estado, txt)
     cache_rascunhos = st.session_state.setdefault("cache_rascunhos", {})
@@ -1416,7 +1425,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 with col, st.container(border=True, height="stretch"):
                     st.markdown(f"**{opt['titulo']}**")
                     st.caption(f"{opt['badge']} · {opt['detalhe']}")
-                    if topico_ac is not None:
+                    if topico_ac is not None and pode_acervo:
                         st.button(
                             txt["acervo_open_btn_sup"],
                             key=f"abrir_acervo_3_{item.id}" if idx == 0 else f"abrir_acervo_3_{item.id}_{idx}",
@@ -1465,7 +1474,13 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
         else:
             render_estado("sucesso", txt["ready_banner"])
 
-        if st.button(txt["btn_register"], type="primary", width="stretch", key=f"ok_{item.id}", disabled=bool(faltas)):
+        if st.button(
+            txt["btn_register"],
+            type="primary",
+            width="stretch",
+            key=f"ok_{item.id}",
+            disabled=bool(faltas) or not pode_decidir,
+        ):
             resposta_final = _anexar_assinatura_final(resposta, nome_assinatura, lang=_lang_code())
             decisao = classificar_resposta(texto_sugestao_ia, resposta_final)
             payload = payload_decisao(
@@ -1512,7 +1527,14 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
 
 # ---------------------------------------------------------------- tela
 
-def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
+def tela_marina(
+    provider: str,
+    txt: dict,
+    agente: str = "Marina",
+    *,
+    pode_decidir: bool = True,
+    pode_acervo: bool = True,
+) -> None:
     estado_db = repositorio.estado(repositorio.DATASET_FILA)
     fila_dinamica = st.session_state.get("fila_simulada_dinamica")
     if isinstance(fila_dinamica, list) and fila_dinamica:
@@ -1606,7 +1628,7 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         "decisao": ("✓" if urgencia is not None else "●", txt["layer_2"]),
         "resposta": ("✓" if pronta else "●", txt["layer_3"]),
     }
-    if estado.get("aba_acervo_aberta"):
+    if estado.get("aba_acervo_aberta") and pode_acervo:
         etapas["acervo"] = ("📖", txt["acervo_label"])
     chips = (
         ("done", txt["chip_1_done"]) if estado["viu_chamado"]
@@ -1646,7 +1668,7 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         if escolhida in ("chamado", "decisao", "resposta") and not estado.get("aba_acervo_aberta"):
             estado["camada"] = escolhida
 
-        if estado.get("aba_acervo_aberta"):
+        if estado.get("aba_acervo_aberta") and pode_acervo:
             _etapa_acervo(item, estado, txt)
         elif estado["camada"] == "chamado":
             _etapa_analise(item, txt, agente=agente)
@@ -1655,4 +1677,12 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             _etapa_decisao(item, estado, txt, agente)
         else:
             estado["viu_chamado"] = True
-            _etapa_resposta(item, estado, txt, agente, provider)
+            _etapa_resposta(
+                item,
+                estado,
+                txt,
+                agente,
+                provider,
+                pode_decidir=pode_decidir,
+                pode_acervo=pode_acervo,
+            )

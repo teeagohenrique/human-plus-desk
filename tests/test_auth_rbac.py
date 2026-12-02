@@ -111,6 +111,15 @@ def test_migracao_papel_tecnico_limpa_usuarios_novo_residual(monkeypatch: pytest
         assert u_lucas is not None and u_lucas.papel == "tecnico"
         assert u_marina is not None and u_marina.papel == "analista"
 
+        # Mesmo em banco já migrado (aceita 'tecnico'), um usuarios_novo residual é limpo
+        conn.execute("CREATE TABLE usuarios_novo (username TEXT PRIMARY KEY)")
+        conn.commit()
+        garantir_schema_auth(conn)
+        sobra = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='usuarios_novo'"
+        ).fetchone()
+        assert sobra is None
+
 
 def test_sem_seed_nao_cria_conta(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AUTH_SEED_USUARIOS", raising=False)

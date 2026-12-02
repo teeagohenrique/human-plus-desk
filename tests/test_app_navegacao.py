@@ -385,6 +385,8 @@ def test_app_consulta_permissoes_granulares_sem_macros(itens_regras):
     assert "ver_fila_atendimento" in consultadas
     assert "ver_fila_tecnica" in consultadas
     assert "ver_painel_gestao" in consultadas
+    assert "decidir_chamado" in consultadas
+    assert "consultar_acervo" in consultadas
     assert "leitura" not in consultadas
     assert "geracao" not in consultadas
 
