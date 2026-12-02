@@ -513,7 +513,7 @@ I18N: dict[str, dict[str, Any]] = {
             "triagem, ela aparece aqui para acompanhamento."
         ),
         "rafael_tech_kpi_total": "Ordens encaminhadas",
-        "rafael_tech_kpi_pending": "Pendentes (Lucas)",
+        "rafael_tech_kpi_pending": "Na fila (Lucas)",
         "rafael_tech_kpi_done": "Concluídas (Lucas)",
         "rafael_tech_kpi_rate": "Taxa de conclusão técnica",
         "rafael_tech_col_ticket": "Chamado",

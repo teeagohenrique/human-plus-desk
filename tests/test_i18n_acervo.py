@@ -30,6 +30,7 @@ def _app(itens):
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
         at = AppTest.from_file(APP)
         at.session_state["usuario_logado"] = UsuarioAutenticado("ges", "Gestor", "gerente")
+        at.session_state["auditoria_itens_revisados"] = {i.id for i in itens}
         yield at
 
 
