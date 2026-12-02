@@ -246,7 +246,7 @@ def main() -> None:
         render_marca(modo_escuro)
 
         opcoes_pagina: list[str] = []
-        if usuario_atual.tem_permissao("ver_fila_atendimento"):
+        if usuario_atual.tem_permissao(PERMISSAO_ATENDIMENTO):
             opcoes_pagina.append("marina")
         if usuario_atual.tem_permissao(PERMISSAO_TECNICO):
             opcoes_pagina.append("tecnico")

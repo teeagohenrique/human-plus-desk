@@ -14,6 +14,7 @@ from src.auth import (
     PERMISSAO_ATENDIMENTO,
     PERMISSAO_DECISAO,
     PERMISSAO_GESTAO,
+    PERMISSAO_TECNICO,
     UsuarioAutenticado,
     autenticar_usuario,
     garantir_schema_auth,
@@ -49,12 +50,66 @@ def test_autenticacao_valida_e_senha_errada(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_rbc_separacao_por_papel() -> None:
     analista = UsuarioAutenticado("ana", "Ana", "analista")
+    tecnico = UsuarioAutenticado("luc", "Lucas", "tecnico")
     gerente = UsuarioAutenticado("ges", "Gestor", "gerente")
+
+    assert PERMISSAO_ATENDIMENTO == "ver_fila_atendimento"
+    assert PERMISSAO_DECISAO == "decidir_chamado"
+    assert PERMISSAO_GESTAO == "ver_painel_gestao"
+    assert PERMISSAO_TECNICO == "ver_fila_tecnica"
 
     assert analista.tem_permissao(PERMISSAO_ATENDIMENTO) is True
     assert analista.tem_permissao(PERMISSAO_DECISAO) is True
     assert analista.tem_permissao(PERMISSAO_GESTAO) is False
+    assert analista.tem_permissao(PERMISSAO_TECNICO) is False
+
+    assert tecnico.tem_permissao(PERMISSAO_TECNICO) is True
+    assert tecnico.tem_permissao(PERMISSAO_ATENDIMENTO) is False
+    assert tecnico.tem_permissao(PERMISSAO_DECISAO) is False
+    assert tecnico.tem_permissao(PERMISSAO_GESTAO) is False
+
+    assert gerente.tem_permissao(PERMISSAO_ATENDIMENTO) is True
+    assert gerente.tem_permissao(PERMISSAO_TECNICO) is True
     assert gerente.tem_permissao(PERMISSAO_GESTAO) is True
+
+
+def test_migracao_papel_tecnico_limpa_usuarios_novo_residual(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Se uma migração anterior foi interrompida e deixou `usuarios_novo`, a nova migração recupera."""
+    from src import auth
+
+    senha_marina = secrets.token_urlsafe(12)
+    senha_lucas = secrets.token_urlsafe(12)
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute(
+            """
+            CREATE TABLE usuarios (
+                username TEXT PRIMARY KEY,
+                nome_exibicao TEXT NOT NULL,
+                papel TEXT NOT NULL CHECK (papel IN ('analista', 'gerente', 'admin')),
+                senha_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                ativo INTEGER NOT NULL DEFAULT 1
+            )
+            """
+        )
+        conn.execute("CREATE TABLE usuarios_novo (username TEXT PRIMARY KEY)")
+        h, s = auth._gerar_hash_senha(senha_marina)
+        conn.execute(
+            "INSERT INTO usuarios VALUES ('marina', 'Marina', 'analista', ?, ?, 1)", (h, s)
+        )
+        conn.commit()
+
+        monkeypatch.setenv(
+            auth.SEED_ENV,
+            json.dumps([
+                {"username": "marina", "nome_exibicao": "Marina", "papel": "analista", "senha": "x"},
+                {"username": "lucas", "nome_exibicao": "Lucas", "papel": "tecnico", "senha": senha_lucas},
+            ]),
+        )
+        u_lucas = autenticar_usuario(conn, "lucas", senha_lucas)
+        u_marina = autenticar_usuario(conn, "marina", senha_marina)
+        assert u_lucas is not None and u_lucas.papel == "tecnico"
+        assert u_marina is not None and u_marina.papel == "analista"
 
 
 def test_sem_seed_nao_cria_conta(monkeypatch: pytest.MonkeyPatch) -> None:
