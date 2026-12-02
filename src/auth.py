@@ -30,10 +30,10 @@ ITERACOES_PBKDF2 = 120_000
 PAPEL_VALIDO = ("analista", "tecnico", "gerente", "admin")
 _APELIDOS_PAPEL = {"gestor": "gerente"}
 
-# Níveis macro reusados de `src/seguranca.py`; os nomes granulares vivem lá.
-PERMISSAO_ATENDIMENTO = "leitura"
-PERMISSAO_DECISAO = "edicao"
-PERMISSAO_GESTAO = "geracao"
+# Permissões granulares alinhadas à matriz de `src/seguranca.py`.
+PERMISSAO_ATENDIMENTO = "ver_fila_atendimento"
+PERMISSAO_DECISAO = "decidir_chamado"
+PERMISSAO_GESTAO = "ver_painel_gestao"
 PERMISSAO_TECNICO = "ver_fila_tecnica"
 
 
@@ -103,6 +103,7 @@ def _migrar_check_papel_tecnico(conn: sqlite3.Connection) -> None:
     ).fetchone()
     ddl = str(row[0]) if row and row[0] else ""
     if ddl and "'tecnico'" not in ddl:
+        conn.execute("DROP TABLE IF EXISTS usuarios_novo")
         conn.execute(
             """
             CREATE TABLE usuarios_novo (

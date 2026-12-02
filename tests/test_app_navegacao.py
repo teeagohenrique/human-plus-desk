@@ -331,3 +331,58 @@ def test_app_logout_limpa_session_state_e_retorna_ao_login(itens_regras):
         assert TXT["title_marina"] not in [titulo.value for titulo in at.title]
 
 
+def test_app_rbac_barreiras_granulares_por_papel(itens_regras):
+    # 1. Técnico (Lucas): apenas painel técnico; negado em marina e rafael
+    with _app(itens_regras) as (at, _):
+        at.session_state["usuario_logado"] = UsuarioAutenticado("lucas", "Lucas", "tecnico")
+        at.run(timeout=10)
+        assert not at.exception
+        assert at.radio(key="nav_pagina_ui").options == [TXT["nav_tecnico"]]
+        assert at.session_state["nav_pagina_ui"] == "tecnico"
+        assert TXT["title_tecnico"] in [t.value for t in at.title]
+        assert TXT["title_marina"] not in [t.value for t in at.title]
+        assert TXT["title_rafael"] not in [t.value for t in at.title]
+
+    # 2. Analista (Marina): apenas atendimento; negado em técnico e rafael
+    with _app(itens_regras) as (at, _):
+        at.session_state["usuario_logado"] = UsuarioAutenticado("marina", "Marina", "analista")
+        at.run(timeout=10)
+        assert not at.exception
+        assert at.radio(key="nav_pagina_ui").options == [TXT["nav_marina"]]
+        assert at.session_state["nav_pagina_ui"] == "marina"
+        assert TXT["title_rafael"] not in [t.value for t in at.title]
+        assert TXT["title_tecnico"] not in [t.value for t in at.title]
+
+    # 3. Gerente (Rafael): liberado nos 3 painéis
+    with _app(itens_regras) as (at, _):
+        at.session_state["usuario_logado"] = UsuarioAutenticado("rafael", "Rafael", "gerente")
+        at.run(timeout=10)
+        assert not at.exception
+        assert at.radio(key="nav_pagina_ui").options == [
+            TXT["nav_marina"],
+            TXT["nav_tecnico"],
+            TXT["nav_rafael"],
+        ]
+
+
+def test_app_consulta_permissoes_granulares_sem_macros(itens_regras):
+    """Comprova que app.py consulta `ver_fila_atendimento` e `ver_painel_gestao`, não macros."""
+    consultadas: list[str] = []
+    original = UsuarioAutenticado.tem_permissao
+
+    def espiar(self, permissao: str) -> bool:
+        consultadas.append(permissao)
+        return original(self, permissao)
+
+    with _app(itens_regras) as (at, _), patch.object(UsuarioAutenticado, "tem_permissao", espiar):
+        at.run(timeout=10)
+        at.radio(key="nav_pagina_ui").set_value("rafael").run()
+        assert not at.exception
+
+    assert "ver_fila_atendimento" in consultadas
+    assert "ver_fila_tecnica" in consultadas
+    assert "ver_painel_gestao" in consultadas
+    assert "leitura" not in consultadas
+    assert "geracao" not in consultadas
+
+
