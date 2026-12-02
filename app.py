@@ -257,12 +257,6 @@ def main() -> None:
             key="nav_pagina_ui",
         )
         st.divider()
-        if st.button(
-            txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
-        ):
-            st.session_state.pop("usuario_logado", None)
-            st.rerun()
-        st.divider()
         valor_prov = str(st.session_state.get("provider_ui", "regras")).strip().lower()
         if "bedrock" in valor_prov:
             st.session_state["provider_ui"] = "bedrock"
@@ -310,6 +304,11 @@ def main() -> None:
 
         st.divider()
         st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
+        if st.button(
+            txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
+        ):
+            st.session_state.pop("usuario_logado", None)
+            st.rerun()
 
         st.divider()
         st.caption(txt["footer"])

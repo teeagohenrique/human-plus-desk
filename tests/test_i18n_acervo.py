@@ -37,10 +37,12 @@ def _abrir_acervo_na_resposta(at, chamado_id):
     at.run(timeout=10)
     at.button(key="btn_kpi_fila").click().run()
     at.button(key=f"go2_{chamado_id}").click().run()
+    opcoes = at.pills(key=f"leit_ui_{chamado_id}").options
+    at.pills(key=f"leit_ui_{chamado_id}").set_value(opcoes[0]).run()
     at.pills(key=f"urg_ui_{chamado_id}").set_value("alta").run()
     at.button(key=f"go3_{chamado_id}").click().run()
+    at.button(key=f"usar_{chamado_id}").click().run()
     at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
-    at.button(key=f"ir_resp_acervo_{chamado_id}").click().run()
     assert not at.exception
 
 
@@ -53,34 +55,27 @@ def test_sugestao_do_acervo_segue_a_troca_de_idioma(itens_regras):
     chamado_id = itens_regras[0].id
     with _app(itens_regras) as at:
         _abrir_acervo_na_resposta(at, chamado_id)
-        chave = _chave_sugestao(at, chamado_id)
-        assert "Olá, @" in at.text_area(key=chave).value
+        assert at.session_state["estado_chamados"][chamado_id]["acervo_inline_aberto"] is True
 
         at.button(key="set_lang_en").click().run()
         assert not at.exception
         assert at.session_state["lang"] == "EN"
         assert IDIOMA_EN["title_marina"] in [titulo.value for titulo in at.title]
-        sugestao_en = at.text_area(key=chave).value
-        assert "Hello, @" in sugestao_en
-        assert "Olá, @" not in sugestao_en
-        estado = at.session_state["estado_chamados"][chamado_id]
-        assert estado["sugestao_acervo_lang"] == "EN"
+        assert any(IDIOMA_EN["acervo_inline_title"] in m.value for m in at.markdown)
 
         at.button(key="set_lang_pt").click().run()
         assert not at.exception
-        assert "Olá, @" in at.text_area(key=chave).value
+        assert at.session_state["lang"] == "PT"
 
 
 def test_troca_de_idioma_preserva_edicao_da_analista(itens_regras):
     chamado_id = itens_regras[0].id
     with _app(itens_regras) as at:
         _abrir_acervo_na_resposta(at, chamado_id)
-        chave = _chave_sugestao(at, chamado_id)
+        chave = f"resp_ui_{chamado_id}"
         editado = "Sugestão revisada manualmente pela analista."
         at.text_area(key=chave).set_value(editado).run()
 
         at.button(key="set_lang_en").click().run()
         assert not at.exception
         assert at.text_area(key=chave).value == editado
-        estado = at.session_state["estado_chamados"][chamado_id]
-        assert estado["sugestao_acervo"] != editado

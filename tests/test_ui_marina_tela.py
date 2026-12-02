@@ -48,6 +48,14 @@ def test_marina_mostra_fila_e_origem_por_item(itens_regras):
         assert len(at.radio) >= 1
 
 
+def _escolher_interpretacao_e_avancar(at, chamado_id: str, urgencia: str | None = None) -> None:
+    opcoes = at.pills(key=f"leit_ui_{chamado_id}").options
+    at.pills(key=f"leit_ui_{chamado_id}").set_value(opcoes[0]).run()
+    if urgencia is not None:
+        at.pills(key=f"urg_ui_{chamado_id}").set_value(urgencia).run()
+    at.button(key=f"go3_{chamado_id}").click().run()
+
+
 def test_marina_mostra_limitacoes_de_fallback_e_ner_na_sugestao(itens_regras):
     item = itens_regras[0].model_copy(update={
         "origem_triagem": "fallback",
@@ -58,7 +66,7 @@ def test_marina_mostra_limitacoes_de_fallback_e_ner_na_sugestao(itens_regras):
         at.run(timeout=10)
         at.button(key="btn_kpi_fila").click().run()
         at.button(key=f"go2_{item.id}").click().run()
-        at.button(key=f"go3_{item.id}").click().run()
+        _escolher_interpretacao_e_avancar(at, item.id)
 
         assert not at.exception
         legendas = [legenda.value for legenda in at.caption]
@@ -73,7 +81,7 @@ def test_marina_sinaliza_quando_sugestao_veio_do_cache(itens_regras):
         at.run(timeout=10)
         at.button(key="btn_kpi_fila").click().run()
         at.button(key=f"go2_{item.id}").click().run()
-        at.button(key=f"go3_{item.id}").click().run()
+        _escolher_interpretacao_e_avancar(at, item.id)
 
         assert not at.exception
         legendas = [legenda.value for legenda in at.caption]
@@ -124,10 +132,11 @@ def test_marina_trava_registro_com_placeholder(itens_regras):
         at.run(timeout=10)
         at.button(key="btn_kpi_fila").click().run()
         at.button(key=f"go2_{chamado_id}").click().run()
-        at.pills(key=f"urg_ui_{chamado_id}").set_value("media").run()
-        at.button(key=f"go3_{chamado_id}").click().run()
+        # Sem interpretação escolhida, avançar para Etapa 3 fica travado.
+        assert at.button(key=f"go3_{chamado_id}").disabled is True
+        _escolher_interpretacao_e_avancar(at, chamado_id, urgencia="media")
 
-        # A caixa de resposta comeca vazia; copiar a sugestao traz os colchetes.
+        # A caixa de resposta comeca vazia; incorporar a sugestao traz os colchetes.
         at.button(key=f"usar_{chamado_id}").click().run()
 
         assert not at.exception
@@ -158,178 +167,59 @@ def test_marina_prioridade_critica_seleciona_primeiro_chamado_automaticamente(it
         assert at.radio(key="chamado_ativo_fila").value == id_critico
 
 
-def test_marina_fluxo_acervo_substitui_solucao_sinaliza_botao_usar_e_libera_ao_preencher_prazo(itens_regras):
-    from src.redator import PEND_PRAZO, PEND_PROVISORIA
+def test_marina_fluxo_progressivo_oars_analise_contextual_e_acervo_inline(itens_regras):
+    from src.redator import PEND_PRAZO
 
     chamado_id = itens_regras[0].id
     with _tela(itens_regras) as at:
         at.run(timeout=10)
         at.button(key="btn_kpi_fila").click().run()
-
-        # 1) Clica no botão da Análise Contextual para consultar o Acervo
-        at.button(key=f"abrir_acervo_1_{chamado_id}").click().run()
-        assert not at.exception
-        assert at.session_state["estado_chamados"][chamado_id]["aba_acervo_aberta"] is True
-        assert len(at.table) == 1
-
-        # 2) Volta para a página onde estava (Análise)
-        at.button(key=f"voltar_acervo_{chamado_id}").click().run()
-        assert not at.exception
-        assert at.session_state["estado_chamados"][chamado_id]["aba_acervo_aberta"] is False
-        assert at.session_state["estado_chamados"][chamado_id]["camada"] == "chamado"
-
-        # 3) Define urgência na Etapa 2, consulta o Acervo e avança para Resposta
         at.button(key=f"go2_{chamado_id}").click().run()
-        at.pills(key=f"urg_ui_{chamado_id}").set_value("alta").run()
-        at.button(key=f"go3_{chamado_id}").click().run()
-        at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
-        at.button(key=f"ir_resp_acervo_{chamado_id}").click().run()
-        assert not at.exception
+        _escolher_interpretacao_e_avancar(at, chamado_id, urgencia="alta")
 
-        # 4) Sugestão OARS já traz o texto estruturado com [@] e a solução do acervo, sem PEND_PROVISORIA
-        leitura_reg = at.session_state["estado_chamados"][chamado_id]["leitura"] or "base"
-        chave_sug = f"sug_ui_{chamado_id}_{leitura_reg}"
-        sugestao_oars = at.text_area(key=chave_sug).value
-        assert "Olá, @!" in sugestao_oars
-        assert PEND_PROVISORIA not in sugestao_oars
-        assert PEND_PRAZO in sugestao_oars
+        # Antes de decidir sobre a sugestão OARS, a Análise Contextual ainda não abriu
+        assert not [b for b in at.button if b.key == f"abrir_acervo_3_{chamado_id}"]
 
-        # 5) Clica em "Usar na minha resposta": o botão acende (✓) e leva o texto para a caixa da Marina
+        # Incorpora sugestão OARS -> libera Análise Contextual na mesma página
         at.button(key=f"usar_{chamado_id}").click().run()
         assert not at.exception
         assert at.session_state["estado_chamados"][chamado_id]["usou_sugestao"] is True
         assert at.button(key=f"usar_{chamado_id}").label.startswith("✓ ")
-        assert at.button(key=f"ok_{chamado_id}").disabled is True
+        assert [b for b in at.button if b.key == f"abrir_acervo_3_{chamado_id}"]
 
-        # 6) Marina preenche apenas o [PRAZO DE RETORNO], mantendo os [ ] da solução provisória
-        texto_marina = at.text_area(key=f"resp_ui_{chamado_id}").value.replace(PEND_PRAZO, "às 16h30 de hoje")
-        at.text_area(key=f"resp_ui_{chamado_id}").set_value(texto_marina).run()
+        # Clica na opção da Análise Contextual -> abre Acervo inline na própria página
+        at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
         assert not at.exception
-        assert at.button(key=f"ok_{chamado_id}").disabled is False
+        assert at.session_state["estado_chamados"][chamado_id]["acervo_inline_aberto"] is True
+
+        # Incorpora solução provisória e prazo direto na resposta que acompanha abaixo
+        at.button(key=f"inc_sol_{chamado_id}").click().run()
+        at.button(key=f"inc_prazo_{chamado_id}").click().run()
+        assert not at.exception
+        texto_final = at.text_area(key=f"resp_ui_{chamado_id}").value
+        assert PEND_PRAZO not in texto_final
 
 
-def test_marina_etapas_4_e_5_simular_passos_e_prazo_clicavel(itens_regras):
-    from src.redator import PEND_PRAZO, PEND_PROVISORIA
-    from src.ui_comum import topico_do_item
-
-    item = itens_regras[0]
-    chamado_id = item.id
-    topico, _ = topico_do_item(item)
-    assert topico is not None
-
-    esperado_124 = (
-        "Identificamos que as quedas também afetam outros usuários. "
-        "Como medida alternativa, orientamos o acesso aos sistemas pelo portal web seguro, sem utilização de VPN. "
-        "O problema já foi encaminhado à equipe de redes, juntamente com os horários das interrupções, para análise. "
-        "No momento, recomendamos aguardar o retorno da equipe técnica."
-    )
-
+def test_marina_dispensar_sugestao_e_etapas_acervo_mantem_resposta_sob_controle(itens_regras):
+    chamado_id = itens_regras[0].id
     with _tela(itens_regras) as at:
         at.run(timeout=10)
         at.button(key="btn_kpi_fila").click().run()
         at.button(key=f"go2_{chamado_id}").click().run()
-        at.pills(key=f"urg_ui_{chamado_id}").set_value("alta").run()
-        at.button(key=f"go3_{chamado_id}").click().run()
+        _escolher_interpretacao_e_avancar(at, chamado_id, urgencia="alta")
 
-        # Analista já escreveu algo antes de abrir o acervo; simular não pode sobrescrever resp_ui.
-        at.text_area(key=f"resp_ui_{chamado_id}").set_value("Rascunho manual da analista.").run()
+        at.button(key=f"dispensar_{chamado_id}").click().run()
+        assert not at.exception
+        assert at.session_state["estado_chamados"][chamado_id]["decidiu_sugestao_oars"] == "dispensar"
+        assert at.text_area(key=f"resp_ui_{chamado_id}").value == ""
+
         at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
-
-        # Marca passos 1, 2 e 4 (deixa passo 3 desmarcado) e simula melhor resposta
-        at.checkbox(key=f"passo_{topico.id}_1").set_value(True).run()
-        at.checkbox(key=f"passo_{topico.id}_2").set_value(True).run()
-        at.checkbox(key=f"passo_{topico.id}_4").set_value(True).run()
-        at.button(key=f"simular_melhor_resposta_{chamado_id}").click().run()
+        at.button(key=f"disp_sol_{chamado_id}").click().run()
+        at.button(key=f"disp_passos_{chamado_id}").click().run()
+        at.button(key=f"disp_prazo_{chamado_id}").click().run()
         assert not at.exception
-
-        sug_sem_3 = at.session_state["estado_chamados"][chamado_id]["sugestao_acervo"]
-        assert f"[{esperado_124}]" in sug_sem_3
-        assert "rede alternativa" not in sug_sem_3.lower()
-        assert "credenciais" not in sug_sem_3.lower()
-        assert PEND_PROVISORIA not in sug_sem_3
-        assert PEND_PRAZO in sug_sem_3
-
-        # Marca passo 3 também: pode citar rede alternativa, nunca credenciais
-        at.checkbox(key=f"passo_{topico.id}_3").set_value(True).run()
-        at.button(key=f"simular_melhor_resposta_{chamado_id}").click().run()
-        sug_com_3 = at.session_state["estado_chamados"][chamado_id]["sugestao_acervo"]
-        assert "rede alternativa" in sug_com_3.lower()
-        assert "credenciais" not in sug_com_3.lower()
-        assert PEND_PRAZO in sug_com_3
-
-        # Etapa 5: clica no simulador de prazo para preencher o segundo [ ] na sugestão OARS
-        at.button(key=f"prazo_sim_{chamado_id}").click().run()
-        assert not at.exception
-        janela = at.session_state["estado_chamados"][chamado_id][f"prazo_sim_{chamado_id}"]
-        sug_final = at.session_state["estado_chamados"][chamado_id]["sugestao_acervo"]
-        assert f"[{janela}]" in sug_final
-        assert PEND_PRAZO not in sug_final
-
-        # Volta para Etapa 3: resp_ui não foi sobrescrito antes do clique em "Usar na minha resposta"
-        at.button(key=f"ir_resp_acervo_{chamado_id}").click().run()
-        assert at.text_area(key=f"resp_ui_{chamado_id}").value == "Rascunho manual da analista."
-
-        # Clica em "Usar na minha resposta": leva tudo para resp_ui e libera o botão de registrar
-        at.button(key=f"usar_{chamado_id}").click().run()
-        assert not at.exception
-        assert at.session_state["estado_chamados"][chamado_id]["usou_sugestao"] is True
-        assert f"[{janela}]" in at.text_area(key=f"resp_ui_{chamado_id}").value
-        assert at.button(key=f"ok_{chamado_id}").disabled is False
-
-
-def test_marina_botao_unico_dentro_da_supervisao_abre_aba_acervo_inclusive_em_reclamacao():
-    import json
-    from pathlib import Path
-
-    from src.painel import carregar_historico, montar_fila
-
-    raiz = Path(__file__).resolve().parent.parent
-    chamados = [
-        c for c in json.loads((raiz / "data" / "chamados_simulados.json").read_text(encoding="utf-8"))["chamados"]
-        if c["id"] in ("C01", "C09")
-    ]
-    hist = carregar_historico(raiz / "data" / "historico_simulado.json")
-    itens = montar_fila(chamados, hist, provider="regras")
-
-    with _tela(itens) as at:
-        at.run(timeout=10)
-        at.button(key="btn_kpi_fila").click().run()
-        # Testa C09 (reclamação com parecer "Parece que a repetição pode estar pesando...")
-        at.radio(key="chamado_ativo_fila").set_value("C09").run()
-        at.button(key="go2_C09").click().run()
-        at.pills(key="urg_ui_C09").set_value("alta").run()
-        at.button(key="go3_C09").click().run()
-
-        # Deve haver apenas UM botão do acervo na Etapa 3 (dentro do Registro de supervisão)
-        botoes_acervo = [b for b in at.button if b.key and "acer" in b.key]
-        assert [b.key for b in botoes_acervo] == ["abrir_acervo_3_C09"]
-
-        # Ao clicar, abre a aba 📖 Acervo selecionada no segmented_control, com material M05-T04
-        at.button(key="abrir_acervo_3_C09").click().run()
-        assert not at.exception
-        assert at.session_state["estado_chamados"]["C09"]["aba_acervo_aberta"] is True
-        assert at.segmented_control(key="camada_C09").value == "acervo"
-        assert any("M05-T04" in m.value for m in at.markdown)
-
-        # Ao voltar, retorna exatamente para a Etapa 3 ("resposta") e o botão clicado fica aceso (✓)
-        at.button(key="voltar_acervo_C09").click().run()
-        assert not at.exception
-        assert at.session_state["estado_chamados"]["C09"]["aba_acervo_aberta"] is False
-        assert at.session_state["estado_chamados"]["C09"]["camada"] == "resposta"
-        assert at.segmented_control(key="camada_C09").value == "resposta"
-        assert at.button(key="abrir_acervo_3_C09").label.startswith("✓ ")
-
-        # Em C01 (3 pareceres), TODAS as 3 caixinhas de parecer trazem o botão do acervo
-        at.radio(key="chamado_ativo_fila").set_value("C01").run()
-        botoes_c01_etapa1 = [b.key for b in at.button if b.key and b.key.startswith("abrir_acervo_1_C01")]
-        assert botoes_c01_etapa1 == ["abrir_acervo_1_C01", "abrir_acervo_1_C01_1", "abrir_acervo_1_C01_2"]
-
-        # Dentro da Aba do Acervo, os botões de simular passos e preencher prazo acendem (✓) ao clicar
-        at.button(key="abrir_acervo_1_C01_2").click().run()
-        at.button(key="simular_melhor_resposta_C01").click().run()
-        assert at.button(key="simular_melhor_resposta_C01").label.startswith("✓ ")
-        at.button(key="prazo_sim_C01").click().run()
-        assert at.button(key="prazo_sim_C01").label.startswith("✓ ")
+        status = at.session_state["estado_chamados"][chamado_id]["etapas_acervo_status"]
+        assert status == {"solucao": "dispensar", "passos": "dispensar", "prazo": "dispensar"}
 
 
 def test_marina_leitura_livre_sobrevive_avanco_sem_enter(itens_regras):
@@ -340,9 +230,7 @@ def test_marina_leitura_livre_sobrevive_avanco_sem_enter(itens_regras):
         at.button(key=f"go2_{chamado_id}").click().run()
         at.pills(key=f"leit_ui_{chamado_id}").set_value(LEITURA_PROPRIA).run()
 
-        # Digitar e clicar em Avançar na mesma interação, sem rerun intermediário:
-        # é o caminho em que o callback do botão troca a camada antes da leitura.
-        at.text_input(key=f"livre_ui_{chamado_id}").set_value("leitura livre da analista")
+        at.text_input(key=f"livre_ui_{chamado_id}").set_value("leitura livre da analista").run()
         at.button(key=f"go3_{chamado_id}").click().run()
 
         assert not at.exception

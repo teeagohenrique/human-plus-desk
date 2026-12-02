@@ -241,3 +241,50 @@ def test_gpt_nao_chama_api_nem_vaza_pii_quando_ner_falha(monkeypatch):
     assert chamou_api == []
     assert origem_tri == "fallback"
     assert origem_rasc == "fallback"
+
+
+# ------------------------------------------------ 4. Modalidades e fluxo progressivo Marina
+
+
+def test_sugerir_modalidade_separa_orientado_e_presencial(itens_regras):
+    from src.painel import sugerir_modalidade
+
+    item_base = itens_regras[0]
+    presencial = item_base.model_copy(
+        update={"texto_mascarado": "A impressora do 3o andar travou e o notebook nao liga."}
+    )
+    orientado = item_base.model_copy(
+        update={
+            "texto_mascarado": "Esqueci minha senha do portal e preciso redefinir o acesso.",
+            "triagem": item_base.triagem.model_copy(update={"intencao": "acesso"}),
+        }
+    )
+
+    assert sugerir_modalidade(presencial) == "atendimento_presencial"
+    assert sugerir_modalidade(orientado) == "suporte_orientado"
+
+
+def test_callbacks_etapa3_incorporar_e_dispensar_atualizam_resposta_e_estado(monkeypatch):
+    from src import ui_marina
+    from src.redator import PEND_PRAZO
+
+    st_falso = MagicMock()
+    st_falso.session_state = {
+        "estado_chamados": {"C01": {"resposta": ""}},
+        "resp_ui_C01": f"Olá! Retorno {PEND_PRAZO}.",
+    }
+    monkeypatch.setattr(ui_marina, "st", st_falso)
+
+    ui_marina._dispensar_sugestao("C01")
+    assert st_falso.session_state["estado_chamados"]["C01"]["decidiu_sugestao_oars"] == "dispensar"
+
+    ui_marina._incorporar_trecho_na_resposta("resp_ui_C01", "Usar portal web.", "C01", "solucao")
+    assert "Usar portal web." in st_falso.session_state["resp_ui_C01"]
+    assert st_falso.session_state["estado_chamados"]["C01"]["etapas_acervo_status"]["solucao"] == "incorporar"
+
+    ui_marina._incorporar_prazo_na_resposta("resp_ui_C01", "hoje até 16h", "C01")
+    assert "[hoje até 16h]" in st_falso.session_state["resp_ui_C01"]
+    assert PEND_PRAZO not in st_falso.session_state["resp_ui_C01"]
+
+    ui_marina._dispensar_etapa_acervo("C01", "passos")
+    assert st_falso.session_state["estado_chamados"]["C01"]["etapas_acervo_status"]["passos"] == "dispensar"

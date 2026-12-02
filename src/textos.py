@@ -426,6 +426,38 @@ I18N: dict[str, dict[str, Any]] = {
             "redirecionado ao setor responsável em canal protegido, sem exposição na fila comum."
         ),
         "client_panel_preview_label": "Texto protegido pela máscara LGPD:",
+        # Modalidades (Etapa 1), Trava Etapa 2 e Resposta Progressiva (Etapa 3)
+        "modalidade_section_title": "Etapa 1 · Auditoria inicial por modalidade",
+        "modalidade_section_hint": (
+            "Selecione uma das duas modalidades de atendimento para auditar os relatos 1 por 1, "
+            "confirmar a urgência real e validar se a classificação da IA está correta."
+        ),
+        "modalidade_orientado": "1. Suporte técnico orientado",
+        "modalidade_presencial": "2. Atendimento técnico presencial",
+        "modalidade_orientado_desc": "Atendimento remoto, orientação de uso, acessos e sistemas.",
+        "modalidade_presencial_desc": "Equipamentos físicos, impressoras, estações e rede local.",
+        "modalidade_open_btn": "Auditar esta modalidade",
+        "modalidade_count_label": "{n} chamados nesta caixa",
+        "modalidade_audit_progress": "Auditoria {atual} de {total}",
+        "modalidade_lbl": "Modalidade real — a IA sugeriu {sug} (confirme ou ajuste)",
+        "modalidade_save_next": "Confirmar e próximo →",
+        "modalidade_need_urg": "Escolha explicitamente a urgência real (Alta, Média ou Baixa) para avançar.",
+        "modalidade_done": "Auditoria concluída para esta modalidade. Todos os chamados foram revisados.",
+        "modalidade_back_boxes": "← Voltar às modalidades",
+        "interp_required_warn": "Selecione uma interpretação do caso (ou escreva a sua) para avançar à Etapa 3.",
+        "ctx_analysis_title": "Análise Contextual",
+        "ctx_analysis_unlock_hint": "Decida primeiro sobre a sugestão OARS acima (incorporar ou dispensar) para liberar a Análise Contextual.",
+        "btn_incorporate_suggestion": "Incorporar na resposta",
+        "btn_dismiss_suggestion": "Dispensar sugestão",
+        "btn_incorporate_step": "Incorporar na resposta",
+        "btn_dismiss_step": "Dispensar",
+        "suggestion_dismissed_info": "Sugestão inicial dispensada. Você pode compor a resposta abaixo ou usar a Análise Contextual.",
+        "acervo_inline_title": "Acervo de Soluções · Aplicação etapa por etapa",
+        "acervo_step_solution": "1. Solução provisória sugerida",
+        "acervo_step_steps": "2. Passos orientativos",
+        "acervo_step_schedule": "3. Previsão de horário",
+        "acervo_step_dismissed": "Etapa dispensada para este chamado.",
+        "acervo_step_applied": "Incorporado à resposta ao cliente.",
     },
     "EN": {
         # Navigation and identity
@@ -846,5 +878,37 @@ I18N: dict[str, dict[str, Any]] = {
             "routed to the responsible department on a protected channel, outside the standard queue."
         ),
         "client_panel_preview_label": "Text protected by LGPD masking:",
+        # Service modalities (Step 1), Step 2 gate, and Progressive Reply (Step 3)
+        "modalidade_section_title": "Step 1 · Initial audit by service modality",
+        "modalidade_section_hint": (
+            "Select one of the two service modalities to audit tickets 1 by 1, "
+            "confirm real urgency, and verify whether the AI routing is accurate."
+        ),
+        "modalidade_orientado": "1. Guided technical support",
+        "modalidade_presencial": "2. On-site technical service",
+        "modalidade_orientado_desc": "Remote guidance, access, software usage, and systems.",
+        "modalidade_presencial_desc": "Physical hardware, printers, workstations, and local cabling.",
+        "modalidade_open_btn": "Audit this modality",
+        "modalidade_count_label": "{n} tickets in this queue",
+        "modalidade_audit_progress": "Audit {atual} of {total}",
+        "modalidade_lbl": "Real modality — AI suggested {sug} (confirm or adjust)",
+        "modalidade_save_next": "Confirm & next →",
+        "modalidade_need_urg": "Explicitly select real urgency (High, Medium, or Low) to continue.",
+        "modalidade_done": "Audit complete for this modality. All tickets have been reviewed.",
+        "modalidade_back_boxes": "← Back to modalities",
+        "interp_required_warn": "Select a case interpretation (or write your own) to advance to Step 3.",
+        "ctx_analysis_title": "Contextual Analysis",
+        "ctx_analysis_unlock_hint": "Decide on the OARS suggestion above (incorporate or dismiss) first to unlock Contextual Analysis.",
+        "btn_incorporate_suggestion": "Incorporate into reply",
+        "btn_dismiss_suggestion": "Dismiss suggestion",
+        "btn_incorporate_step": "Incorporate into reply",
+        "btn_dismiss_step": "Dismiss",
+        "suggestion_dismissed_info": "Initial suggestion dismissed. Compose your reply below or use Contextual Analysis.",
+        "acervo_inline_title": "Knowledge Base · Step-by-step application",
+        "acervo_step_solution": "1. Suggested workaround",
+        "acervo_step_steps": "2. Guidance steps",
+        "acervo_step_schedule": "3. Estimated timeframe",
+        "acervo_step_dismissed": "Step dismissed for this ticket.",
+        "acervo_step_applied": "Incorporated into the customer reply.",
     },
 }
