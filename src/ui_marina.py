@@ -9,6 +9,7 @@ Fluxo em três etapas por chamado:
 A IA só sugere. Nada é enviado: a decisão e a resposta ficam registradas na auditoria.
 """
 import html
+import re
 
 import streamlit as st
 
@@ -31,6 +32,7 @@ from src.redator import (
     _PLACEHOLDER,
     PEND_PRAZO,
     PEND_PRAZO_EN,
+    PEND_PROVISORIA,
     formatar_sugestao_acervo,
     pendencias_abertas,
 )
@@ -240,6 +242,7 @@ def _criar_simulacao_e_resetar(provider: str, txt: dict) -> int:
     st.session_state["modalidades_auditadas"] = {}
     st.session_state["auditoria_itens_revisados"] = set()
     st.session_state["auditoria_modalidade_ativa"] = None
+    st.session_state["chamados_vistos"] = set()
     st.session_state["cache_rascunhos"] = {}
     st.session_state["visao_marina"] = None
     _banco_horarios().resetar()
@@ -261,9 +264,95 @@ def _selecionar_indicador(visao: str, quantidade: int) -> None:
     st.session_state["visao_marina"] = None if st.session_state.get("visao_marina") == visao else visao
 
 
+_RE_RESUMO_LINHA = re.compile(
+    r"(?:^|\n|\s)(?:Resumindo|In summary)\s*:[^\n.!?]*(?:[.!?]|$)",
+    re.IGNORECASE,
+)
+_RE_FRASE_PRAZO_PT = re.compile(
+    r"(?P<esp>[ \t]*)[^\n.!?]*" + re.escape(PEND_PRAZO) + r"[^\n.!?]*\.?",
+)
+_RE_FRASE_PRAZO_EN = re.compile(
+    r"(?P<esp>[ \t]*)[^\n.!?]*" + re.escape(PEND_PRAZO_EN) + r"[^\n.!?]*\.?",
+)
+_PASSOS_CASCATA_ORDEM = ("oars", "ctx", "solucao", "passos", "horario", "concluido")
+
+
+def _limpar_sugestao_para_resposta(texto: str) -> str:
+    """Remove o bloco 'Resumindo:' da sugestão inicial para manter a resposta ao cliente coesa.
+
+    O resumo estruturado continua disponível na aba Finalizados como opção expansível.
+    """
+    limpo = _RE_RESUMO_LINHA.sub("\n", texto or "")
+    linhas = [re.sub(r"\s{2,}", " ", ln).strip() for ln in limpo.splitlines()]
+    return "\n\n".join(ln for ln in linhas if ln).strip()
+
+
+def _montar_complemento_solucao(solucao: str, lang: str = "PT") -> str:
+    corpo = (solucao or "").strip().rstrip(".")
+    if not corpo:
+        return ""
+    if lang.upper() == "EN":
+        return f"As a temporary workaround while we work on the permanent fix: {corpo}."
+    return f"Como medida provisória enquanto atuamos na solução definitiva: {corpo}."
+
+
+def _montar_complemento_passos(passos: list[str], lang: str = "PT") -> str:
+    itens = [p.strip() for p in passos if p and p.strip()]
+    if not itens:
+        return ""
+    cabecalho = (
+        "To help move forward smoothly, please follow these steps:"
+        if lang.upper() == "EN"
+        else "Para facilitar os próximos passos, orientamos:"
+    )
+    return cabecalho + "\n" + "\n".join(f"- {p}" for p in itens)
+
+
+def _montar_complemento_horario(janela: str, modalidade: str, lang: str = "PT") -> str:
+    """Formata a frase de previsão de horário conforme a modalidade do serviço."""
+    if modalidade == "atendimento_presencial":
+        if lang.upper() == "EN":
+            return f"The technician's estimated arrival window at your location is {janela}."
+        return f"A previsão de chegada do técnico até você está estimada para {janela}."
+    if lang.upper() == "EN":
+        return f"The estimated resolution window for your case is {janela}."
+    return f"A previsão de solução do seu caso está estimada para {janela}."
+
+
+def _aplicar_complemento_na_resposta(atual: str, trecho: str, *, tipo: str) -> str:
+    """Insere ou substitui um complemento na resposta da analista sem bagunça nem duplicidade."""
+    base = (atual or "").strip()
+    bloco = (trecho or "").strip()
+    if not bloco:
+        return base
+    if tipo == "solucao":
+        if PEND_PROVISORIA in base:
+            return base.replace(PEND_PROVISORIA, bloco).strip()
+        if bloco in base:
+            return base
+        return f"{base}\n\n{bloco}".strip() if base else bloco
+    if tipo == "prazo":
+        if PEND_PRAZO in base:
+            return _RE_FRASE_PRAZO_PT.sub(lambda m: f"{m.group('esp')}{bloco}", base).strip()
+        if PEND_PRAZO_EN in base:
+            return _RE_FRASE_PRAZO_EN.sub(lambda m: f"{m.group('esp')}{bloco}", base).strip()
+        if bloco in base:
+            return base
+        return f"{base}\n\n{bloco}".strip() if base else bloco
+    if bloco in base:
+        return base
+    return f"{base}\n\n{bloco}".strip() if base else bloco
+
+
+def _definir_passo_cascata(item_id: str, destino: str) -> None:
+    estados = st.session_state.setdefault("estado_chamados", {})
+    if item_id in estados and destino in _PASSOS_CASCATA_ORDEM:
+        estados[item_id]["passo_cascata"] = destino
+
+
 def _usar_sugestao(chave_sugestao: str, chave_resposta: str, item_id: str | None = None) -> None:
-    """Leva a sugestão OARS para a resposta ao cliente e libera a Análise Contextual."""
-    sugestao = str(st.session_state.get(chave_sugestao) or "").strip()
+    """Leva a sugestão OARS limpa (sem 'Resumindo:') para a resposta e avança à Análise Contextual."""
+    sugestao = _limpar_sugestao_para_resposta(str(st.session_state.get(chave_sugestao) or ""))
     atual = str(st.session_state.get(chave_resposta) or "").strip()
     estados = st.session_state.setdefault("estado_chamados", {})
     if sugestao and sugestao not in atual:
@@ -274,51 +363,65 @@ def _usar_sugestao(chave_sugestao: str, chave_resposta: str, item_id: str | None
     if item_id and item_id in estados:
         estados[item_id]["usou_sugestao"] = True
         estados[item_id]["decidiu_sugestao_oars"] = "incorporar"
+        estados[item_id]["passo_cascata"] = "ctx"
         estados[item_id]["resposta"] = novo
 
 
 def _dispensar_sugestao(item_id: str) -> None:
-    """Dispensa a sugestão OARS inicial e libera a Análise Contextual."""
+    """Dispensa a sugestão OARS inicial e avança à Análise Contextual."""
     estados = st.session_state.setdefault("estado_chamados", {})
     if item_id in estados:
         estados[item_id]["usou_sugestao"] = False
         estados[item_id]["decidiu_sugestao_oars"] = "dispensar"
+        estados[item_id]["passo_cascata"] = "ctx"
 
 
 def _incorporar_trecho_na_resposta(
-    chave_resposta: str, trecho: str, item_id: str, etapa_key: str
+    chave_resposta: str,
+    trecho: str,
+    item_id: str,
+    etapa_key: str,
+    proximo_passo: str | None = None,
 ) -> None:
-    atual = str(st.session_state.get(chave_resposta) or "").strip()
-    novo = f"{atual}\n\n{trecho}".strip() if atual else trecho
+    atual = str(st.session_state.get(chave_resposta) or "")
+    novo = _aplicar_complemento_na_resposta(atual, trecho, tipo=etapa_key)
     st.session_state[chave_resposta] = novo
     estados = st.session_state.setdefault("estado_chamados", {})
     if item_id in estados:
         estados[item_id]["resposta"] = novo
         estados[item_id].setdefault("etapas_acervo_status", {})[etapa_key] = "incorporar"
+        if proximo_passo in _PASSOS_CASCATA_ORDEM:
+            estados[item_id]["passo_cascata"] = proximo_passo
 
 
-def _incorporar_prazo_na_resposta(chave_resposta: str, janela: str, item_id: str) -> None:
+def _incorporar_prazo_na_resposta(
+    chave_resposta: str,
+    janela: str,
+    item_id: str,
+    *,
+    modalidade: str = "suporte_orientado",
+    lang: str = "PT",
+) -> None:
     atual = str(st.session_state.get(chave_resposta) or "")
-    if PEND_PRAZO in atual or PEND_PRAZO_EN in atual:
-        novo = atual.replace(PEND_PRAZO, f"[{janela}]").replace(PEND_PRAZO_EN, f"[{janela}]")
-    else:
-        novo = (
-            f"{atual.rstrip()}\n\nPrazo previsto: {janela}".strip()
-            if atual.strip()
-            else f"Prazo previsto: {janela}"
-        )
+    frase = _montar_complemento_horario(janela, modalidade, lang=lang)
+    novo = _aplicar_complemento_na_resposta(atual, frase, tipo="prazo")
     st.session_state[chave_resposta] = novo
     estados = st.session_state.setdefault("estado_chamados", {})
     if item_id in estados:
         estados[item_id]["resposta"] = novo
         estados[item_id][f"prazo_sim_{item_id}"] = janela
         estados[item_id].setdefault("etapas_acervo_status", {})["prazo"] = "incorporar"
+        estados[item_id]["passo_cascata"] = "concluido"
 
 
-def _dispensar_etapa_acervo(item_id: str, etapa_key: str) -> None:
+def _dispensar_etapa_acervo(
+    item_id: str, etapa_key: str, proximo_passo: str | None = None
+) -> None:
     estados = st.session_state.setdefault("estado_chamados", {})
     if item_id in estados:
         estados[item_id].setdefault("etapas_acervo_status", {})[etapa_key] = "dispensar"
+        if proximo_passo in _PASSOS_CASCATA_ORDEM:
+            estados[item_id]["passo_cascata"] = proximo_passo
 
 
 def _rotulo_modalidade(chave: str, txt: dict) -> str:
@@ -555,6 +658,15 @@ def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
             st.markdown(f"> {tk.get('texto_mascarado') or '—'}")
 
         if d:
+            with st.expander(txt["fin_summary_expander"], expanded=False):
+                leitura_salva = d.get("leitura") or "—"
+                if leitura_salva != "—":
+                    leitura_salva = traduzir_leitura(str(leitura_salva), txt)
+                st.markdown(
+                    f"- **{txt['col_decision']}:** {decisao}\n"
+                    f"- **{txt['col_urgency']}:** {rotulo_urgencia(urgencia, txt)}\n"
+                    f"- **{txt['col_reading']}:** {leitura_salva}"
+                )
             _render_supervisao(txt, d, chave_unica=f"sup_fin_{escolhido}")
             if d.get("rascunho_ia"):
                 with st.expander(txt["fin_suggestion_ia"]):
@@ -583,21 +695,27 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
             render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
             return None
         ids_fila = [i.id for i in fila]
+        chamados_vistos: set[str] = st.session_state.setdefault("chamados_vistos", set())
         ativo = st.session_state.get("chamado_ativo_fila")
         if ativo not in ids_fila:
             ativo = ids_fila[0]
         # Reatribuição explícita força set_value=True no frontend (bolinha sempre marcada)
         # e mantém o rótulo estável (a seta → é desenhada pelo CSS no item selecionado).
         st.session_state["chamado_ativo_fila"] = ativo
+        chamados_vistos.add(str(ativo))
         rotulos = {
-            i.id: f"{rotulo_urgencia(urgencia_efetiva(i), txt)} {i.id} · "
-                  f"{intencoes.get(i.triagem.intencao, i.triagem.intencao)}"
+            i.id: (
+                f"{':violet[●] ' if i.id not in chamados_vistos else ''}"
+                f"{rotulo_urgencia(urgencia_efetiva(i), txt)} {i.id} · "
+                f"{intencoes.get(i.triagem.intencao, i.triagem.intencao)}"
+            )
             for i in fila
         }
         escolhido = st.radio(
             txt["queue"], list(rotulos), format_func=rotulos.get,
             label_visibility="collapsed", key="chamado_ativo_fila",
         )
+        chamados_vistos.add(escolhido)
     return next(i for i in fila if i.id == escolhido)
 
 
@@ -1000,115 +1118,115 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
             )
 
 
-def _render_acervo_inline(item, estado: dict, txt: dict, chave_resposta: str) -> None:
-    """Renderiza o Acervo de Soluções na própria página da Etapa 3, etapa por etapa."""
+def _render_passo_solucao(item, estado: dict, txt: dict, chave_resposta: str) -> None:
     topico, _ = topico_do_item(item)
     if topico is None:
+        _definir_passo_cascata(item.id, "horario")
+        st.rerun()
         return
     lang = str(txt.get("lang_code", "PT"))
-    status_etapas: dict[str, str] = estado.setdefault("etapas_acervo_status", {})
-
-    with st.container(border=True, key=f"acervo_inline_{item.id}"):
-        st.markdown(f"#### {txt['acervo_inline_title']}")
+    solucao_raw = str(acervo.texto_topico(topico, "solucao_provisoria", lang))
+    complemento = _montar_complemento_solucao(solucao_raw, lang=lang)
+    with st.container(border=True, key=f"acervo_sol_{item.id}"):
+        st.markdown(f"#### {txt['acervo_step_solution']}")
         st.caption(f"**{acervo.texto_topico(topico, 'titulo', lang)}**")
+        st.markdown(complemento)
+        c_inc, c_disp = st.columns(2, gap="small")
+        c_inc.button(
+            txt["btn_incorporate_step"],
+            key=f"inc_sol_{item.id}",
+            type="primary",
+            width="stretch",
+            on_click=_incorporar_trecho_na_resposta,
+            args=(chave_resposta, complemento, item.id, "solucao", "passos"),
+        )
+        c_disp.button(
+            txt["btn_dismiss_step"],
+            key=f"disp_sol_{item.id}",
+            width="stretch",
+            on_click=_dispensar_etapa_acervo,
+            args=(item.id, "solucao", "passos"),
+        )
 
-        # Etapa A: Solução provisória
-        solucao = str(acervo.texto_topico(topico, "solucao_provisoria", lang))
-        with st.container(border=True):
-            st.markdown(f"**{txt['acervo_step_solution']}**")
-            st.markdown(solucao)
-            c_inc, c_disp = st.columns(2, gap="small")
-            c_inc.button(
-                txt["btn_incorporate_step"],
-                key=f"inc_sol_{item.id}",
-                width="stretch",
-                on_click=_incorporar_trecho_na_resposta,
-                args=(chave_resposta, solucao, item.id, "solucao"),
+
+def _render_passo_passos(item, estado: dict, txt: dict, chave_resposta: str) -> None:
+    topico, _ = topico_do_item(item)
+    if topico is None:
+        _definir_passo_cascata(item.id, "horario")
+        st.rerun()
+        return
+    lang = str(txt.get("lang_code", "PT"))
+    passos = list(acervo.texto_topico(topico, "passos", lang))
+    with st.container(border=True, key=f"acervo_passos_{item.id}"):
+        st.markdown(f"#### {txt['acervo_step_steps']}")
+        st.caption(f"**{acervo.texto_topico(topico, 'titulo', lang)}**")
+        marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
+        for idx, passo in enumerate(passos):
+            marcado = st.checkbox(
+                passo,
+                value=bool(marcacoes.get(idx, False)),
+                key=f"inline_passo_{item.id}_{idx}",
             )
-            c_disp.button(
-                txt["btn_dismiss_step"],
-                key=f"disp_sol_{item.id}",
-                width="stretch",
-                on_click=_dispensar_etapa_acervo,
-                args=(item.id, "solucao"),
+            marcacoes[idx] = marcado
+        selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
+        complemento = _montar_complemento_passos(selecionados or passos, lang=lang)
+        c_inc, c_disp = st.columns(2, gap="small")
+        c_inc.button(
+            txt["btn_incorporate_step"],
+            key=f"inc_passos_{item.id}",
+            type="primary",
+            width="stretch",
+            on_click=_incorporar_trecho_na_resposta,
+            args=(chave_resposta, complemento, item.id, "passos", "horario"),
+        )
+        c_disp.button(
+            txt["btn_dismiss_step"],
+            key=f"disp_passos_{item.id}",
+            width="stretch",
+            on_click=_dispensar_etapa_acervo,
+            args=(item.id, "passos", "horario"),
+        )
+
+
+def _render_passo_horario(item, estado: dict, txt: dict, chave_resposta: str) -> None:
+    lang = str(txt.get("lang_code", "PT"))
+    modalidade = _modalidade_efetiva(item)
+    pendentes_totais = max(1, int(st.session_state.get("_pendentes_fila_atual", 1)))
+    urg_atual = str(estado.get("urgencia") or item.triagem.urgencia)
+    slot = _banco_horarios().obter_slot(
+        item.id, urg_atual, pendentes_totais=pendentes_totais
+    )
+    janela = formatar_slot_horario(slot, lang=lang)
+    frase_prevista = _montar_complemento_horario(janela, modalidade, lang=lang)
+    with st.container(border=True, key=f"acervo_horario_{item.id}"):
+        st.markdown(f"#### {txt['acervo_step_schedule']}")
+        st.caption(
+            f"{_rotulo_modalidade(modalidade, txt)} · "
+            + txt["schedule_fifo_caption"].format(
+                urg=txt["niveis"].get(urg_atual, urg_atual),
+                pos=slot.posicao_na_cor,
+                pend=slot.pendentes_totais,
+                slot=janela,
             )
-            if status_etapas.get("solucao") == "incorporar":
-                st.caption(f"✓ {txt['acervo_step_applied']}")
-            elif status_etapas.get("solucao") == "dispensar":
-                st.caption(txt["acervo_step_dismissed"])
-
-        # Etapa B: Passos orientativos (só abre em cascata após decidir sobre a Solução provisória)
-        if status_etapas.get("solucao") in ("incorporar", "dispensar"):
-            passos = list(acervo.texto_topico(topico, "passos", lang))
-            with st.container(border=True):
-                st.markdown(f"**{txt['acervo_step_steps']}**")
-                marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
-                for idx, passo in enumerate(passos):
-                    marcado = st.checkbox(
-                        passo,
-                        value=bool(marcacoes.get(idx, False)),
-                        key=f"inline_passo_{item.id}_{idx}",
-                    )
-                    marcacoes[idx] = marcado
-                selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
-                bloco_passos = "\n".join(f"- {p}" for p in (selecionados or passos))
-                c_inc, c_disp = st.columns(2, gap="small")
-                c_inc.button(
-                    txt["btn_incorporate_step"],
-                    key=f"inc_passos_{item.id}",
-                    width="stretch",
-                    on_click=_incorporar_trecho_na_resposta,
-                    args=(chave_resposta, bloco_passos, item.id, "passos"),
-                )
-                c_disp.button(
-                    txt["btn_dismiss_step"],
-                    key=f"disp_passos_{item.id}",
-                    width="stretch",
-                    on_click=_dispensar_etapa_acervo,
-                    args=(item.id, "passos"),
-                )
-                if status_etapas.get("passos") == "incorporar":
-                    st.caption(f"✓ {txt['acervo_step_applied']}")
-                elif status_etapas.get("passos") == "dispensar":
-                    st.caption(txt["acervo_step_dismissed"])
-
-        # Etapa C: Previsão de horário (só abre em cascata após decidir sobre os Passos)
-        if status_etapas.get("passos") in ("incorporar", "dispensar"):
-            with st.container(border=True):
-                st.markdown(f"**{txt['acervo_step_schedule']}**")
-                pendentes_totais = max(1, int(st.session_state.get("_pendentes_fila_atual", 1)))
-                urg_atual = str(estado.get("urgencia") or item.triagem.urgencia)
-                slot = _banco_horarios().obter_slot(
-                    item.id, urg_atual, pendentes_totais=pendentes_totais
-                )
-                janela = formatar_slot_horario(slot, lang=lang)
-                st.caption(
-                    txt["schedule_fifo_caption"].format(
-                        urg=txt["niveis"].get(urg_atual, urg_atual),
-                        pos=slot.posicao_na_cor,
-                        pend=slot.pendentes_totais,
-                        slot=janela,
-                    )
-                )
-                c_inc, c_disp = st.columns(2, gap="small")
-                c_inc.button(
-                    txt["btn_incorporate_step"],
-                    key=f"inc_prazo_{item.id}",
-                    width="stretch",
-                    on_click=_incorporar_prazo_na_resposta,
-                    args=(chave_resposta, janela, item.id),
-                )
-                c_disp.button(
-                    txt["btn_dismiss_step"],
-                    key=f"disp_prazo_{item.id}",
-                    width="stretch",
-                    on_click=_dispensar_etapa_acervo,
-                    args=(item.id, "prazo"),
-                )
-                if status_etapas.get("prazo") == "incorporar":
-                    st.caption(f"✓ {txt['acervo_step_applied']}")
-                elif status_etapas.get("prazo") == "dispensar":
-                    st.caption(txt["acervo_step_dismissed"])
+        )
+        st.markdown(f"> {frase_prevista}")
+        c_inc, c_disp = st.columns(2, gap="small")
+        c_inc.button(
+            txt["btn_incorporate_step"],
+            key=f"inc_prazo_{item.id}",
+            type="primary",
+            width="stretch",
+            on_click=_incorporar_prazo_na_resposta,
+            args=(chave_resposta, janela, item.id),
+            kwargs={"modalidade": modalidade, "lang": lang},
+        )
+        c_disp.button(
+            txt["btn_dismiss_step"],
+            key=f"disp_prazo_{item.id}",
+            width="stretch",
+            on_click=_dispensar_etapa_acervo,
+            args=(item.id, "prazo", "concluido"),
+        )
 
 
 def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -> None:
@@ -1123,61 +1241,95 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     texto_sugestao_ia = estado.get("sugestao_acervo") or rascunho.texto
     chave_sugestao = f"sug_ui_{item.id}_{leitura_registro or 'base'}"
     chave_resposta = f"resp_ui_{item.id}"
-    st.session_state.setdefault(chave_sugestao, texto_sugestao_ia)
+    st.session_state.setdefault(chave_sugestao, _limpar_sugestao_para_resposta(texto_sugestao_ia))
     st.session_state.setdefault(chave_resposta, estado["resposta"])
 
-    # 1) Primeiro aparece a Sugestão de resposta (OARS) com Incorporar / Dispensar
-    with st.container(border=True):
-        st.markdown(f"**{txt['box_suggestion']}**")
-        st.caption(f"{txt['box_suggestion_hint']} · {rotulo_origem_ia(origem, txt)}")
-        if veio_do_cache:
-            st.caption(f"· {txt['ia_cache_notice']}")
-        for aviso in avisos_limitacao_ia(
-            item.origem_triagem,
-            origem,
-            ner_disponivel=item.ner_disponivel,
-            txt=txt,
-        ):
-            st.caption(f"· {aviso}")
-        if estado.get("acervo_topico_id"):
-            st.badge(txt["acervo_applied_badge"], icon=":material/check:", color="green")
-        st.text_area(txt["box_suggestion"], key=chave_sugestao, height=210, label_visibility="collapsed")
-        col_inc, col_disp = st.columns(2, gap="small")
-        rotulo_inc = (
-            f"✓ {txt['btn_incorporate_suggestion']}"
-            if estado.get("usou_sugestao")
-            else txt["btn_incorporate_suggestion"]
-        )
-        chave_cnt_usar = f"btn_usar_ativo_{item.id}" if estado.get("usou_sugestao") else f"btn_usar_padrao_{item.id}"
-        with col_inc, st.container(key=chave_cnt_usar):
-            st.button(
-                rotulo_inc,
-                key=f"usar_{item.id}",
-                width="stretch",
-                on_click=_usar_sugestao,
-                args=(chave_sugestao, chave_resposta, item.id),
-            )
-        with col_disp:
-            st.button(
-                txt["btn_dismiss_suggestion"],
-                key=f"dispensar_{item.id}",
-                width="stretch",
-                on_click=_dispensar_sugestao,
-                args=(item.id,),
-            )
-        if estado.get("decidiu_sugestao_oars") == "dispensar":
-            st.caption(txt["suggestion_dismissed_info"])
-
     pacote = detalhes_supervisao(item, leitura_registro, leitura_livre, estado["urgencia"], texto_sugestao_ia, origem)
+    topico_ac, _ = topico_do_item(item)
 
-    # 2) Só depois de decidir sobre a Sugestão OARS aparece a Análise Contextual (opções lado a lado)
-    if not estado.get("decidiu_sugestao_oars"):
-        st.caption(txt["ctx_analysis_unlock_hint"])
-    else:
+    passo_atual = str(estado.get("passo_cascata") or "oars")
+    if passo_atual not in _PASSOS_CASCATA_ORDEM:
+        passo_atual = "oars"
+        estado["passo_cascata"] = passo_atual
+
+    titulos_passos = {
+        "oars": (1, txt["cascade_step_oars"]),
+        "ctx": (2, txt["cascade_step_ctx"]),
+        "solucao": (3, txt["cascade_step_sol"]),
+        "passos": (4, txt["cascade_step_passos"]),
+        "horario": (5, txt["cascade_step_horario"]),
+    }
+    passo_anterior = {
+        "ctx": "oars",
+        "solucao": "ctx",
+        "passos": "solucao",
+        "horario": "passos" if topico_ac is not None else "ctx",
+        "concluido": "horario",
+    }
+
+    # Barra de progresso da cascata: exibe apenas 1 etapa por vez com opção de voltar
+    col_prog, col_voltar = st.columns([3.0, 1.3], vertical_alignment="center")
+    with col_prog:
+        if passo_atual in titulos_passos:
+            num_p, nome_p = titulos_passos[passo_atual]
+            st.caption(txt["cascade_progress"].format(atual=num_p, total=5, titulo=nome_p))
+        else:
+            st.caption(txt["cascade_done_notice"])
+    with col_voltar:
+        if passo_atual in passo_anterior:
+            st.button(
+                txt["cascade_back_btn"],
+                key=f"voltar_cascata_{item.id}_{passo_atual}",
+                width="stretch",
+                on_click=_definir_passo_cascata,
+                args=(item.id, passo_anterior[passo_atual]),
+            )
+
+    # Renderiza SOMENTE o cartão da etapa ativa da cascata (1 por vez)
+    if passo_atual == "oars":
+        with st.container(border=True, key=f"cascata_oars_{item.id}"):
+            st.markdown(f"**{txt['box_suggestion']}**")
+            st.caption(f"{txt['box_suggestion_hint']} · {rotulo_origem_ia(origem, txt)}")
+            if veio_do_cache:
+                st.caption(f"· {txt['ia_cache_notice']}")
+            for aviso in avisos_limitacao_ia(
+                item.origem_triagem,
+                origem,
+                ner_disponivel=item.ner_disponivel,
+                txt=txt,
+            ):
+                st.caption(f"· {aviso}")
+            if estado.get("acervo_topico_id"):
+                st.badge(txt["acervo_applied_badge"], icon=":material/check:", color="green")
+            st.text_area(txt["box_suggestion"], key=chave_sugestao, height=180, label_visibility="collapsed")
+            col_inc, col_disp = st.columns(2, gap="small")
+            rotulo_inc = (
+                f"✓ {txt['btn_incorporate_suggestion']}"
+                if estado.get("usou_sugestao")
+                else txt["btn_incorporate_suggestion"]
+            )
+            chave_cnt_usar = f"btn_usar_ativo_{item.id}" if estado.get("usou_sugestao") else f"btn_usar_padrao_{item.id}"
+            with col_inc, st.container(key=chave_cnt_usar):
+                st.button(
+                    rotulo_inc,
+                    key=f"usar_{item.id}",
+                    type="primary",
+                    width="stretch",
+                    on_click=_usar_sugestao,
+                    args=(chave_sugestao, chave_resposta, item.id),
+                )
+            with col_disp:
+                st.button(
+                    txt["btn_dismiss_suggestion"],
+                    key=f"dispensar_{item.id}",
+                    width="stretch",
+                    on_click=_dispensar_sugestao,
+                    args=(item.id,),
+                )
+    elif passo_atual == "ctx":
         with st.container(border=True, key=f"analise_contextual_{item.id}"):
             st.markdown(f"#### {txt['ctx_analysis_title']}")
             st.caption(txt["ethics_no_client_history"])
-            topico_ac, _ = topico_do_item(item)
             niveis = txt["niveis"]
             opcoes_ctx: list[dict[str, str]] = []
             for p in item.palpites:
@@ -1198,18 +1350,32 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 with col, st.container(border=True, height="stretch"):
                     st.markdown(f"**{opt['titulo']}**")
                     st.caption(f"{opt['badge']} · {opt['detalhe']}")
-                    if topico_ac is not None and st.button(
-                        txt["acervo_open_btn_sup"],
-                        key=f"abrir_acervo_3_{item.id}" if idx == 0 else f"abrir_acervo_3_{item.id}_{idx}",
-                        width="stretch",
-                    ):
-                        estado["acervo_inline_aberto"] = True
+                    if topico_ac is not None:
+                        st.button(
+                            txt["acervo_open_btn_sup"],
+                            key=f"abrir_acervo_3_{item.id}" if idx == 0 else f"abrir_acervo_3_{item.id}_{idx}",
+                            type="primary",
+                            width="stretch",
+                            on_click=_definir_passo_cascata,
+                            args=(item.id, "solucao"),
+                        )
+            st.button(
+                txt["cascade_skip_ctx_btn"],
+                key=f"pular_ctx_{item.id}",
+                width="stretch",
+                on_click=_definir_passo_cascata,
+                args=(item.id, "horario"),
+            )
+    elif passo_atual == "solucao":
+        _render_passo_solucao(item, estado, txt, chave_resposta)
+    elif passo_atual == "passos":
+        _render_passo_passos(item, estado, txt, chave_resposta)
+    elif passo_atual == "horario":
+        _render_passo_horario(item, estado, txt, chave_resposta)
+    else:
+        render_estado("sucesso", txt["cascade_done_notice"])
 
-        # 3) Acervo inline logo abaixo na própria página (sem voltar de aba)
-        if estado.get("acervo_inline_aberto"):
-            _render_acervo_inline(item, estado, txt, chave_resposta)
-
-    # 4) Resposta ao cliente acompanha abaixo o tempo todo
+    # Caixa de resposta ao cliente acompanha abaixo sendo montada de forma coesa
     with st.container(border=True, key="caixa_resposta"):
         st.markdown(f"**{txt['box_reply']}**")
         st.caption(txt["box_reply_hint"])

@@ -283,7 +283,8 @@ def test_callbacks_etapa3_incorporar_e_dispensar_atualizam_resposta_e_estado(mon
     assert st_falso.session_state["estado_chamados"]["C01"]["etapas_acervo_status"]["solucao"] == "incorporar"
 
     ui_marina._incorporar_prazo_na_resposta("resp_ui_C01", "hoje até 16h", "C01")
-    assert "[hoje até 16h]" in st_falso.session_state["resp_ui_C01"]
+    assert "hoje até 16h" in st_falso.session_state["resp_ui_C01"]
+    assert PEND_PRAZO not in st_falso.session_state["resp_ui_C01"]
     assert PEND_PRAZO not in st_falso.session_state["resp_ui_C01"]
 
     ui_marina._dispensar_etapa_acervo("C01", "passos")

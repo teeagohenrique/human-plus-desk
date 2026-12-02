@@ -16,6 +16,7 @@ import altair as alt
 import streamlit as st
 
 from src import acervo
+from src.empresas import rastreio_corporativo
 from src.painel import carregar_historico, montar_fila
 from src.percepcao import JANELA_DIAS, LEITURAS
 from src.tema_dxc import obter_tokens_tema
@@ -253,15 +254,25 @@ def _cadastro_simulado_supervisao_completo() -> dict[str, dict[str, str]]:
 
 def dados_simulados_supervisao(chamado_id: str) -> dict[str, str]:
     """Dados de identificação do solicitante na visão do Rafael; Marina não os recebe."""
-    return _cadastro_simulado_supervisao_completo().get(
-        chamado_id,
-        {
-            "nome": f"Cliente {chamado_id}",
-            "empresa": "Empresa não informada",
-            "funcao": "Função não informada",
-            "matricula": "—",
-        },
-    )
+    base = _cadastro_simulado_supervisao_completo().get(chamado_id)
+    if base is not None:
+        rastreio = rastreio_corporativo(chamado_id, nome_empresa=base.get("empresa"))
+        return {
+            **base,
+            "cnpj": rastreio["cnpj"],
+            "telefone": rastreio["telefone"],
+            "email": rastreio["email"],
+        }
+    rastreio = rastreio_corporativo(chamado_id)
+    return {
+        "nome": rastreio["usuario"],
+        "empresa": rastreio["empresa"],
+        "cnpj": rastreio["cnpj"],
+        "telefone": rastreio["telefone"],
+        "email": rastreio["email"],
+        "funcao": "Usuário corporativo (simulado)",
+        "matricula": f"M-{chamado_id}",
+    }
 
 
 

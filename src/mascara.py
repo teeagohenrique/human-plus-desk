@@ -22,6 +22,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from src.empresas import remover_envelope_corporativo
+
 logger = logging.getLogger(__name__)
 
 # Mantido como estava: outros módulos podem importar PADROES.
@@ -305,6 +307,7 @@ def mascarar(texto: str) -> ResultadoMascara:
     if not texto or not isinstance(texto, str):
         raise ValueError("texto deve ser uma string não vazia")
 
+    texto = remover_envelope_corporativo(texto)
     if len(texto.strip()) < 3:
         logger.warning("mascarar: texto muito curto (%d chars)", len(texto))
         return ResultadoMascara(

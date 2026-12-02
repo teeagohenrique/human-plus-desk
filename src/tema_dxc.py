@@ -570,10 +570,15 @@ def render_tema(dark_mode: bool = False) -> None:
             background-color: {bg_widget} !important;
             color: {txt_main} !important;
             border-color: {border_card} !important;
+            cursor: pointer !important;
+            user-select: none !important;
         }}
         div[data-testid="stSelectbox"] input {{
             background-color: transparent !important;
             color: {txt_main} !important;
+            caret-color: transparent !important;
+            cursor: pointer !important;
+            user-select: none !important;
         }}
         div[data-testid="stSelectbox"] button[aria-label="Open"],
         div[data-testid="stSelectbox"] button[aria-label="Clear value"] {{
@@ -1008,6 +1013,27 @@ def render_tema(dark_mode: bool = False) -> None:
             text-transform: uppercase; color: {eyebrow_fg} !important;
             background: {eyebrow_bg}; border: 1px solid {eyebrow_bd};
             border-radius: var(--hpd-radius-pill); padding: 3px 10px; margin-bottom: 6px; font-weight: 600;
+        }}
+        @keyframes hpdTicketPulse {{
+            0%, 100% {{
+                box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35);
+                border-color: rgba(124, 58, 237, 0.55);
+            }}
+            50% {{
+                box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+                border-color: rgba(217, 43, 107, 0.72);
+            }}
+        }}
+        .st-key-chamado_ativo_fila div[role="radiogroup"] label:has(span[style*="color"] ~ span[style*="color"]) {{
+            border: 1px solid rgba(124, 58, 237, 0.45);
+            border-radius: 8px;
+            padding: 4px 8px;
+            animation: hpdTicketPulse 2.2s ease-in-out infinite;
+        }}
+        @media (prefers-reduced-motion: reduce) {{
+            .st-key-chamado_ativo_fila div[role="radiogroup"] label:has(span[style*="color"] ~ span[style*="color"]) {{
+                animation: none !important;
+            }}
         }}
         #MainMenu {{ visibility: hidden; }}
         [data-testid="stAppDeployButton"] {{ display: none; }}

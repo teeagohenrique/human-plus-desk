@@ -29,6 +29,13 @@ from src.drift_curadoria import (
 from src.finops import TABELA_PRECOS_USD_POR_1M, ResumoFinOps
 from src.llm import modelo_padrao_provider, obter_resumo_finops
 from src.painel import calibracao_triagem, gerar_simulado, marcador_reabertura, metricas
+from src.prompt_config import (
+    FORMATOS_VALIDOS,
+    TONS_VALIDOS,
+    ConfigPrompt,
+    carregar_prompt_config,
+    salvar_prompt_config,
+)
 from src.tema_dxc import obter_tokens_tema, render_card_cascata
 from src.ui_cliente import render_painel_cliente
 from src.ui_comum import (
@@ -353,12 +360,18 @@ def _expander_auditoria(txt: dict, agente: str, pode_reabrir: bool = False) -> N
                 for cid, tk in finalizados.items()
             }
             alvo = st.selectbox(
-                txt["db_reopen_select"], list(rotulos), format_func=lambda cid: rotulos[cid], key="db_reopen_alvo"
+                txt["db_reopen_select"],
+                list(rotulos),
+                format_func=lambda cid: rotulos[cid],
+                key="db_reopen_alvo",
+                filter_mode=None,
             )
             ident = dados_simulados_supervisao(alvo)
             st.caption(
                 f"**{txt['rafael_ident_title']}** "
-                f"{ident['nome']} · {ident['empresa']} · {ident['funcao']} · {ident['matricula']}"
+                f"{ident['nome']} · {ident['empresa']} · "
+                f"CNPJ {ident.get('cnpj', '—')} · {ident.get('telefone', '—')} · "
+                f"{ident.get('email', '—')} · {ident['funcao']} · {ident['matricula']}"
             )
             texto_rafael = resolver_arroba_rafael(alvo, finalizados[alvo].get("resposta_final"))
             if texto_rafael:
@@ -538,6 +551,47 @@ def _expander_drift_curadoria(
             st.caption(txt["drift_export_empty"])
 
 
+def _expander_prompt_engineer(txt: dict) -> None:
+    """Painel de Engenharia de Prompt: ajusta tom, formato/estilo e regras de resposta."""
+    cfg = carregar_prompt_config()
+    with st.expander(txt["prompt_eng_title"], expanded=False):
+        st.caption(txt["prompt_eng_caption"])
+        col_tom, col_fmt = st.columns(2, gap="medium")
+        with col_tom:
+            tom = st.selectbox(
+                txt["prompt_eng_tone"],
+                options=list(TONS_VALIDOS),
+                index=TONS_VALIDOS.index(cfg.tom),
+                format_func=lambda k: txt["prompt_tones"][k],
+                key="prompt_eng_tom_ui",
+                filter_mode=None,
+            )
+        with col_fmt:
+            formato = st.selectbox(
+                txt["prompt_eng_format"],
+                options=list(FORMATOS_VALIDOS),
+                index=FORMATOS_VALIDOS.index(cfg.formato),
+                format_func=lambda k: txt["prompt_formats"][k],
+                key="prompt_eng_fmt_ui",
+                filter_mode=None,
+            )
+        regras = st.text_area(
+            txt["prompt_eng_rules"],
+            value=cfg.regras,
+            height=90,
+            key="prompt_eng_regras_ui",
+        )
+        if st.button(
+            txt["prompt_eng_save"],
+            key="prompt_eng_salvar_btn",
+            type="primary",
+            width="stretch",
+        ):
+            salvar_prompt_config(ConfigPrompt(tom=tom, formato=formato, regras=regras.strip() or cfg.regras))
+            st.session_state["cache_rascunhos"] = {}
+            st.toast(txt["prompt_eng_saved"])
+
+
 def tela_rafael(
     provider: str,
     escuro: bool,
@@ -601,6 +655,8 @@ def tela_rafael(
     if pode_calibrar:
         st.divider()
         _expander_drift_curadoria(eventos, usar_sim, txt, exibir_metricas=(m["total"] > 0))
+        st.divider()
+        _expander_prompt_engineer(txt)
 
     st.divider()
     with st.expander(txt["autonomy_title"]):

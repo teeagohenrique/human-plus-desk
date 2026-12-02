@@ -16,6 +16,7 @@ import re
 from pydantic import BaseModel
 
 from src.mascara import mascarar
+from src.prompt_config import ConfigPrompt, carregar_prompt_config
 from src.triagem import Triagem
 
 PEND_PRAZO = "[PRAZO DE RETORNO: a analista preenche]"
@@ -108,8 +109,15 @@ def gerar_rascunho(
     triagem: Triagem,
     palpites: list | None = None,
     leitura: str | None = None,
+    config_prompt: ConfigPrompt | None = None,
 ) -> Rascunho:
-    partes = ["Olá!"]
+    cfg = config_prompt or carregar_prompt_config()
+    saudacoes = {
+        "empatico": "Olá!",
+        "executivo": "Prezado(a),",
+        "tecnico": "Olá, equipe técnica em atendimento.",
+    }
+    partes = [saudacoes[cfg.tom]]
 
     # Reflexão (só com o que está no chamado, em linguagem de hipótese)
     if triagem.recorrente:
@@ -119,11 +127,12 @@ def gerar_rascunho(
         partes.append(f'Anotei a sua referência de prazo: "{prazo}".')
 
     # Reflexão adaptada à leitura escolhida pela analista (Agente 2 -> Agente 3)
-    if leitura and leitura in REFLEXOES_LEITURA:
+    if leitura and leitura in REFLEXOES_LEITURA and cfg.formato != "curto":
         partes.append(REFLEXOES_LEITURA[leitura])
 
     # Afirmação
-    partes.append("Agradeço por ter nos avisado.")
+    if cfg.formato != "curto":
+        partes.append("Agradeço por ter nos avisado.")
 
     # Resumo + pergunta aberta (prioriza confirmação de necessidade não dita da Percepção)
     if triagem.intencao in RESUMOS:
@@ -132,12 +141,13 @@ def gerar_rascunho(
     if palpite_nao_dito:
         partes.append(palpite_nao_dito.pergunta_confirmacao)
     else:
-        partes.append(PERGUNTAS[triagem.intencao])
+        partes.append(PERGUNTAS.get(triagem.intencao, PERGUNTAS["indefinida"]))
 
     # Compromissos ficam em branco, para a analista decidir
     partes.append(f"Vou analisar o seu caso e te dar um retorno {PEND_PRAZO}. {PEND_PROVISORIA}")
 
-    texto = " ".join(partes)
+    separador = "\n" if cfg.formato == "estruturado" else " "
+    texto = separador.join(partes)
     ok, retorno = validar_rascunho(texto, chamado_mascarado)
     return Rascunho(
         texto=texto,

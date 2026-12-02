@@ -127,8 +127,11 @@ def test_app_preserva_estado_do_chamado_ao_trocar_idioma(itens_regras):
         at.button(key="btn_kpi_fila").click().run()
         at.button(key=f"go2_{chamado_id}").click().run()
         at.segmented_control(key=f"camada_{chamado_id}").set_value("decisao").run()
+        assert at.session_state[f"leit_ui_{chamado_id}"] is None
+        opcoes_leit = at.pills(key=f"leit_ui_{chamado_id}").options
+        at.pills(key=f"leit_ui_{chamado_id}").set_value(opcoes_leit[0]).run()
         at.pills(key=f"urg_ui_{chamado_id}").set_value("alta").run()
-        assert at.session_state[f"leit_ui_{chamado_id}"] is not None
+        assert at.session_state[f"leit_ui_{chamado_id}"] == opcoes_leit[0]
 
         antes = {chave: at.session_state[chave] for chave in chaves}
         at.button(key="set_lang_en").click().run()

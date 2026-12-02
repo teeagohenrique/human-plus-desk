@@ -44,6 +44,7 @@ from src.finops import (
     tarifa_conhecida,
 )
 from src.mascara import mascarar_texto_livre
+from src.prompt_config import carregar_prompt_config, instrucoes_prompt_llm
 from src.redator import (
     PEND_PRAZO,
     PEND_PROVISORIA,
@@ -911,9 +912,11 @@ def _prompt_rascunho(
         "; ".join(getattr(p, "hipotese", str(p)) for p in (palpites or [])) or "nenhum"
     )
     leitura_mascarada = mascarar_texto_livre(leitura)
+    diretrizes_prompt = mascarar_texto_livre(instrucoes_prompt_llm(carregar_prompt_config()))
     return (
         "Escreva um rascunho curto de resposta de service desk em português no estilo OARS "
         "(reflexão, afirmação, resumo e pergunta aberta).\n"
+        f"{diretrizes_prompt}\n"
         "Regras obrigatórias (verificadas por guardrail determinístico):\n"
         f"1. Nunca prometa prazo ou compromisso; inclua os marcadores {PEND_PRAZO} e {PEND_PROVISORIA}.\n"
         "2. Nunca rotule a pessoa (ex.: 'você está nervoso'); fale apenas de sinais do texto.\n"

@@ -15,6 +15,8 @@ ANINHADOS = (
     "hipoteses",
     "perguntas_hipotese",
     "acoes",
+    "prompt_tones",
+    "prompt_formats",
 )
 
 

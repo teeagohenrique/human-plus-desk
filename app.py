@@ -278,6 +278,7 @@ def main() -> None:
             format_func=lambda k: rotulos_provider[k],
             help=txt["adapter_help"],
             key="provider_ui",
+            filter_mode=None,
         )
         if provider == "gemini":
             st.info(txt["gemini_first_load_warn"])

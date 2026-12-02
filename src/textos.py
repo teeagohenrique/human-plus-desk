@@ -240,6 +240,8 @@ I18N: dict[str, dict[str, Any]] = {
         "fin_no_reply": "Resposta registrada sem texto (registro anterior à gravação do texto final).",
         "fin_customer_msg": "Mensagem recebida do cliente",
         "fin_suggestion_ia": "Sugestão da IA (para comparação)",
+        "fin_summary_expander": "Resumo do atendimento (opcional)",
+        "fin_summary_empty": "Nenhum resumo estruturado registrado para este chamado.",
         # Rafael
         "kpi_total": "Decisões",
         "kpi_adapted": "Adaptadas",
@@ -457,6 +459,15 @@ I18N: dict[str, dict[str, Any]] = {
         "acervo_step_steps": "2. Passos orientativos",
         "acervo_step_schedule": "3. Previsão de horário",
         "acervo_step_dismissed": "Etapa dispensada para este chamado.",
+        "cascade_progress": "Etapa {atual} de {total} · {titulo}",
+        "cascade_done_notice": "Etapas de apoio concluídas. Revise a resposta organizada abaixo e registre o atendimento.",
+        "cascade_back_btn": "‹ Voltar etapa anterior",
+        "cascade_skip_ctx_btn": "Avançar sem Acervo →",
+        "cascade_step_oars": "Sugestão inicial (OARS)",
+        "cascade_step_ctx": "Análise Contextual",
+        "cascade_step_sol": "Solução provisória",
+        "cascade_step_passos": "Passos práticos",
+        "cascade_step_horario": "Previsão de horário",
         "acervo_step_applied": "Incorporado à resposta ao cliente.",
         "btn_new_simulation": "Criar simulação / Reset",
         "toast_new_simulation": "Nova simulação criada com {n} chamados automáticos e fila reiniciada.",
@@ -468,6 +479,27 @@ I18N: dict[str, dict[str, Any]] = {
             "Fila dinâmica por urgência ({urg}): {pos}º da cor · dividido entre {pend} pendentes · "
             "slot exato: {slot}"
         ),
+        # Engenharia de Prompt (Tom, Formato e Regras)
+        "prompt_eng_title": "Engenharia de Prompt (Tom, Formato e Regras)",
+        "prompt_eng_caption": (
+            "Personalize o tom, o formato e as regras aplicadas às sugestões de resposta "
+            "(offline e APIs), preservando os guardrails de [colchetes] e LGPD."
+        ),
+        "prompt_eng_tone": "Tom da resposta",
+        "prompt_eng_format": "Formato / estilo",
+        "prompt_eng_rules": "Regras operacionais de resposta",
+        "prompt_eng_save": "Aplicar configuração de prompt",
+        "prompt_eng_saved": "Configuração de prompt salva e aplicada às próximas sugestões.",
+        "prompt_tones": {
+            "empatico": "Empático e acolhedor",
+            "executivo": "Executivo e objetivo",
+            "tecnico": "Técnico e estruturado",
+        },
+        "prompt_formats": {
+            "estruturado": "Estruturado (blocos)",
+            "corrido": "Texto corrido",
+            "curto": "Curto (direto ao ponto)",
+        },
     },
     "EN": {
         # Navigation and identity
@@ -702,6 +734,8 @@ I18N: dict[str, dict[str, Any]] = {
         "fin_no_reply": "Reply logged without text (record predates final text storage).",
         "fin_customer_msg": "Message received from the customer",
         "fin_suggestion_ia": "AI suggestion (for comparison)",
+        "fin_summary_expander": "Case summary (optional)",
+        "fin_summary_empty": "No structured summary recorded for this ticket.",
         # Rafael
         "kpi_total": "Decisions",
         "kpi_adapted": "Adapted",
@@ -919,6 +953,15 @@ I18N: dict[str, dict[str, Any]] = {
         "acervo_step_steps": "2. Guidance steps",
         "acervo_step_schedule": "3. Estimated timeframe",
         "acervo_step_dismissed": "Step dismissed for this ticket.",
+        "cascade_progress": "Step {atual} of {total} · {titulo}",
+        "cascade_done_notice": "Assistance steps completed. Review the organized reply below and log the response.",
+        "cascade_back_btn": "‹ Back to previous step",
+        "cascade_skip_ctx_btn": "Continue without Knowledge Base →",
+        "cascade_step_oars": "Initial suggestion (OARS)",
+        "cascade_step_ctx": "Contextual Analysis",
+        "cascade_step_sol": "Workaround",
+        "cascade_step_passos": "Practical steps",
+        "cascade_step_horario": "Estimated timeframe",
         "acervo_step_applied": "Incorporated into the customer reply.",
         "btn_new_simulation": "Create simulation / Reset",
         "toast_new_simulation": "New simulation created with {n} automated tickets and queue reset.",
@@ -930,5 +973,26 @@ I18N: dict[str, dict[str, Any]] = {
             "Dynamic urgency queue ({urg}): #{pos} in color · split across {pend} pending · "
             "exact slot: {slot}"
         ),
+        # Prompt Engineering (Tone, Format & Rules)
+        "prompt_eng_title": "Prompt Engineering (Tone, Format & Rules)",
+        "prompt_eng_caption": (
+            "Customize tone, format, and rules applied to reply suggestions "
+            "(offline and APIs), while preserving [bracket] guardrails and LGPD."
+        ),
+        "prompt_eng_tone": "Reply tone",
+        "prompt_eng_format": "Format / style",
+        "prompt_eng_rules": "Operational reply rules",
+        "prompt_eng_save": "Apply prompt configuration",
+        "prompt_eng_saved": "Prompt configuration saved and applied to upcoming suggestions.",
+        "prompt_tones": {
+            "empatico": "Empathetic & warm",
+            "executivo": "Executive & concise",
+            "tecnico": "Technical & structured",
+        },
+        "prompt_formats": {
+            "estruturado": "Structured (blocks)",
+            "corrido": "Flowing prose",
+            "curto": "Short (to the point)",
+        },
     },
 }

@@ -10,6 +10,8 @@ from __future__ import annotations
 import random
 import time
 
+from src.empresas import envelopar_mensagem_corporativa, rastreio_corporativo
+
 # Catálogo de contextos de serviço da empresa (modalidade orientada e presencial).
 _CENARIOS_SERVICO: tuple[dict[str, str], ...] = (
     # Suporte técnico orientado (remoto: sistemas, acesso, e-mail, dúvidas, dados)
@@ -147,11 +149,14 @@ def gerar_chamados_simulados(
 
     chamados: list[dict[str, str]] = []
     for idx, cen in enumerate(selecionados, start=1):
+        cid = f"S{idx:02d}"
         saudacao = rng.choice(_VARIACOES_ABERTURA)
-        texto = f"{saudacao} {cen['abertura']} {cen['impacto']}"
+        relato = f"{saudacao} {cen['abertura']} {cen['impacto']}"
+        meta = rastreio_corporativo(cid)
         chamados.append({
-            "id": f"S{idx:02d}",
-            "texto": texto,
+            "id": cid,
+            "texto": envelopar_mensagem_corporativa(cid, relato),
             "modalidade_origem": cen["modalidade"],
+            "empresa": meta["empresa"],
         })
     return chamados
