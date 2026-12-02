@@ -95,7 +95,7 @@ streamlit run app.py
 ```
 
 * **Configuração (`.env`, ignorado pelo Git):** copie `.env.example` para `.env`. Defina `AUTH_SEED_USUARIOS` (obrigatório em modo *fail-closed* para login local) e, opcionalmente, `GEMINI_API_KEY`, `OPENAI_API_KEY` ou `AWS_REGION` + `BEDROCK_MODEL_ID`.
-* **O que a suíte de testes protege (`505 passed`, `91%` cobertura global, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado em `2026-12-02`, PR #34):**
+* **O que a suíte de testes protege (`505+ passed`, `91%` cobertura global com piso `--cov-fail-under=85`, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado na `main` em `330eb9f`, `2026-12-02`):**
   * **Blindagem LGPD adversarial:** bloqueio *fail-closed* quando o NER falha, remoção do envelope corporativo para a analista e testes sobre o prompt efetivamente enviado à nuvem.
   * **Guardrail OARS & Prompt Injection:** bloqueio de promessas de prazo, rótulos sobre pessoas e instruções injetadas no texto do chamado.
   * **Controle humano & RBAC (3 perfis — Marina, Lucas e Rafael):** trava passo a passo na triagem inicial sem pré-seleção, cascata 1-por-vez (`oars → ctx → solucao → horario`), painel dedicado de Suporte Técnico Orientado (`src/ui_tecnico.py`) com Painel do Cliente exclusivo, acompanhamento técnico em Gestão (`src/ui_rafael.py`), `PBKDF2-HMAC-SHA256` contra enumeração por tempo e isolamento de sessão no logout (`st.session_state.clear()`).

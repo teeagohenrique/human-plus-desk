@@ -45,11 +45,13 @@ def montar_orientacao_tecnica(
     *,
     modalidade: str = "suporte_orientado",
     lang: str = "PT",
+    agente: str = "Lucas",
 ) -> str:
     """Constrói rascunho técnico a partir apenas dos passos marcados pela equipe."""
     itens = [p.strip() for p in passos if p and p.strip()]
     if not itens:
         return ""
+    nome = (agente or "Lucas").strip().title()
     if modalidade == "atendimento_presencial":
         cab = (
             "Field checklist verified during visit:"
@@ -63,9 +65,9 @@ def montar_orientacao_tecnica(
             else "Passos de orientação técnica validados para o seu caso:"
         )
         assinatura = (
-            "\n\nBest regards,\nLucas — Guided Technical Support | Human + Desk"
+            f"\n\nBest regards,\n{nome} — Guided Technical Support | Human + Desk"
             if lang.upper() == "EN"
-            else "\n\nAtenciosamente,\nLucas — Suporte Técnico Orientado | Human + Desk"
+            else f"\n\nAtenciosamente,\n{nome} — Suporte Técnico Orientado | Human + Desk"
         )
         return cab + "\n" + "\n".join(f"- {p}" for p in itens) + assinatura
     return cab + "\n" + "\n".join(f"- {p}" for p in itens)
@@ -122,6 +124,7 @@ def _render_lista_modalidade(
                         selecionados or passos,
                         modalidade=modalidade,
                         lang=lang,
+                        agente=agente,
                     )
                     st.session_state[f"tec_resp_{cid}"] = rascunho_tec
                     ordem["orientacao_tecnica"] = rascunho_tec
@@ -145,23 +148,6 @@ def _render_lista_modalidade(
                 ordem["status"] = "concluido"
                 ordem["concluido_por"] = agente
                 render_estado("sucesso", txt["tech_outcome_done"].format(id=cid))
-
-
-def render_painel_tecnico(txt: dict, agente: str = "Lucas") -> None:
-    """Renderiza o Painel Simulado da Equipe Técnica em um expander isolado."""
-    ordens: list[dict] = st.session_state.setdefault("fila_equipe_tecnica", [])
-    pendentes = sum(1 for o in ordens if o.get("status") != "concluido")
-    titulo = f"{txt['tech_panel_title']} ({pendentes})" if pendentes else txt["tech_panel_title"]
-    with st.expander(titulo, expanded=False):
-        st.caption(txt["tech_panel_subtitle"])
-        if not ordens:
-            st.caption(txt["tech_panel_empty"])
-            return
-        aba_or, aba_pr = st.tabs([txt["tech_tab_orientado"], txt["tech_tab_presencial"]])
-        with aba_or:
-            _render_lista_modalidade(ordens, "suporte_orientado", txt, agente=agente)
-        with aba_pr:
-            _render_lista_modalidade(ordens, "atendimento_presencial", txt, agente=agente)
 
 
 def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:

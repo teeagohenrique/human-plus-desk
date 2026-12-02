@@ -315,3 +315,19 @@ def test_app_erro_de_renderizacao_exibe_mensagem_sem_excecao(itens_regras):
         )
 
 
+def test_app_logout_limpa_session_state_e_retorna_ao_login(itens_regras):
+    with _app(itens_regras) as (at, _):
+        at.session_state["visao_marina"] = "fila"
+        at.session_state["dado_sensivel_sessao"] = "deve_sumir"
+        at.run(timeout=10)
+        assert not at.exception
+        assert "usuario_logado" in at.session_state
+
+        at.button(key="logout_btn").click().run()
+        assert not at.exception
+        assert "usuario_logado" not in at.session_state
+        assert "visao_marina" not in at.session_state
+        assert "dado_sensivel_sessao" not in at.session_state
+        assert TXT["title_marina"] not in [titulo.value for titulo in at.title]
+
+

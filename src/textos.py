@@ -1062,7 +1062,7 @@ I18N: dict[str, dict[str, Any]] = {
             "it appears here for tracking."
         ),
         "rafael_tech_kpi_total": "Routed orders",
-        "rafael_tech_kpi_pending": "Pending (Lucas)",
+        "rafael_tech_kpi_pending": "In queue (Lucas)",
         "rafael_tech_kpi_done": "Completed (Lucas)",
         "rafael_tech_kpi_rate": "Technical completion rate",
         "rafael_tech_col_ticket": "Ticket",
