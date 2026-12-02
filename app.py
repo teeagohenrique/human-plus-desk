@@ -29,6 +29,7 @@ from src.config import (
 from src.finops import ResumoFinOps
 from src.llm import (
     AWS_REGION_PADRAO,
+    GPT_MODEL_PADRAO,
     modelo_padrao_provider,
     obter_resumo_finops,
     usar_contadores,
@@ -256,15 +257,11 @@ def main() -> None:
             key="nav_pagina_ui",
         )
         st.divider()
-        if st.button(
-            txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
-        ):
-            st.session_state.pop("usuario_logado", None)
-            st.rerun()
-        st.divider()
         valor_prov = str(st.session_state.get("provider_ui", "regras")).strip().lower()
         if "bedrock" in valor_prov:
             st.session_state["provider_ui"] = "bedrock"
+        elif "gpt" in valor_prov or "openai" in valor_prov:
+            st.session_state["provider_ui"] = "gpt"
         elif "gemini" in valor_prov:
             st.session_state["provider_ui"] = "gemini"
         else:
@@ -272,14 +269,16 @@ def main() -> None:
         rotulos_provider = {
             "regras": txt["rules_opt"],
             "gemini": txt["gemini_opt"],
+            "gpt": txt["gpt_opt"],
             "bedrock": txt["bedrock_opt"],
         }
         provider = st.selectbox(
             txt["adapter"],
-            ["regras", "gemini", "bedrock"],
+            ["regras", "gemini", "gpt", "bedrock"],
             format_func=lambda k: rotulos_provider[k],
             help=txt["adapter_help"],
             key="provider_ui",
+            filter_mode=None,
         )
         if provider == "gemini":
             st.info(txt["gemini_first_load_warn"])
@@ -288,6 +287,14 @@ def main() -> None:
             if not os.getenv("GEMINI_MODEL"):
                 st.warning(txt["gemini_missing_model"])
             st.caption(txt["gemini_env_caption"])
+        elif provider == "gpt":
+            if not os.getenv("OPENAI_API_KEY"):
+                st.warning(txt["gpt_missing_key"])
+            st.caption(
+                txt["gpt_env_caption"].format(
+                    modelo=os.getenv("OPENAI_MODEL") or GPT_MODEL_PADRAO,
+                )
+            )
         elif provider == "bedrock":
             st.caption(
                 txt["bedrock_env_caption"].format(
@@ -296,10 +303,12 @@ def main() -> None:
                 )
             )
 
-        st.divider()
-        st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
-
-        st.divider()
+        st.caption(f"Usuário: {usuario_atual.nome_exibicao} · {usuario_atual.papel}")
+        if st.button(
+            txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
+        ):
+            st.session_state.pop("usuario_logado", None)
+            st.rerun()
         st.caption(txt["footer"])
 
     # Barreira antes do try: st.stop() lança StopExecution e não pode ser

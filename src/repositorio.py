@@ -383,6 +383,36 @@ def exportar_auditoria_pendente(
     return exportados
 
 
+def resetar_simulacao(chamados: list[dict], caminho: Path = DB_PATH) -> None:
+    """Recarrega a fila de simulação com novos chamados (mascarados), preservando o benchmark."""
+    agora = _agora()
+    with closing(conectar(caminho)) as conn, conn:
+        conn.execute(
+            "DELETE FROM eventos WHERE chamado_id IN (SELECT id FROM tickets WHERE dataset = ?)",
+            (DATASET_FILA,),
+        )
+        conn.execute("DELETE FROM tickets WHERE dataset = ?", (DATASET_FILA,))
+        for chamado in chamados:
+            texto_mascarado = mascarar(chamado["texto"]).texto
+            sugestao = triar(texto_mascarado)
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO tickets
+                    (id, dataset, texto_mascarado, urgencia_sugerida,
+                     pontuacao_sugerida, status, criado_em)
+                VALUES (?, ?, ?, ?, ?, 'pendente', ?)
+                """,
+                (
+                    chamado["id"],
+                    DATASET_FILA,
+                    texto_mascarado,
+                    sugestao.urgencia,
+                    sugestao.pontuacao_urgencia,
+                    agora,
+                ),
+            )
+
+
 def estado(dataset: str | None = None, caminho: Path = DB_PATH) -> dict[str, dict]:
     """Estado atual por chamado; a UI usa para contadores e lista de concluídos."""
     sql = "SELECT * FROM tickets"

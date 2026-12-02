@@ -32,10 +32,11 @@ I18N: dict[str, dict[str, Any]] = {
         "adapter": "Motor de IA",
         "rules_opt": "Motor de regras (offline)",
         "gemini_opt": "Gemini (API)",
+        "gpt_opt": "GPT / OpenAI (API)",
         "bedrock_opt": "AWS Bedrock (API)",
         "adapter_help": (
-            "O motor de regras é determinístico e funciona offline. Gemini e AWS Bedrock enviam "
-            "apenas o texto já mascarado pela LGPD e caem para regras em caso de indisponibilidade."
+            "O motor de regras é determinístico e funciona offline. Gemini, GPT (OpenAI) e AWS Bedrock "
+            "enviam apenas o texto já mascarado pela LGPD e caem para regras em caso de indisponibilidade."
         ),
         "gemini_first_load_warn": (
             "A primeira carga com Gemini processa 16 chamados (32 chamadas à API com intervalo da "
@@ -46,6 +47,10 @@ I18N: dict[str, dict[str, Any]] = {
         "gemini_env_caption": "Modelo lido do .env; para trocar, edite o arquivo e recarregue.",
         "gemini_progress_init": "Montando a fila com Gemini: 0/{total}… (primeira carga leva cerca de 2 a 3 min)",
         "gemini_progress_step": "Montando a fila com Gemini: {passo}/{total} ({etapa})",
+        "gpt_missing_key": "Sem OPENAI_API_KEY no .env: o painel usará o motor de regras.",
+        "gpt_env_caption": "Modelo ({modelo}) lido de OPENAI_MODEL no .env ou padrão gpt-4o-mini.",
+        "gpt_progress_init": "Montando a fila com GPT (OpenAI): 0/{total}…",
+        "gpt_progress_step": "Montando a fila com GPT (OpenAI): {passo}/{total} ({etapa})",
         "bedrock_env_caption": "Modelo ({modelo}) e região ({regiao}) lidos do .env ou padrão Nova Micro.",
         "bedrock_progress_init": "Montando a fila com AWS Bedrock: 0/{total}…",
         "bedrock_progress_step": "Montando a fila com AWS Bedrock: {passo}/{total} ({etapa})",
@@ -97,6 +102,7 @@ I18N: dict[str, dict[str, Any]] = {
         },
         "origens": {
             "gemini": "Gemini (API)",
+            "gpt": "GPT / OpenAI (API)",
             "bedrock": "AWS Bedrock (API)",
             "regras": "Motor de regras (offline)",
             "ml_local": "Vetor cosseno (offline)",
@@ -234,6 +240,8 @@ I18N: dict[str, dict[str, Any]] = {
         "fin_no_reply": "Resposta registrada sem texto (registro anterior à gravação do texto final).",
         "fin_customer_msg": "Mensagem recebida do cliente",
         "fin_suggestion_ia": "Sugestão da IA (para comparação)",
+        "fin_summary_expander": "Resumo do atendimento (opcional)",
+        "fin_summary_empty": "Nenhum resumo estruturado registrado para este chamado.",
         # Rafael
         "kpi_total": "Decisões",
         "kpi_adapted": "Adaptadas",
@@ -392,6 +400,106 @@ I18N: dict[str, dict[str, Any]] = {
             "(portão estatístico Clopper-Pearson) permanece guardado no repositório para fases futuras, "
             "quando houver volume real de chamados e modelos treinados."
         ),
+        # Painel do Cliente (simulação sem login próprio)
+        "client_panel_title": "Painel do Cliente (Simulação sem login)",
+        "client_panel_subtitle": (
+            "Teste na prática como o cliente envia um comunicado sem login próprio. "
+            "A resposta automática não inclui dados pessoais, e-mail ou telefone."
+        ),
+        "client_panel_input_label": "Comunicado simulado do cliente",
+        "client_panel_input_placeholder": (
+            "Ex.: O sistema de faturamento travou hoje cedo. Preciso de apoio para concluir o fechamento."
+        ),
+        "client_panel_after_hours_toggle": "Simular envio fora do horário comercial",
+        "client_panel_send_btn": "Simular envio do cliente",
+        "client_panel_empty_warn": "Digite um comunicado antes de simular o envio.",
+        "client_panel_auto_reply_title": "Mensagem automática exibida ao cliente",
+        "client_panel_auto_reply_body": (
+            "Recebemos o seu comunicado com segurança. Para sua privacidade, esta confirmação "
+            "não exibe identificação pessoal, e-mail ou telefone. Nossa equipe de atendimento "
+            "humano analisará o relato e retornará pelo canal oficial."
+        ),
+        "client_panel_after_hours_notice": (
+            "Aviso de horário comercial: atendimentos ocorrem de segunda a sexta, das 08h às 18h "
+            "(horário de Brasília). Seu comunicado foi enfileirado para o próximo expediente."
+        ),
+        "client_panel_pii_redirect": (
+            "Dados pessoais detectados ({tipos}): por governança LGPD, este comunicado será "
+            "redirecionado ao setor responsável em canal protegido, sem exposição na fila comum."
+        ),
+        "client_panel_preview_label": "Texto protegido pela máscara LGPD:",
+        # Modalidades (Etapa 1), Trava Etapa 2 e Resposta Progressiva (Etapa 3)
+        "modalidade_section_title": "Etapa 1 · Auditoria inicial por modalidade",
+        "modalidade_section_hint": (
+            "Selecione uma das duas modalidades de atendimento para auditar os relatos 1 por 1, "
+            "confirmar a urgência real e validar se a classificação da IA está correta."
+        ),
+        "modalidade_orientado": "1. Suporte técnico orientado",
+        "modalidade_presencial": "2. Atendimento técnico presencial",
+        "modalidade_orientado_desc": "Atendimento remoto, orientação de uso, acessos e sistemas.",
+        "modalidade_presencial_desc": "Equipamentos físicos, impressoras, estações e rede local.",
+        "modalidade_open_btn": "Auditar esta modalidade",
+        "modalidade_count_label": "{n} chamados nesta caixa",
+        "modalidade_audit_progress": "Auditoria {atual} de {total}",
+        "modalidade_lbl": "Modalidade real — a IA sugeriu {sug} (confirme ou ajuste)",
+        "modalidade_save_next": "Confirmar e próximo →",
+        "modalidade_need_urg": "Escolha explicitamente a urgência real (Alta, Média ou Baixa) para avançar.",
+        "modalidade_done": "Auditoria concluída para esta modalidade. Todos os chamados foram revisados.",
+        "modalidade_back_boxes": "← Voltar às modalidades",
+        "interp_required_warn": "Selecione uma interpretação do caso (ou escreva a sua) para avançar à Etapa 3.",
+        "ctx_analysis_title": "Análise Contextual",
+        "ctx_analysis_unlock_hint": "Decida primeiro sobre a sugestão OARS acima (incorporar ou dispensar) para liberar a Análise Contextual.",
+        "btn_incorporate_suggestion": "Incorporar na resposta",
+        "btn_dismiss_suggestion": "Dispensar sugestão",
+        "btn_incorporate_step": "Incorporar na resposta",
+        "btn_dismiss_step": "Dispensar",
+        "suggestion_dismissed_info": "Sugestão inicial dispensada. Você pode compor a resposta abaixo ou usar a Análise Contextual.",
+        "acervo_inline_title": "Acervo de Soluções · Aplicação etapa por etapa",
+        "acervo_step_solution": "1. Solução provisória sugerida",
+        "acervo_step_steps": "2. Passos orientativos",
+        "acervo_step_schedule": "3. Previsão de horário",
+        "acervo_step_dismissed": "Etapa dispensada para este chamado.",
+        "cascade_progress": "Etapa {atual} de {total} · {titulo}",
+        "cascade_done_notice": "Etapas de apoio concluídas. Revise a resposta organizada abaixo e registre o atendimento.",
+        "cascade_back_btn": "‹ Voltar etapa anterior",
+        "cascade_skip_ctx_btn": "Avançar sem Acervo →",
+        "cascade_step_oars": "Sugestão inicial (OARS)",
+        "cascade_step_ctx": "Análise Contextual",
+        "cascade_step_sol": "Solução provisória",
+        "cascade_step_passos": "Passos práticos",
+        "cascade_step_horario": "Previsão de horário",
+        "acervo_step_applied": "Incorporado à resposta ao cliente.",
+        "btn_new_simulation": "Criar simulação / Reset",
+        "toast_new_simulation": "Nova simulação criada com {n} chamados automáticos e fila reiniciada.",
+        "ethics_no_client_history": (
+            "Privacidade e ética: Marina não vê identidade nem histórico pessoal do cliente; "
+            "a IA aprende apenas com padrões anônimos de frases e classificações (Alta/Média/Baixa)."
+        ),
+        "schedule_fifo_caption": (
+            "Fila dinâmica por urgência ({urg}): {pos}º da cor · dividido entre {pend} pendentes · "
+            "slot exato: {slot}"
+        ),
+        # Engenharia de Prompt (Tom, Formato e Regras)
+        "prompt_eng_title": "Engenharia de Prompt (Tom, Formato e Regras)",
+        "prompt_eng_caption": (
+            "Personalize o tom, o formato e as regras aplicadas às sugestões de resposta "
+            "(offline e APIs), preservando os guardrails de [colchetes] e LGPD."
+        ),
+        "prompt_eng_tone": "Tom da resposta",
+        "prompt_eng_format": "Formato / estilo",
+        "prompt_eng_rules": "Regras operacionais de resposta",
+        "prompt_eng_save": "Aplicar configuração de prompt",
+        "prompt_eng_saved": "Configuração de prompt salva e aplicada às próximas sugestões.",
+        "prompt_tones": {
+            "empatico": "Empático e acolhedor",
+            "executivo": "Executivo e objetivo",
+            "tecnico": "Técnico e estruturado",
+        },
+        "prompt_formats": {
+            "estruturado": "Estruturado (blocos)",
+            "corrido": "Texto corrido",
+            "curto": "Curto (direto ao ponto)",
+        },
     },
     "EN": {
         # Navigation and identity
@@ -418,10 +526,11 @@ I18N: dict[str, dict[str, Any]] = {
         "adapter": "AI Engine",
         "rules_opt": "Rules engine (offline)",
         "gemini_opt": "Gemini (API)",
+        "gpt_opt": "GPT / OpenAI (API)",
         "bedrock_opt": "AWS Bedrock (API)",
         "adapter_help": (
-            "The rules engine is deterministic and runs offline. Gemini and AWS Bedrock send "
-            "only LGPD-masked text and fall back to rules if unavailable."
+            "The rules engine is deterministic and runs offline. Gemini, GPT (OpenAI), and AWS Bedrock "
+            "send only LGPD-masked text and fall back to rules if unavailable."
         ),
         "gemini_first_load_warn": (
             "First load with Gemini processes 16 tickets (32 API calls with free-tier rate spacing) "
@@ -432,6 +541,10 @@ I18N: dict[str, dict[str, Any]] = {
         "gemini_env_caption": "Model read from .env; to switch, edit the file and reload.",
         "gemini_progress_init": "Building queue with Gemini: 0/{total}… (first load takes ~2–3 min)",
         "gemini_progress_step": "Building queue with Gemini: {passo}/{total} ({etapa})",
+        "gpt_missing_key": "No OPENAI_API_KEY in .env: the console will use the rules engine.",
+        "gpt_env_caption": "Model ({modelo}) read from OPENAI_MODEL in .env or default gpt-4o-mini.",
+        "gpt_progress_init": "Building queue with GPT (OpenAI): 0/{total}…",
+        "gpt_progress_step": "Building queue with GPT (OpenAI): {passo}/{total} ({etapa})",
         "bedrock_env_caption": "Model ({modelo}) and region ({regiao}) read from .env or Nova Micro default.",
         "bedrock_progress_init": "Building queue with AWS Bedrock: 0/{total}…",
         "bedrock_progress_step": "Building queue with AWS Bedrock: {passo}/{total} ({etapa})",
@@ -483,6 +596,7 @@ I18N: dict[str, dict[str, Any]] = {
         },
         "origens": {
             "gemini": "Gemini (API)",
+            "gpt": "GPT / OpenAI (API)",
             "bedrock": "AWS Bedrock (API)",
             "regras": "Rules engine (offline)",
             "ml_local": "Cosine vector (offline)",
@@ -620,6 +734,8 @@ I18N: dict[str, dict[str, Any]] = {
         "fin_no_reply": "Reply logged without text (record predates final text storage).",
         "fin_customer_msg": "Message received from the customer",
         "fin_suggestion_ia": "AI suggestion (for comparison)",
+        "fin_summary_expander": "Case summary (optional)",
+        "fin_summary_empty": "No structured summary recorded for this ticket.",
         # Rafael
         "kpi_total": "Decisions",
         "kpi_adapted": "Adapted",
@@ -778,5 +894,105 @@ I18N: dict[str, dict[str, Any]] = {
             "(Clopper-Pearson statistical gate) stays stored in the repository for future phases "
             "when real ticket volume and trained models are available."
         ),
+        # Client Panel (no-login simulation)
+        "client_panel_title": "Client Panel (No-login simulation)",
+        "client_panel_subtitle": (
+            "Test the client experience in practice without a separate client login. "
+            "The automatic reply never includes personal identification, email, or phone."
+        ),
+        "client_panel_input_label": "Simulated client message",
+        "client_panel_input_placeholder": (
+            "E.g.: The billing system froze this morning. I need help to finish month-end closing."
+        ),
+        "client_panel_after_hours_toggle": "Simulate submission outside business hours",
+        "client_panel_send_btn": "Simulate client submission",
+        "client_panel_empty_warn": "Enter a message before simulating the submission.",
+        "client_panel_auto_reply_title": "Automatic message shown to the client",
+        "client_panel_auto_reply_body": (
+            "We received your message securely. For your privacy, this confirmation does not "
+            "display personal identification, email, or phone details. Our human support team "
+            "will review it and follow up through the official channel."
+        ),
+        "client_panel_after_hours_notice": (
+            "Business hours notice: support operates Monday to Friday, 08:00 to 18:00 "
+            "(Brasília time). Your message has been queued for the next business day."
+        ),
+        "client_panel_pii_redirect": (
+            "Personal data detected ({tipos}): under LGPD governance, this message will be "
+            "routed to the responsible department on a protected channel, outside the standard queue."
+        ),
+        "client_panel_preview_label": "Text protected by LGPD masking:",
+        # Service modalities (Step 1), Step 2 gate, and Progressive Reply (Step 3)
+        "modalidade_section_title": "Step 1 · Initial audit by service modality",
+        "modalidade_section_hint": (
+            "Select one of the two service modalities to audit tickets 1 by 1, "
+            "confirm real urgency, and verify whether the AI routing is accurate."
+        ),
+        "modalidade_orientado": "1. Guided technical support",
+        "modalidade_presencial": "2. On-site technical service",
+        "modalidade_orientado_desc": "Remote guidance, access, software usage, and systems.",
+        "modalidade_presencial_desc": "Physical hardware, printers, workstations, and local cabling.",
+        "modalidade_open_btn": "Audit this modality",
+        "modalidade_count_label": "{n} tickets in this queue",
+        "modalidade_audit_progress": "Audit {atual} of {total}",
+        "modalidade_lbl": "Real modality — AI suggested {sug} (confirm or adjust)",
+        "modalidade_save_next": "Confirm & next →",
+        "modalidade_need_urg": "Explicitly select real urgency (High, Medium, or Low) to continue.",
+        "modalidade_done": "Audit complete for this modality. All tickets have been reviewed.",
+        "modalidade_back_boxes": "← Back to modalities",
+        "interp_required_warn": "Select a case interpretation (or write your own) to advance to Step 3.",
+        "ctx_analysis_title": "Contextual Analysis",
+        "ctx_analysis_unlock_hint": "Decide on the OARS suggestion above (incorporate or dismiss) first to unlock Contextual Analysis.",
+        "btn_incorporate_suggestion": "Incorporate into reply",
+        "btn_dismiss_suggestion": "Dismiss suggestion",
+        "btn_incorporate_step": "Incorporate into reply",
+        "btn_dismiss_step": "Dismiss",
+        "suggestion_dismissed_info": "Initial suggestion dismissed. Compose your reply below or use Contextual Analysis.",
+        "acervo_inline_title": "Knowledge Base · Step-by-step application",
+        "acervo_step_solution": "1. Suggested workaround",
+        "acervo_step_steps": "2. Guidance steps",
+        "acervo_step_schedule": "3. Estimated timeframe",
+        "acervo_step_dismissed": "Step dismissed for this ticket.",
+        "cascade_progress": "Step {atual} of {total} · {titulo}",
+        "cascade_done_notice": "Assistance steps completed. Review the organized reply below and log the response.",
+        "cascade_back_btn": "‹ Back to previous step",
+        "cascade_skip_ctx_btn": "Continue without Knowledge Base →",
+        "cascade_step_oars": "Initial suggestion (OARS)",
+        "cascade_step_ctx": "Contextual Analysis",
+        "cascade_step_sol": "Workaround",
+        "cascade_step_passos": "Practical steps",
+        "cascade_step_horario": "Estimated timeframe",
+        "acervo_step_applied": "Incorporated into the customer reply.",
+        "btn_new_simulation": "Create simulation / Reset",
+        "toast_new_simulation": "New simulation created with {n} automated tickets and queue reset.",
+        "ethics_no_client_history": (
+            "Privacy & ethics: Marina never sees client identity or personal history; "
+            "AI learns only from anonymous phrase patterns and urgency classifications (High/Medium/Low)."
+        ),
+        "schedule_fifo_caption": (
+            "Dynamic urgency queue ({urg}): #{pos} in color · split across {pend} pending · "
+            "exact slot: {slot}"
+        ),
+        # Prompt Engineering (Tone, Format & Rules)
+        "prompt_eng_title": "Prompt Engineering (Tone, Format & Rules)",
+        "prompt_eng_caption": (
+            "Customize tone, format, and rules applied to reply suggestions "
+            "(offline and APIs), while preserving [bracket] guardrails and LGPD."
+        ),
+        "prompt_eng_tone": "Reply tone",
+        "prompt_eng_format": "Format / style",
+        "prompt_eng_rules": "Operational reply rules",
+        "prompt_eng_save": "Apply prompt configuration",
+        "prompt_eng_saved": "Prompt configuration saved and applied to upcoming suggestions.",
+        "prompt_tones": {
+            "empatico": "Empathetic & warm",
+            "executivo": "Executive & concise",
+            "tecnico": "Technical & structured",
+        },
+        "prompt_formats": {
+            "estruturado": "Structured (blocks)",
+            "corrido": "Flowing prose",
+            "curto": "Short (to the point)",
+        },
     },
 }

@@ -16,6 +16,7 @@ import altair as alt
 import streamlit as st
 
 from src import acervo
+from src.empresas import rastreio_corporativo
 from src.painel import carregar_historico, montar_fila
 from src.percepcao import JANELA_DIAS, LEITURAS
 from src.tema_dxc import obter_tokens_tema
@@ -117,12 +118,15 @@ def fila_base(provider: str = "regras", model: str = "", txt: dict | None = None
     hist = carregar_historico(RAIZ / "data" / "historico_simulado.json")
     modelo_arg = model or None
 
-    if provider in ("gemini", "bedrock") and _aceita_progresso(montar_fila):
+    if provider in ("gemini", "gpt", "bedrock") and _aceita_progresso(montar_fila):
         total_etapas = len(chamados) * 2
         t = txt or {}
         if provider == "bedrock":
             tpl_init = t.get("bedrock_progress_init", "Montando a fila com AWS Bedrock: 0/{total}…")
             tpl_step = t.get("bedrock_progress_step", "Montando a fila com AWS Bedrock: {passo}/{total} ({etapa})")
+        elif provider == "gpt":
+            tpl_init = t.get("gpt_progress_init", "Montando a fila com GPT (OpenAI): 0/{total}…")
+            tpl_step = t.get("gpt_progress_step", "Montando a fila com GPT (OpenAI): {passo}/{total} ({etapa})")
         else:
             tpl_init = t.get("gemini_progress_init", "Montando a fila com Gemini: 0/{total}…")
             tpl_step = t.get("gemini_progress_step", "Montando a fila com Gemini: {passo}/{total} ({etapa})")
@@ -250,15 +254,25 @@ def _cadastro_simulado_supervisao_completo() -> dict[str, dict[str, str]]:
 
 def dados_simulados_supervisao(chamado_id: str) -> dict[str, str]:
     """Dados de identificação do solicitante na visão do Rafael; Marina não os recebe."""
-    return _cadastro_simulado_supervisao_completo().get(
-        chamado_id,
-        {
-            "nome": f"Cliente {chamado_id}",
-            "empresa": "Empresa não informada",
-            "funcao": "Função não informada",
-            "matricula": "—",
-        },
-    )
+    base = _cadastro_simulado_supervisao_completo().get(chamado_id)
+    if base is not None:
+        rastreio = rastreio_corporativo(chamado_id, nome_empresa=base.get("empresa"))
+        return {
+            **base,
+            "cnpj": rastreio["cnpj"],
+            "telefone": rastreio["telefone"],
+            "email": rastreio["email"],
+        }
+    rastreio = rastreio_corporativo(chamado_id)
+    return {
+        "nome": rastreio["usuario"],
+        "empresa": rastreio["empresa"],
+        "cnpj": rastreio["cnpj"],
+        "telefone": rastreio["telefone"],
+        "email": rastreio["email"],
+        "funcao": "Usuário corporativo (simulado)",
+        "matricula": f"M-{chamado_id}",
+    }
 
 
 

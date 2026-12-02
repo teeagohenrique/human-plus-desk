@@ -23,6 +23,12 @@ from src.triagem import Triagem
 ORDEM_URGENCIA = {"alta": 0, "media": 1, "baixa": 2}
 DECISOES = ("aprovou", "editou", "rejeitou")
 ORIGENS = ("gemini", "regras", "fallback")
+MODALIDADES = ("suporte_orientado", "atendimento_presencial")
+_RE_PRESENCIAL = re.compile(
+    r"\b(?:impressora|notebook|computador|m[aá]quina|teclado|mouse|monitor|"
+    r"headset|cabo|tomada|esta[çc][aã]o|equipamento|andar|baia|fisic[oa]|presencial)\b",
+    re.IGNORECASE,
+)
 # Valor inicial do projeto (não vem de pesquisa): abaixo desta semelhança com a
 # sugestão, a resposta é tratada como própria. A equipe pode recalibrar.
 LIMIAR_ADAPTACAO = 0.45
@@ -39,6 +45,15 @@ class ItemFila(BaseModel):
     leitura_inicial: str | None = None
     provider_rascunho: str = "regras"
     ner_disponivel: bool = False
+
+
+def sugerir_modalidade(item: ItemFila) -> str:
+    """Sugere a modalidade inicial do atendimento (orientado vs. presencial) para auditoria humana."""
+    if item.triagem.intencao == "hardware_perifericos":
+        return "atendimento_presencial"
+    if _RE_PRESENCIAL.search(item.texto_mascarado):
+        return "atendimento_presencial"
+    return "suporte_orientado"
 
 
 def carregar_historico(caminho: Path) -> dict[str, list[Historico]]:

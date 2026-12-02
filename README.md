@@ -26,7 +26,7 @@ A urgência não vem pré-selecionada na interface. Os campos críticos ficam tr
 
 1. **Ganchos de cache injetáveis:** `gerar_resposta_roteada` aceita `cache_lookup_fn`, `cache_store_fn` e `validador_saida_fn`, permitindo reutilizar respostas validadas sem custo de API e sem acoplar um banco vetorial pesado. No Streamlit, fila e rascunhos usam cache em memória (`src/ui_comum.py`, `src/painel.py`).
 2. **Camada local (`regras` e `ml_local`):** execução determinística e offline. `ml_local` atua apenas como *fallback* de intenção quando `regras` retorna `"indefinida"` (sem corrigir erros já cometidos pelas regras nem recalcular urgência), utilizando similaridade de cosseno sobre TF-IDF + subpalavras e `softmax_scores` (escores relativos normalizados com soma `1.0`, não probabilidades calibradas).
-3. **Camadas em nuvem (`gemini` e `bedrock`):** Google Gemini com *pacer* de 4,6 s para a cota gratuita e *backoff* em 429/503; AWS Bedrock via Converse API, com importação tardia de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais. Falhas geram fallback determinístico automático.
+3. **Camadas em nuvem (`gemini`, `gpt` e `bedrock`):** Google Gemini com *pacer* de 4,6 s para a cota gratuita e *backoff* em 429/503; OpenAI GPT (via `OPENAI_API_KEY` e `OPENAI_MODEL` opcional); AWS Bedrock via Converse API, com importação tardia de `boto3`, suporte a Amazon Nova Micro/Lite, Claude 3 Haiku e *Inference Profiles* regionais. Falhas geram fallback determinístico automático.
 
 ### FinOps, drift (PSI) e curadoria ativa
 
@@ -76,7 +76,11 @@ human-plus-desk/
 │   ├── seguranca.py           # Matriz de papéis (analista, gerente, admin) e retenção de logs
 │   ├── mascara.py             # Mascaramento LGPD determinístico + integração NER
 │   ├── ner_local.py           # Reconhecimento de entidades nomeadas offline (Presidio + spaCy)
-│   ├── llm.py                 # Roteador Multi-Provider (Regras, ML Local, Gemini, Bedrock) + Guardrails
+│   ├── llm.py                 # Roteador Multi-Provider (Regras, ML Local, Gemini, GPT, Bedrock) + Guardrails
+│   ├── prompt_config.py       # Engenharia de Prompt configurável (tom, formato/estilo e regras de resposta)
+│   ├── empresas.py            # Catálogo das 3 empresas fictícias e envelope corporativo padronizado (LGPD por perfil)
+│   ├── simulador.py           # Gerador dinâmico de chamados simulados (Reset / nova simulação)
+│   ├── horarios.py            # Banco FIFO dinâmico de janelas de horário por urgência e fila pendente
 │   ├── vetor_local.py         # Espaço vetorial TF-IDF + subpalavras + cosseno + softmax (offline, sem custo de API)
 │   ├── finops.py              # Tarifas de referência por 1M tokens, estimativa pré-voo e cálculo em USD
 │   ├── drift_curadoria.py     # Detector de Drift (PSI) e exportação JSONL mascarada
@@ -85,14 +89,15 @@ human-plus-desk/
 │   ├── acervo.py              # Acervo de Soluções bilíngue e simulador de tempo útil
 │   ├── redator.py             # Agente 3: Rascunho OARS com campos travados em [colchetes]
 │   ├── pipeline.py            # Orquestração compartilhada entre CLI e painel
-│   ├── painel.py              # Regras de fila, métricas e calibração (sem Streamlit)
+│   ├── painel.py              # Regras de fila, modalidades de atendimento, métricas e calibração (sem Streamlit)
 │   ├── calibracao.py          # Calibração passiva de interpretações com aprovação do gestor
 │   ├── auditoria.py           # Log JSONL append-only idempotente
 │   ├── repositorio.py         # Persistência transacional SQLite + outbox JSONL
 │   ├── config.py              # Carregamento de .env e validação fail-closed em produção
 │   ├── ui_comum.py            # Cache de fila, formatação e helpers compartilhados
-│   ├── ui_marina.py           # Interface operacional de atendimento
-│   ├── ui_rafael.py           # Interface de gestão, FinOps, Drift PSI e Curadoria Ativa
+│   ├── ui_cliente.py          # Painel do Cliente (simulação sem login, fail-closed LGPD, em Marina e Rafael)
+│   ├── ui_marina.py           # Interface operacional de atendimento (modalidades, pulso na fila e cascata 1-por-vez)
+│   ├── ui_rafael.py           # Interface de gestão, FinOps, Drift PSI, Curadoria Ativa e Engenharia de Prompt
 │   ├── autonomia.py           # Níveis de autonomia e limites de decisão humano-IA
 │   ├── migracao_lgpd.py       # Migração/redução de dados sensíveis (LGPD)
 │   ├── tema_dxc.py            # Fundamentos visuais Human + Desk (tokens Claro/Escuro) e cards em cascata

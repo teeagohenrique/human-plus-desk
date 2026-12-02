@@ -16,6 +16,7 @@ import re
 from pydantic import BaseModel
 
 from src.mascara import mascarar
+from src.prompt_config import ConfigPrompt, carregar_prompt_config
 from src.triagem import Triagem
 
 PEND_PRAZO = "[PRAZO DE RETORNO: a analista preenche]"
@@ -50,6 +51,10 @@ PERGUNTAS = {
     "reclamacao": "O que, na sua visão, seria mais importante resolver primeiro?",
     "solicitacao": "Pode me contar um pouco mais sobre o que você precisa?",
     "duvida": "Em que ponto exato você ficou com dúvida?",
+    "rede_conectividade": "A instabilidade acontece apenas na sua estação ou afeta outros colegas da rede?",
+    "email_comunicacao": "O problema ocorre no aplicativo instalado, no navegador ou em ambos?",
+    "hardware_perifericos": "O equipamento exibe algum sinal luminoso ou mensagem no visor?",
+    "dados_integracao": "Qual relatório ou integração apresentou divergência e desde quando?",
     "indefinida": "Pode me contar um pouco mais sobre o que aconteceu?",
 }
 RESUMOS = {
@@ -58,6 +63,10 @@ RESUMOS = {
     "reclamacao": "uma insatisfação com o atendimento",
     "solicitacao": "uma solicitação",
     "duvida": "uma dúvida de uso",
+    "rede_conectividade": "uma ocorrência de rede ou conectividade",
+    "email_comunicacao": "uma ocorrência de e-mail ou comunicação",
+    "hardware_perifericos": "uma ocorrência de equipamento ou periférico",
+    "dados_integracao": "uma ocorrência de dados ou integração entre sistemas",
 }
 REFLEXOES_LEITURA = {
     "pressa_prazo": "Entendo que o prazo aqui é apertado e que isso traz urgência para resolver.",
@@ -100,8 +109,15 @@ def gerar_rascunho(
     triagem: Triagem,
     palpites: list | None = None,
     leitura: str | None = None,
+    config_prompt: ConfigPrompt | None = None,
 ) -> Rascunho:
-    partes = ["Olá!"]
+    cfg = config_prompt or carregar_prompt_config()
+    saudacoes = {
+        "empatico": "Olá!",
+        "executivo": "Prezado(a),",
+        "tecnico": "Olá, equipe técnica em atendimento.",
+    }
+    partes = [saudacoes[cfg.tom]]
 
     # Reflexão (só com o que está no chamado, em linguagem de hipótese)
     if triagem.recorrente:
@@ -111,11 +127,12 @@ def gerar_rascunho(
         partes.append(f'Anotei a sua referência de prazo: "{prazo}".')
 
     # Reflexão adaptada à leitura escolhida pela analista (Agente 2 -> Agente 3)
-    if leitura and leitura in REFLEXOES_LEITURA:
+    if leitura and leitura in REFLEXOES_LEITURA and cfg.formato != "curto":
         partes.append(REFLEXOES_LEITURA[leitura])
 
     # Afirmação
-    partes.append("Agradeço por ter nos avisado.")
+    if cfg.formato != "curto":
+        partes.append("Agradeço por ter nos avisado.")
 
     # Resumo + pergunta aberta (prioriza confirmação de necessidade não dita da Percepção)
     if triagem.intencao in RESUMOS:
@@ -124,12 +141,13 @@ def gerar_rascunho(
     if palpite_nao_dito:
         partes.append(palpite_nao_dito.pergunta_confirmacao)
     else:
-        partes.append(PERGUNTAS[triagem.intencao])
+        partes.append(PERGUNTAS.get(triagem.intencao, PERGUNTAS["indefinida"]))
 
     # Compromissos ficam em branco, para a analista decidir
     partes.append(f"Vou analisar o seu caso e te dar um retorno {PEND_PRAZO}. {PEND_PROVISORIA}")
 
-    texto = " ".join(partes)
+    separador = "\n" if cfg.formato == "estruturado" else " "
+    texto = separador.join(partes)
     ok, retorno = validar_rascunho(texto, chamado_mascarado)
     return Rascunho(
         texto=texto,
@@ -179,6 +197,10 @@ def formatar_sugestao_acervo(
         "reclamacao": "a service concern",
         "solicitacao": "a request",
         "duvida": "a usage question",
+        "rede_conectividade": "a network or connectivity issue",
+        "email_comunicacao": "an email or communication issue",
+        "hardware_perifericos": "a hardware or peripheral issue",
+        "dados_integracao": "a data or integration issue",
         "indefinida": "the reported issue",
     }
     resumo_en = resumos_en.get(triagem.intencao, "the reported issue")

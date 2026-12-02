@@ -1,13 +1,21 @@
 # Status do Projeto — Human + Desk (v2)
 
-> *Revisão: 1 de dezembro de 2026*
+> *Revisão: 2 de dezembro de 2026*
 
 ---
 
 ## Estado atual
 
-* Branch `main` remota em `9463b6b` (`386` testes validados no último CI do GitHub Actions, PRs 24–29 após `b537fad`). As medições locais abaixo foram executadas em `2026-12-01` na branch `feat/hardening-acentos-finops-vetor` sobre os commits `c59a25b` (ampliação de testes, sem alteração em `src/`) e `5bbaa37` (código de domínio, antecedido por `db5a6cc`, `acded77`, `12d808e`, `79e7571`, `ee71e61`, `8142d4c` e `a20697e`) e só passam a contar como validadas pelo CI após execução da pipeline nessa branch.
-* **Suíte de testes e cobertura (medição local em `2026-12-01`, commit `c59a25b`):** comando `python -m pytest -q --cov=src --cov-report=term` → **`452 passed`** (`108.72s`) e **nenhum warning**, cobertura global **`95%`** (`TOTAL 3786` declarações, `196` não cobertas; destaque para `src/finops.py`, `src/painel.py`, `src/percepcao.py`, `src/pipeline.py`, `src/redator.py`, `src/repositorio.py` e `src/textos.py` em 100%, `src/migracao_lgpd.py` e `src/triagem.py` em 99%, `src/ui_rafael.py` em 90% e `src/ui_marina.py` em 88%).
+* **Branch `main`:** consolidada no merge do PR #30 (`c221a8a`, `452 passed`, cobertura global `95%`).
+* **Branch ativa de evolução (`feat/ui-urgencia-cliente-gpt`, sobre `c221a8a`):** incorpora as entregas operacionais e de UX abaixo (ainda pendentes de validação final no CI após push/PR):
+  * Cores semânticas de urgência (`Alta` vermelho, `Média` amarelo, `Baixa` verde) sem pré-seleção automática;
+  * **Painel do Cliente** sem login (`src/ui_cliente.py`, LGPD *fail-closed*) disponível na visão da Marina e do Rafael;
+  * Suporte ao provedor **GPT / OpenAI** (`src/llm.py`, `src/config.py`, `src/finops.py`) mantendo fallback determinístico;
+  * Auditoria 1 por 1 por modalidade de atendimento (`1. Suporte técnico orientado` vs. `2. Atendimento técnico presencial`), bloqueio da Etapa 2 até escolha explícita da interpretação e cascata de 1 etapa por vez na Etapa 3 com complementos coesos (horário adaptado à modalidade e resumo opcional em Finalizados);
+  * Simulador dinâmico com **Criar simulação / Reset** (`src/simulador.py`), **Banco FIFO de horários** (`src/horarios.py`), pulso suave em chamados não clicados na fila e bloqueio de digitação nos seletores (`filter_mode=None`);
+  * **Engenharia de Prompt** configurável (`src/prompt_config.py`, protegida por `calibrar_ia` no painel do Rafael) e catálogo das **3 empresas fictícias** (`src/empresas.py`) com envelope corporativo padronizado removido na máscara da Marina (LGPD) e visível na auditoria do Rafael.
+* **Qualidade estática no `HEAD` atual (`feat/ui-urgencia-cliente-gpt`):** `ruff check app.py src tests` limpo (`All checks passed!`), `compileall` limpo e `mypy src --ignore-missing-imports` limpo em **32 arquivos** (`Success: no issues found in 32 source files`).
+* **Suíte de testes e cobertura:** referência consolidada na `main` (`c59a25b` / PR #30) era `452 passed` e `95%`. Na branch `feat/ui-urgencia-cliente-gpt`, foram adicionadas as baterias `tests/test_ui_urgencia_cliente_gpt.py`, `tests/test_simulador_horarios.py`, `tests/test_prompt_empresas_pulso.py` e `tests/test_ui_marina_fluxos.py`, além do alinhamento de `tests/test_app_navegacao.py` à regra de não pré-seleção de leitura. A medição completa com `AppTest` + `--cov=src` deve ser executada localmente (`python -m pytest -q --cov=src --cov-report=term`) e confirmada no CI antes do merge.
 * **Regressão in-sample (`5bbaa37`):** `chamados_simulados.json` (`16` casos) segue preservado (`16/16` em intenção e urgência nos testes automatizados, com `C12` mantido em `baixa` após remoção do termo candidato `bloqueado`). Como esses 16 casos também alimentam os centroides de `ml_local`, o resultado é guarda de regressão, não medida de generalização.
 * **Piloto Organizado de Avaliação reproduzível no repositório (`2026-12-01`, commit `5bbaa37`, `data/piloto_89_avaliacao.json`, SHA256 `0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`, 89 chamados = `50 V` + `39 SYN` deduplicados, 10 classes cobertas, congelado para avaliação):**
   * `python -m src.main --avaliar data/piloto_89_avaliacao.json --provider regras` → Total `38/89 (42,7%, F1 46,4%)` (`V`: `16/50 = 32,0%`; `SYN`: `22/39 = 56,4%`), Urgência `56/89 (62,9%)`, Recall `alta` `11/22 (50,0%, subestimações=11, graves=2)`.
