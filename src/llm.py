@@ -68,7 +68,9 @@ __all__ = [
     "ResumoFinOps",
     "calcular_custo_usd",
     "chamar_bedrock",
+    "chamar_gpt",
     "extrair_json_limpo",
+    "GPT_MODEL_PADRAO",
     "gerar_resposta_roteada",
     "modelo_padrao_provider",
     "obter_contador_fallback",
@@ -94,13 +96,14 @@ logger = logging.getLogger(__name__)
 # configuração, permitindo redefini-la via .env sem tocar no código.
 TIMEOUT_S = 30
 
-PROVIDERS = ("regras", "ml_local", "gemini", "bedrock")
-PROVIDERS_EXTERNOS = ("gemini", "bedrock")
-PROVIDERS_CASCATA = ("regras", "ml_local", "gemini", "bedrock")
+PROVIDERS = ("regras", "ml_local", "gemini", "gpt", "bedrock")
+PROVIDERS_EXTERNOS = ("gemini", "gpt", "bedrock")
+PROVIDERS_CASCATA = ("regras", "ml_local", "gemini", "gpt", "bedrock")
 
 BEDROCK_MODEL_PADRAO = "amazon.nova-micro-v1:0"
 AWS_REGION_PADRAO = "us-east-1"
 GEMINI_MODEL_ROTEADOR_PADRAO = "gemini-2.5-flash-lite"
+GPT_MODEL_PADRAO = "gpt-4o-mini"
 
 
 @dataclass(frozen=True)
@@ -453,6 +456,10 @@ _APELIDOS_PROVIDER = {
     "ml local": "ml_local",
     "rules": "regras",
     "gemini (api)": "gemini",
+    "openai": "gpt",
+    "gpt (api)": "gpt",
+    "gpt / openai (api)": "gpt",
+    "openai (api)": "gpt",
     "aws bedrock": "bedrock",
     "aws bedrock (api)": "bedrock",
     "bedrock (api)": "bedrock",
@@ -464,13 +471,16 @@ def resolver_provider(provider: str | None = None) -> str:
 
     Aceita também os rótulos de exibição da interface (PT/EN) para evitar erro
     caso o estado de sessão carregue o texto visível em vez do identificador.
-    Se `gemini` for pedido sem `GEMINI_API_KEY`, faz fallback silencioso para `regras`.
+    Se `gemini` for pedido sem `GEMINI_API_KEY` (ou `gpt` sem `OPENAI_API_KEY`),
+    faz fallback silencioso para `regras`.
     """
     bruto = (provider or os.getenv("LLM_PROVIDER") or "regras").strip().lower()
     escolhido = _APELIDOS_PROVIDER.get(bruto, bruto)
     if escolhido not in PROVIDERS:
         raise ValueError(f"Provedor desconhecido: {escolhido!r}. Use um de: {PROVIDERS}")
     if escolhido == "gemini" and not os.getenv("GEMINI_API_KEY"):
+        return "regras"
+    if escolhido == "gpt" and not os.getenv("OPENAI_API_KEY"):
         return "regras"
     return escolhido
 
@@ -480,6 +490,8 @@ def modelo_padrao_provider(provider: str | None = None) -> str:
     ativo = resolver_provider(provider)
     if ativo == "gemini":
         return os.getenv("GEMINI_MODEL", "").strip()
+    if ativo == "gpt":
+        return (os.getenv("OPENAI_MODEL") or GPT_MODEL_PADRAO).strip()
     if ativo == "bedrock":
         return (os.getenv("BEDROCK_MODEL_ID") or BEDROCK_MODEL_PADRAO).strip()
     return ""
@@ -536,6 +548,67 @@ def _modelo_gemini(model: str | None = None) -> str:
 
 def _modelo_bedrock(model: str | None = None) -> str:
     return (model or os.getenv("BEDROCK_MODEL_ID") or BEDROCK_MODEL_PADRAO).strip()
+
+
+def _modelo_gpt(model: str | None = None) -> str:
+    return (model or os.getenv("OPENAI_MODEL") or GPT_MODEL_PADRAO).strip()
+
+
+def chamar_gpt(
+    prompt_usuario: str,
+    prompt_sistema: str = "",
+    modelo: str | None = None,
+    temperatura: float = 0.1,
+    max_tokens: int = 800,
+    *,
+    cliente: Any | None = None,
+) -> RespostaLLM:
+    """Invoca modelos OpenAI GPT via SDK oficial (importação tardia) com FinOps."""
+    if cliente is None:
+        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("OPENAI_API_KEY não configurada no ambiente.")
+        try:
+            from openai import OpenAI
+        except ImportError as exc:
+            raise RuntimeError(
+                "Pacote 'openai' não instalado. Rode: pip install openai"
+            ) from exc
+        client: Any = OpenAI(api_key=api_key, timeout=TIMEOUT_S)
+    else:
+        client = cliente
+
+    modelo_efetivo = _modelo_gpt(modelo)
+    mensagens: list[dict[str, str]] = []
+    if prompt_sistema:
+        mensagens.append({"role": "system", "content": prompt_sistema})
+    mensagens.append({"role": "user", "content": prompt_usuario})
+
+    resp = client.chat.completions.create(
+        model=modelo_efetivo,
+        messages=mensagens,
+        temperature=temperatura,
+        max_tokens=max_tokens,
+    )
+    escolhas = getattr(resp, "choices", None) or []
+    mensagem = getattr(escolhas[0], "message", None) if escolhas else None
+    texto_saida = str(getattr(mensagem, "content", "") or "")
+    uso = getattr(resp, "usage", None)
+    bruto_in = getattr(uso, "prompt_tokens", 0)
+    bruto_out = getattr(uso, "completion_tokens", 0)
+    tokens_in = bruto_in if isinstance(bruto_in, int) and bruto_in > 0 else 0
+    tokens_out = bruto_out if isinstance(bruto_out, int) and bruto_out > 0 else 0
+    custo = calcular_custo_usd(modelo_efetivo, tokens_in, tokens_out)
+    resultado = RespostaLLM(
+        texto=texto_saida,
+        provider="gpt",
+        modelo=modelo_efetivo,
+        tokens_entrada=tokens_in,
+        tokens_saida=tokens_out,
+        custo_usd=custo,
+    )
+    _registrar_uso_llm(resultado)
+    return resultado
 
 
 def _regiao_bedrock(regiao: str | None = None) -> str:
@@ -721,10 +794,17 @@ def gerar_resposta_roteada(
         _registrar_uso_llm(res_local)
         return res_local
 
-    # 3. Chamada aos provedores em nuvem (Gemini ou Bedrock) com Fail-Safe
+    # 3. Chamada aos provedores em nuvem (Gemini, GPT ou Bedrock) com Fail-Safe
     try:
         if provider_efetivo == "gemini":
             resultado = _chamar_gemini(
+                prompt_usuario=prompt_usuario,
+                prompt_sistema=prompt_sistema,
+                modelo=modelo,
+                temperatura=temperatura,
+            )
+        elif provider_efetivo == "gpt":
+            resultado = chamar_gpt(
                 prompt_usuario=prompt_usuario,
                 prompt_sistema=prompt_sistema,
                 modelo=modelo,
@@ -1174,6 +1254,145 @@ def _rascunho_bedrock(
     return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
 
 
+def _triagem_gpt(
+    texto_mascarado: str,
+    model: str | None = None,
+    max_tentativas: int = 2,
+) -> tuple[Triagem, str]:
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        _registrar_fallback("cliente_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    try:
+        from openai import OpenAI
+    except ImportError:
+        _registrar_fallback("sdk_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    modelo = _modelo_gpt(model)
+    try:
+        client = OpenAI(api_key=api_key, timeout=TIMEOUT_S)
+    except Exception:
+        _registrar_fallback("cliente_indisponivel")
+        return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+    prompt_base = _prompt_triagem(texto_mascarado)
+    feedback = ""
+    motivo_falha = "schema_invalido"
+    motivo_api: str | None = None
+    for _ in range(max_tentativas):
+        prompt = (
+            prompt_base
+            if not feedback
+            else f"{prompt_base}\n\nCorrija o erro anterior: {feedback}"
+        )
+        try:
+            resp = chamar_gpt(
+                prompt_usuario=prompt,
+                prompt_sistema="Responda exclusivamente com JSON válido seguindo o esquema Triagem.",
+                modelo=modelo,
+                temperatura=0.0,
+                cliente=client,
+            )
+        except Exception as exc:
+            motivo_api = _registrar_erro_api(exc)
+            break
+
+        try:
+            dados = extrair_json_limpo(resp.texto)
+            triagem = Triagem.model_validate(dados)
+        except (json.JSONDecodeError, ValueError, ValidationError):
+            motivo_falha = "schema_invalido"
+            feedback = "A resposta não seguiu o esquema JSON Pydantic Triagem."
+            continue
+
+        ok, invalidos = validar_triagem_trechos(triagem, texto_mascarado)
+        if ok:
+            return triagem, "gpt"
+        motivo_falha = "trecho_invalido"
+        feedback = (
+            "Os seguintes trechos não aparecem literalmente no chamado mascarado: "
+            f"{invalidos}."
+        )
+
+    if motivo_api is None:
+        _registrar_fallback(motivo_falha)
+    return _triagem_regras_validada(texto_mascarado, "fallback")[0], "fallback"
+
+
+def _rascunho_gpt(
+    texto_mascarado: str,
+    triagem: Triagem,
+    palpites: list | None = None,
+    leitura: str | None = None,
+    model: str | None = None,
+    max_tentativas: int = 2,
+) -> tuple[Rascunho, str]:
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        _registrar_fallback("cliente_indisponivel")
+        return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+    try:
+        from openai import OpenAI
+    except ImportError:
+        _registrar_fallback("sdk_indisponivel")
+        return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+    modelo = _modelo_gpt(model)
+    try:
+        client = OpenAI(api_key=api_key, timeout=TIMEOUT_S)
+    except Exception:
+        _registrar_fallback("cliente_indisponivel")
+        return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+    prompt_base = _prompt_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura)
+    feedback = ""
+    motivo_falha = "guardrail"
+    motivo_api: str | None = None
+    for _ in range(max_tentativas):
+        prompt = (
+            prompt_base
+            if not feedback
+            else f"{prompt_base}\n\nCorrija a violação de guardrail: {feedback}"
+        )
+        try:
+            resp = chamar_gpt(
+                prompt_usuario=prompt,
+                modelo=modelo,
+                temperatura=0.2,
+                cliente=client,
+            )
+        except Exception as exc:
+            motivo_api = _registrar_erro_api(exc)
+            break
+
+        texto = resp.texto.strip()
+        ok, retorno = validar_rascunho(texto, texto_mascarado)
+        faltantes = [p for p in (PEND_PRAZO, PEND_PROVISORIA) if p not in texto]
+        if ok and not faltantes:
+            return Rascunho(
+                texto=texto,
+                pendencias=[PEND_PRAZO, PEND_PROVISORIA],
+                passou_guardrail=True,
+                feedback_guardrail="",
+            ), "gpt"
+        if not ok:
+            motivo_falha = "guardrail"
+            feedback = retorno
+        else:
+            motivo_falha = "marcadores_faltantes"
+            feedback = (
+                f"Faltam os marcadores obrigatórios entre colchetes: {faltantes}. "
+                "Inclua-os exatamente como fornecidos."
+            )
+
+    if motivo_api is None:
+        _registrar_fallback(motivo_falha)
+    return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
+
+
 def triagem_com_origem(
     texto_mascarado: str,
     provider: str | None = None,
@@ -1187,6 +1406,8 @@ def triagem_com_origem(
         triagem, origem = _triagem_regras_validada(texto_mascarado, "fallback")
     elif ativo == "gemini":
         triagem, origem = _triagem_gemini(texto_mascarado, model=model)
+    elif ativo == "gpt":
+        triagem, origem = _triagem_gpt(texto_mascarado, model=model)
     elif ativo == "bedrock":
         triagem, origem = _triagem_bedrock(texto_mascarado, model=model)
     elif ativo == "ml_local":
@@ -1228,6 +1449,10 @@ def rascunho_com_origem(
         return gerar_rascunho(texto_mascarado, triagem, palpites=palpites, leitura=leitura), "fallback"
     if ativo == "gemini":
         return _rascunho_gemini(
+            texto_mascarado, triagem, palpites=palpites, leitura=leitura, model=model
+        )
+    if ativo == "gpt":
+        return _rascunho_gpt(
             texto_mascarado, triagem, palpites=palpites, leitura=leitura, model=model
         )
     if ativo == "bedrock":

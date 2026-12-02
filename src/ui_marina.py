@@ -32,6 +32,7 @@ from src.redator import (
 )
 from src.tema_dxc import render_card_cascata
 from src.textos import I18N
+from src.ui_cliente import render_painel_cliente
 from src.ui_comum import (
     CONFIG,
     LOG,
@@ -953,9 +954,13 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
     if visao is None:
         with st.container(border=True):
             st.markdown(txt["welcome_md"])
+        st.divider()
+        render_painel_cliente(txt, chave_prefixo="marina")
         return
     if visao == "finalizados":
         _render_finalizados(itens, estado_db, txt)
+        st.divider()
+        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     base = fila_critica if visao == "critica" else fila_completa
@@ -964,12 +969,16 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             render_estado("sucesso", txt["queue_done"], titulo=txt["queue"])
         else:
             render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
+        st.divider()
+        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     esquerda, direita = st.columns([1.0, 2.1], gap="large")
     with esquerda:
         item = _render_fila(base, visao, txt, urgencia_efetiva)
     if item is None:
+        st.divider()
+        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     t, niveis, intencoes = item.triagem, txt["niveis"], txt["intencoes"]
@@ -1035,3 +1044,6 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         else:
             estado["viu_chamado"] = True
             _etapa_resposta(item, estado, txt, agente, provider)
+
+    st.divider()
+    render_painel_cliente(txt, chave_prefixo="marina")

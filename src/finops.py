@@ -20,6 +20,9 @@ TABELA_PRECOS_USD_POR_1M: dict[str, dict[str, float]] = {
     "gemini-2.5-flash-lite": {"entrada": 0.10, "saida": 0.40},
     "gemini-2.5-flash": {"entrada": 0.30, "saida": 2.50},
     "gemini-3.5-flash-lite": {"entrada": 0.10, "saida": 0.40},
+    # OpenAI GPT
+    "gpt-4o-mini": {"entrada": 0.15, "saida": 0.60},
+    "gpt-4.1-mini": {"entrada": 0.40, "saida": 1.60},
     # AWS Bedrock (modelos econômicos compatíveis com Converse API)
     "amazon.nova-micro-v1:0": {"entrada": 0.035, "saida": 0.14},
     "amazon.nova-lite-v1:0": {"entrada": 0.06, "saida": 0.24},

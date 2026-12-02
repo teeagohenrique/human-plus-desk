@@ -33,11 +33,18 @@ class Config:
     # Vazios por padrão: em produção, validar_producao() exige explicitação.
     aws_region: str = ""
     bedrock_model_id: str = ""
+    openai_api_key: str = ""
+    openai_model: str = ""
 
     @property
     def segura(self) -> bool:
         """Chave Gemini presente, não vazia e diferente do placeholder."""
         return bool(self.gemini_api_key and self.gemini_api_key != PLACEHOLDER_CHAVE)
+
+    @property
+    def openai_segura(self) -> bool:
+        """Chave OpenAI/GPT presente, não vazia e diferente do placeholder."""
+        return bool(self.openai_api_key and self.openai_api_key != PLACEHOLDER_CHAVE)
 
     def validar_producao(self) -> None:
         """Recusa ambiente de produção com credenciais inválidas ou placeholders."""
@@ -46,6 +53,11 @@ class Config:
         if self.llm_provider == "gemini" and not self.segura:
             raise RuntimeError(
                 "APP_ENV=producao e GEMINI_API_KEY está ausente ou é o "
+                "placeholder de exemplo. Corrija o arquivo .env ou rode em dev."
+            )
+        if self.llm_provider == "gpt" and not self.openai_segura:
+            raise RuntimeError(
+                "APP_ENV=producao e OPENAI_API_KEY está ausente ou é o "
                 "placeholder de exemplo. Corrija o arquivo .env ou rode em dev."
             )
         if self.llm_provider == "bedrock":
@@ -100,7 +112,9 @@ def _normalizar_ambiente(raw: str) -> str:
 def resolver_config() -> Config:
     """Resolve e valida a configuração a partir do shell e do ``.env``."""
     llm_provider = os.getenv("LLM_PROVIDER", "regras").strip().lower()
-    if llm_provider not in ("regras", "gemini", "bedrock"):
+    if llm_provider == "openai":
+        llm_provider = "gpt"
+    if llm_provider not in ("regras", "gemini", "gpt", "bedrock"):
         logger.warning(
             "config: LLM_PROVIDER=%r inválido; cairá em 'regras'",
             llm_provider,
@@ -113,6 +127,8 @@ def resolver_config() -> Config:
         ambiente=_normalizar_ambiente(os.getenv("APP_ENV", "dev")),
         aws_region=os.getenv("AWS_REGION", ""),
         bedrock_model_id=os.getenv("BEDROCK_MODEL_ID", ""),
+        openai_api_key=os.getenv("OPENAI_API_KEY", ""),
+        openai_model=os.getenv("OPENAI_MODEL", ""),
     )
 
 

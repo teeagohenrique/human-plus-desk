@@ -499,6 +499,68 @@ def render_tema(dark_mode: bool = False) -> None:
             color: {fg_active} !important;
             font-weight: 600 !important;
         }}
+        /* Cores semânticas de urgência (Alta=vermelho, Média=amarelo, Baixa=verde)
+           no filtro da Fila (todas, alta, media, baixa) e na Urgência real (alta, media, baixa). */
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(2),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(1) {{
+            border-color: var(--hpd-state-error-bd) !important;
+            color: var(--hpd-state-error-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(2) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(1) * {{
+            color: var(--hpd-state-error-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(2):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(1):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) {{
+            background-color: var(--hpd-state-error-bg) !important;
+            border: 2px solid var(--hpd-state-error-dot) !important;
+            box-shadow: 0 0 0 2px var(--hpd-state-error-bd) !important;
+            color: var(--hpd-state-error-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(2):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(1):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) * {{
+            color: var(--hpd-state-error-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(3),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(2) {{
+            border-color: var(--hpd-state-warning-bd) !important;
+            color: var(--hpd-state-warning-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(3) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(2) * {{
+            color: var(--hpd-state-warning-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(3):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(2):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) {{
+            background-color: var(--hpd-state-warning-bg) !important;
+            border: 2px solid var(--hpd-state-warning-dot) !important;
+            box-shadow: 0 0 0 2px var(--hpd-state-warning-bd) !important;
+            color: var(--hpd-state-warning-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(3):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(2):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) * {{
+            color: var(--hpd-state-warning-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(4),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(3) {{
+            border-color: var(--hpd-state-success-bd) !important;
+            color: var(--hpd-state-success-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(4) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(3) * {{
+            color: var(--hpd-state-success-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(4):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]),
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(3):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) {{
+            background-color: var(--hpd-state-success-bg) !important;
+            border: 2px solid var(--hpd-state-success-dot) !important;
+            box-shadow: 0 0 0 2px var(--hpd-state-success-bd) !important;
+            color: var(--hpd-state-success-fg) !important;
+        }}
+        .st-key-filtro_urgencia div[data-testid="stButtonGroup"] button:nth-child(4):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) *,
+        div[class*="st-key-urg_ui_"] div[data-testid="stButtonGroup"] button:nth-child(3):is([data-selected], [aria-checked="true"], [aria-pressed="true"], [kind="pillsActive"]) * {{
+            color: var(--hpd-state-success-fg) !important;
+        }}
         div[data-testid="stPopover"] button {{
             min-width: 82px !important;
             white-space: nowrap !important;

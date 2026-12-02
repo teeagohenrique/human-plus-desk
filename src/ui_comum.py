@@ -117,12 +117,15 @@ def fila_base(provider: str = "regras", model: str = "", txt: dict | None = None
     hist = carregar_historico(RAIZ / "data" / "historico_simulado.json")
     modelo_arg = model or None
 
-    if provider in ("gemini", "bedrock") and _aceita_progresso(montar_fila):
+    if provider in ("gemini", "gpt", "bedrock") and _aceita_progresso(montar_fila):
         total_etapas = len(chamados) * 2
         t = txt or {}
         if provider == "bedrock":
             tpl_init = t.get("bedrock_progress_init", "Montando a fila com AWS Bedrock: 0/{total}…")
             tpl_step = t.get("bedrock_progress_step", "Montando a fila com AWS Bedrock: {passo}/{total} ({etapa})")
+        elif provider == "gpt":
+            tpl_init = t.get("gpt_progress_init", "Montando a fila com GPT (OpenAI): 0/{total}…")
+            tpl_step = t.get("gpt_progress_step", "Montando a fila com GPT (OpenAI): {passo}/{total} ({etapa})")
         else:
             tpl_init = t.get("gemini_progress_init", "Montando a fila com Gemini: 0/{total}…")
             tpl_step = t.get("gemini_progress_step", "Montando a fila com Gemini: {passo}/{total} ({etapa})")

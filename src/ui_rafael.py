@@ -30,6 +30,7 @@ from src.finops import TABELA_PRECOS_USD_POR_1M, ResumoFinOps
 from src.llm import modelo_padrao_provider, obter_resumo_finops
 from src.painel import calibracao_triagem, gerar_simulado, marcador_reabertura, metricas
 from src.tema_dxc import obter_tokens_tema, render_card_cascata
+from src.ui_cliente import render_painel_cliente
 from src.ui_comum import (
     CONFIG,
     LOG,
@@ -604,3 +605,6 @@ def tela_rafael(
     st.divider()
     with st.expander(txt["autonomy_title"]):
         render_estado("info", txt["autonomy_info"], titulo=txt["autonomy_title"])
+
+    st.divider()
+    render_painel_cliente(txt, chave_prefixo="rafael")
