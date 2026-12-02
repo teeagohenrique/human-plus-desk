@@ -2,7 +2,7 @@
 import re
 from unittest.mock import MagicMock, patch
 
-from src import tema_dxc
+from src import tema as tema_dxc
 from src.percepcao import LEITURAS
 
 ANINHADOS = (
@@ -136,7 +136,7 @@ def test_render_dxc_logo():
         html_logo = mock_markdown.call_args[0][0]
         assert "Human<br>Desk" in html_logo
         assert "<svg" in html_logo
-        assert "dxcGrad" in html_logo
+        assert "hpdGrad" in html_logo
         assert mock_markdown.call_args[1]["unsafe_allow_html"] is True
 
 

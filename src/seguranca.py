@@ -20,14 +20,15 @@ logger = logging.getLogger(__name__)
 # Compartilhada com auditoria.registrar_* para serializar escritas no JSONL.
 _TRAVA_JSONL = threading.Lock()
 
-Role = Literal["analista", "gerente", "admin"]
-Requester = Literal["analista", "gerente", "admin", "sistema", "externo"]
+Role = Literal["analista", "tecnico", "gerente", "admin"]
+Requester = Literal["analista", "tecnico", "gerente", "admin", "sistema", "externo"]
 
 # Permissões granulares de negócio: nomes de primeira classe em `seguranca.py`.
 # Antes viviam em `src/auth.py` e colapsavam ver_finops, calibrar_ia e
 # reabrir_chamado no atalho macro "geracao".
 PERMISSOES_GRANULARES: frozenset[str] = frozenset({
     "ver_fila_atendimento",
+    "ver_fila_tecnica",
     "consultar_acervo",
     "decidir_chamado",
     "ver_painel_gestao",
@@ -42,6 +43,10 @@ _MATRIZ_GRANULAR: dict[Role, frozenset[str]] = {
         "ver_fila_atendimento",
         "consultar_acervo",
         "decidir_chamado",
+    }),
+    "tecnico": frozenset({
+        "ver_fila_tecnica",
+        "consultar_acervo",
     }),
     "gerente": PERMISSOES_GRANULARES,
     "admin": PERMISSOES_GRANULARES,

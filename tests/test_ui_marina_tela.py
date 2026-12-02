@@ -21,7 +21,7 @@ tela_marina('regras', I18N['PT'])
 
 
 @contextmanager
-def _tela(itens):
+def _tela(itens, *, triagem_concluida: bool = True):
     with ExitStack() as pilha:
         pilha.enter_context(patch("src.ui_marina.fila_base", return_value=itens))
         pilha.enter_context(patch("src.ui_marina.repositorio.estado", return_value={}))
@@ -32,7 +32,10 @@ def _tela(itens):
             "src.ui_marina.carregar_config",
             return_value={"ativas": list(LEITURAS), "aprovacoes": []},
         ))
-        yield AppTest.from_string(SCRIPT)
+        at = AppTest.from_string(SCRIPT)
+        if triagem_concluida:
+            at.session_state["auditoria_itens_revisados"] = {i.id for i in itens}
+        yield at
 
 
 def test_marina_mostra_fila_e_origem_por_item(itens_regras):
@@ -193,9 +196,8 @@ def test_marina_fluxo_progressivo_oars_analise_contextual_e_acervo_inline(itens_
         assert not at.exception
         assert at.session_state["estado_chamados"][chamado_id]["passo_cascata"] == "solucao"
 
-        # Incorpora solução provisória -> libera passos -> libera prazo (efeito cascata real)
+        # Incorpora solução provisória -> libera prazo diretamente (passos foram para a Equipe Técnica)
         at.button(key=f"inc_sol_{chamado_id}").click().run()
-        at.button(key=f"inc_passos_{chamado_id}").click().run()
         at.button(key=f"inc_prazo_{chamado_id}").click().run()
         assert not at.exception
         texto_final = at.text_area(key=f"resp_ui_{chamado_id}").value
@@ -217,11 +219,10 @@ def test_marina_dispensar_sugestao_e_etapas_acervo_mantem_resposta_sob_controle(
 
         at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
         at.button(key=f"disp_sol_{chamado_id}").click().run()
-        at.button(key=f"disp_passos_{chamado_id}").click().run()
         at.button(key=f"disp_prazo_{chamado_id}").click().run()
         assert not at.exception
         status = at.session_state["estado_chamados"][chamado_id]["etapas_acervo_status"]
-        assert status == {"solucao": "dispensar", "passos": "dispensar", "prazo": "dispensar"}
+        assert status == {"solucao": "dispensar", "prazo": "dispensar"}
 
 
 def test_marina_leitura_livre_sobrevive_avanco_sem_enter(itens_regras):
@@ -269,3 +270,12 @@ def test_marina_estados_vazios_de_fila_critica_e_finalizados():
         at.button(key="btn_kpi_finalizados").click().run()
         assert not at.exception
         assert TXT["fin_empty"] in [info.value for info in at.info]
+
+
+def test_marina_trava_filas_ate_concluir_triagem_inicial(itens_regras):
+    with _tela(itens_regras, triagem_concluida=False) as at:
+        at.run(timeout=10)
+        assert not at.exception
+        assert at.button(key="btn_kpi_fila").disabled is True
+        assert at.button(key="btn_kpi_critica").disabled is True
+        assert at.button(key="btn_kpi_finalizados").disabled is False

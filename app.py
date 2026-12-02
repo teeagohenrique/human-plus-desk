@@ -3,7 +3,7 @@
 Ponto de entrada: configura a página, o ambiente e a navegação. As telas vivem
 em `src/ui_marina.py` (Central de Atendimento) e `src/ui_rafael.py`
 (Gestão e Qualidade); textos em `src/textos.py`; identidade visual em
-`src/tema_dxc.py`.
+`src/tema.py`.
 
 A IA só sugere; aqui nada é enviado de verdade: toda decisão fica registrada
 na auditoria.
@@ -17,6 +17,7 @@ from src import auditoria, repositorio, seguranca
 from src.auth import (
     PERMISSAO_ATENDIMENTO,
     PERMISSAO_GESTAO,
+    PERMISSAO_TECNICO,
     UsuarioAutenticado,
     autenticar_usuario,
 )
@@ -35,7 +36,7 @@ from src.llm import (
     usar_contadores,
 )
 from src.painel import ids_decididos
-from src.tema_dxc import (
+from src.tema import (
     I18N,
     render_language_selector,
     render_marca,
@@ -44,6 +45,7 @@ from src.tema_dxc import (
 from src.ui_comum import LOG, RAIZ, render_estado
 from src.ui_marina import tela_marina
 from src.ui_rafael import tela_rafael
+from src.ui_tecnico import tela_tecnico
 
 logger = logging.getLogger(__name__)
 
@@ -243,17 +245,28 @@ def main() -> None:
         render_tema(modo_escuro)
         render_marca(modo_escuro)
 
-        opcoes_pagina = ["marina"]
+        opcoes_pagina: list[str] = []
+        if usuario_atual.tem_permissao("ver_fila_atendimento"):
+            opcoes_pagina.append("marina")
+        if usuario_atual.tem_permissao(PERMISSAO_TECNICO):
+            opcoes_pagina.append("tecnico")
         if usuario_atual.tem_permissao(PERMISSAO_GESTAO):
             opcoes_pagina.append("rafael")
+        if not opcoes_pagina:
+            opcoes_pagina = ["marina"]
+        rotulos_pagina = {
+            "marina": txt["nav_marina"],
+            "tecnico": txt["nav_tecnico"],
+            "rafael": txt["nav_rafael"],
+        }
         pagina_atual = st.session_state.get("nav_pagina_ui")
         st.session_state["nav_pagina_ui"] = (
-            pagina_atual if pagina_atual in opcoes_pagina else "marina"
+            pagina_atual if pagina_atual in opcoes_pagina else opcoes_pagina[0]
         )
         pagina = st.radio(
             txt["nav_label"],
             opcoes_pagina,
-            format_func=lambda k: txt["nav_marina"] if k == "marina" else txt["nav_rafael"],
+            format_func=lambda k: rotulos_pagina[k],
             key="nav_pagina_ui",
         )
         st.divider()
@@ -272,34 +285,42 @@ def main() -> None:
             "gpt": txt["gpt_opt"],
             "bedrock": txt["bedrock_opt"],
         }
-        provider = st.selectbox(
-            txt["adapter"],
-            ["regras", "gemini", "gpt", "bedrock"],
-            format_func=lambda k: rotulos_provider[k],
-            help=txt["adapter_help"],
-            key="provider_ui",
-            filter_mode=None,
-        )
-        if provider == "gemini":
-            st.info(txt["gemini_first_load_warn"])
-            if not os.getenv("GEMINI_API_KEY"):
-                st.warning(txt["gemini_missing_key"])
-            if not os.getenv("GEMINI_MODEL"):
-                st.warning(txt["gemini_missing_model"])
-            st.caption(txt["gemini_env_caption"])
-        elif provider == "gpt":
-            if not os.getenv("OPENAI_API_KEY"):
-                st.warning(txt["gpt_missing_key"])
-            st.caption(
-                txt["gpt_env_caption"].format(
-                    modelo=os.getenv("OPENAI_MODEL") or GPT_MODEL_PADRAO,
-                )
+        if usuario_atual.tem_permissao("calibrar_ia"):
+            provider = st.selectbox(
+                txt["adapter"],
+                ["regras", "gemini", "gpt", "bedrock"],
+                format_func=lambda k: rotulos_provider[k],
+                help=txt["adapter_help"],
+                key="provider_ui",
+                filter_mode=None,
             )
-        elif provider == "bedrock":
+            if provider == "gemini":
+                st.info(txt["gemini_first_load_warn"])
+                if not os.getenv("GEMINI_API_KEY"):
+                    st.warning(txt["gemini_missing_key"])
+                if not os.getenv("GEMINI_MODEL"):
+                    st.warning(txt["gemini_missing_model"])
+                st.caption(txt["gemini_env_caption"])
+            elif provider == "gpt":
+                if not os.getenv("OPENAI_API_KEY"):
+                    st.warning(txt["gpt_missing_key"])
+                st.caption(
+                    txt["gpt_env_caption"].format(
+                        modelo=os.getenv("OPENAI_MODEL") or GPT_MODEL_PADRAO,
+                    )
+                )
+            elif provider == "bedrock":
+                st.caption(
+                    txt["bedrock_env_caption"].format(
+                        modelo=modelo_padrao_provider("bedrock"),
+                        regiao=os.getenv("AWS_REGION", AWS_REGION_PADRAO),
+                    )
+                )
+        else:
+            provider = str(st.session_state["provider_ui"])
             st.caption(
-                txt["bedrock_env_caption"].format(
-                    modelo=modelo_padrao_provider("bedrock"),
-                    regiao=os.getenv("AWS_REGION", AWS_REGION_PADRAO),
+                txt["adapter_readonly_caption"].format(
+                    motor=rotulos_provider.get(provider, txt["rules_opt"]),
                 )
             )
 
@@ -307,7 +328,7 @@ def main() -> None:
         if st.button(
             txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
         ):
-            st.session_state.pop("usuario_logado", None)
+            st.session_state.clear()
             st.rerun()
         st.caption(txt["footer"])
 
@@ -316,6 +337,11 @@ def main() -> None:
     if pagina == "marina":
         if not usuario_atual.tem_permissao(PERMISSAO_ATENDIMENTO):
             st.error("Acesso negado: seu papel nao permite a fila de atendimento.")
+            st.stop()
+            return
+    elif pagina == "tecnico":
+        if not usuario_atual.tem_permissao(PERMISSAO_TECNICO):
+            st.error("Acesso negado: seu papel nao permite a fila da equipe tecnica.")
             st.stop()
             return
     elif not usuario_atual.tem_permissao(PERMISSAO_GESTAO):
@@ -332,6 +358,8 @@ def main() -> None:
             try:
                 if pagina == "marina":
                     tela_marina(provider, txt, agente=usuario_atual.username)
+                elif pagina == "tecnico":
+                    tela_tecnico(txt, agente=usuario_atual.nome_exibicao)
                 else:
                     tela_rafael(
                         provider,

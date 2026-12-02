@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src import config, finops, llm, tema_dxc, ui_cliente
+from src import config, finops, llm, tema, ui_cliente
 from src.textos import I18N
 from src.triagem import triar
 
@@ -20,8 +20,8 @@ TXT_EN = I18N["EN"]
 
 @pytest.mark.parametrize("dark_mode", [False, True])
 def test_tema_aplica_cores_semanticas_de_urgencia_na_fila_e_no_seletor(dark_mode):
-    with patch.object(tema_dxc.st, "markdown") as mock_md:
-        tema_dxc.render_tema(dark_mode=dark_mode)
+    with patch.object(tema.st, "markdown") as mock_md:
+        tema.render_tema(dark_mode=dark_mode)
         css = mock_md.call_args[0][0]
 
     for seletor in (

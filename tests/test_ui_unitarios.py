@@ -287,12 +287,12 @@ def test_marina_limita_cache_rascunhos_em_ordem_fifo():
 def test_tema_carrega_fontes_por_link_preconnect_sem_at_import():
     from markdown_it import MarkdownIt
 
-    from src import tema_dxc
+    from src import tema
 
     md = MarkdownIt("commonmark", {"html": True})
     for modo in (False, True):
-        with patch.object(tema_dxc.st, "markdown") as mock_md:
-            tema_dxc.render_tema(dark_mode=modo)
+        with patch.object(tema.st, "markdown") as mock_md:
+            tema.render_tema(dark_mode=modo)
             bloco = mock_md.call_args[0][0]
         assert "@import" not in bloco
         assert '<link rel="preconnect" href="https://fonts.googleapis.com">' in bloco

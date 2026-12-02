@@ -37,9 +37,8 @@ from src.redator import (
     pendencias_abertas,
 )
 from src.simulador import gerar_chamados_simulados
-from src.tema_dxc import render_card_cascata
+from src.tema import render_card_cascata
 from src.textos import I18N
-from src.ui_cliente import render_painel_cliente
 from src.ui_comum import (
     CONFIG,
     LOG,
@@ -56,6 +55,7 @@ from src.ui_comum import (
     traduzir_leitura,
     traduzir_palpite,
 )
+from src.ui_tecnico import enfileirar_ordem_tecnica
 
 LEITURA_PROPRIA = "__propria__"
 VISOES = ("fila", "critica", "finalizados")
@@ -243,6 +243,7 @@ def _criar_simulacao_e_resetar(provider: str, txt: dict) -> int:
     st.session_state["auditoria_itens_revisados"] = set()
     st.session_state["auditoria_modalidade_ativa"] = None
     st.session_state["chamados_vistos"] = set()
+    st.session_state["fila_equipe_tecnica"] = []
     st.session_state["cache_rascunhos"] = {}
     st.session_state["visao_marina"] = None
     _banco_horarios().resetar()
@@ -274,17 +275,42 @@ _RE_FRASE_PRAZO_PT = re.compile(
 _RE_FRASE_PRAZO_EN = re.compile(
     r"(?P<esp>[ \t]*)[^\n.!?]*" + re.escape(PEND_PRAZO_EN) + r"[^\n.!?]*\.?",
 )
-_PASSOS_CASCATA_ORDEM = ("oars", "ctx", "solucao", "passos", "horario", "concluido")
+_PASSOS_CASCATA_ORDEM = ("oars", "ctx", "solucao", "horario", "concluido")
 
 
-def _limpar_sugestao_para_resposta(texto: str) -> str:
+def _limpar_sugestao_para_resposta(texto: str, *, modalidade: str = "suporte_orientado") -> str:
     """Remove o bloco 'Resumindo:' da sugestão inicial para manter a resposta ao cliente coesa.
 
+    Quando a modalidade for `atendimento_presencial`, também remove perguntas de
+    diagnóstico remoto (frases terminadas em '?'), mantendo acolhimento objetivo.
     O resumo estruturado continua disponível na aba Finalizados como opção expansível.
     """
     limpo = _RE_RESUMO_LINHA.sub("\n", texto or "")
     linhas = [re.sub(r"\s{2,}", " ", ln).strip() for ln in limpo.splitlines()]
+    if modalidade == "atendimento_presencial":
+        linhas = [ln for ln in linhas if ln and not ln.endswith("?")]
     return "\n\n".join(ln for ln in linhas if ln).strip()
+
+
+def _anexar_assinatura_final(texto: str, agente: str, lang: str = "PT") -> str:
+    """Anexa a assinatura padronizada uma única vez no momento do registro/envio."""
+    corpo = (texto or "").strip()
+    if not corpo:
+        return corpo
+    if "Human + Desk" in corpo:
+        return corpo
+    nome = (agente or "Marina").strip().title()
+    if lang.upper() == "EN":
+        rodape = (
+            "Please let us know if you need any further assistance.\n\n"
+            f"Best regards,\n{nome} — Support Analyst | Human + Desk"
+        )
+    else:
+        rodape = (
+            "Fico à disposição caso precise de qualquer apoio adicional.\n\n"
+            f"Atenciosamente,\n{nome} — Analista de Suporte | Human + Desk"
+        )
+    return f"{corpo}\n\n{rodape}"
 
 
 def _montar_complemento_solucao(solucao: str, lang: str = "PT") -> str:
@@ -294,18 +320,6 @@ def _montar_complemento_solucao(solucao: str, lang: str = "PT") -> str:
     if lang.upper() == "EN":
         return f"As a temporary workaround while we work on the permanent fix: {corpo}."
     return f"Como medida provisória enquanto atuamos na solução definitiva: {corpo}."
-
-
-def _montar_complemento_passos(passos: list[str], lang: str = "PT") -> str:
-    itens = [p.strip() for p in passos if p and p.strip()]
-    if not itens:
-        return ""
-    cabecalho = (
-        "To help move forward smoothly, please follow these steps:"
-        if lang.upper() == "EN"
-        else "Para facilitar os próximos passos, orientamos:"
-    )
-    return cabecalho + "\n" + "\n".join(f"- {p}" for p in itens)
 
 
 def _montar_complemento_horario(janela: str, modalidade: str, lang: str = "PT") -> str:
@@ -469,11 +483,27 @@ def _leitura_para_registro(estado: dict) -> tuple[str | None, str | None]:
 
 # ---------------------------------------------------------------- indicadores
 
-def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, qtd_final: int) -> str | None:
-    """Três blocos clicáveis; o que tem novidade pulsa suavemente até ser aberto."""
+def _render_indicadores(
+    txt: dict,
+    total: int,
+    qtd_fila: int,
+    qtd_critica: int,
+    qtd_final: int,
+    *,
+    bloquear_filas: bool = False,
+) -> str | None:
+    """Três blocos clicáveis; o que tem novidade pulsa suavemente até ser aberto.
+
+    Quando `bloquear_filas=True` (triagem inicial pendente), trava os botões de
+    `Na fila` e `Prioridade crítica` para garantir o passo a passo, mantendo
+    `Finalizados` sempre acessível para consulta.
+    """
     visao = st.session_state.get("visao_marina")
     if visao not in VISOES:
         visao = None
+    if bloquear_filas and visao in ("fila", "critica"):
+        visao = None
+        st.session_state["visao_marina"] = None
     vistos = st.session_state.setdefault("kpi_vistos", {})
     pct = round(qtd_final / total * 100) if total else 0
 
@@ -492,7 +522,8 @@ def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, 
         st.title(txt["title_marina"])
 
     for coluna, (chave, rotulo, qtd, valor, sub, abrir, ocultar) in zip(colunas, blocos):
-        pulsa = qtd > 0 and vistos.get(chave) != qtd
+        bloqueado = bloquear_filas and chave in ("fila", "critica")
+        pulsa = not bloqueado and qtd > 0 and vistos.get(chave) != qtd
         classes = "bento-kpi" + (" pulse-alert" if pulsa else "") + (" kpi-selected" if visao == chave else "")
         ponto = '<span class="kpi-dot-new"></span>' if pulsa else ""
         with coluna:
@@ -505,6 +536,8 @@ def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, 
             st.button(
                 txt[ocultar] if visao == chave else txt[abrir],
                 key=f"btn_kpi_{chave}", width="stretch",
+                disabled=bloqueado,
+                help=txt["triage_lock_hint"] if bloqueado else None,
                 on_click=_selecionar_indicador, args=(chave, qtd),
             )
     return visao
@@ -721,18 +754,39 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
 # ---------------------------------------------------------------- etapas
 
 def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -> bool:
-    """Etapa 1 inicial: duas caixas neutras de modalidade com auditoria 1 por 1.
+    """Etapa 1 inicial: caixa única neutra de triagem humana (sem ordenação pela IA).
 
-    Retorna True quando uma modalidade está aberta em modo de auditoria ativa.
+    Enquanto houver chamados pendentes de triagem, todos ficam em uma única caixa
+    em ordem neutra (por ID). Somente após Marina confirmar urgência e modalidade
+    é que os chamados aparecem agrupados nas duas modalidades.
     """
     niveis = txt["niveis"]
     modalidade_ativa = st.session_state.get("auditoria_modalidade_ativa")
     auditadas: dict[str, str] = st.session_state.setdefault("modalidades_auditadas", {})
     revisados: set[str] = st.session_state.setdefault("auditoria_itens_revisados", set())
 
-    if modalidade_ativa not in MODALIDADES:
-        st.markdown(f"#### {txt['modalidade_section_title']}")
-        st.caption(txt["modalidade_section_hint"])
+    # Ordem neutra (por ID): evita que o palpite da IA defina o que Marina vê primeiro.
+    ordenados_neutro = sorted(fila_completa, key=lambda x: x.id)
+    pendentes_triagem = [i for i in ordenados_neutro if i.id not in revisados]
+
+    if modalidade_ativa not in (*MODALIDADES, "__triagem_unica__"):
+        if pendentes_triagem:
+            st.markdown(f"#### {txt['triage_inbox_title']}")
+            st.caption(txt["triage_inbox_desc"])
+            with st.container(border=True):
+                st.markdown(f"**{txt['triage_inbox_pending'].format(n=len(pendentes_triagem))}**")
+                if st.button(
+                    txt["triage_inbox_btn"],
+                    key="abrir_triagem_unica",
+                    type="primary",
+                    width="stretch",
+                ):
+                    st.session_state["auditoria_modalidade_ativa"] = "__triagem_unica__"
+                    st.rerun()
+            return False
+
+        # Todos triados: agora sim mostra os grupos validados por Marina.
+        render_estado("sucesso", txt["triage_done_banner"])
         c1, c2 = st.columns(2, gap="medium")
         for col, mod_key, desc_key in (
             (c1, "suporte_orientado", "modalidade_orientado_desc"),
@@ -749,17 +803,23 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
                     width="stretch",
                 ):
                     st.session_state["auditoria_modalidade_ativa"] = mod_key
-                    st.session_state["auditoria_modalidade_idx"] = 0
                     st.rerun()
         return False
 
-    itens_mod = [i for i in fila_completa if _modalidade_efetiva(i) == modalidade_ativa]
-    pendentes_mod = [i for i in itens_mod if i.id not in revisados]
+    if modalidade_ativa == "__triagem_unica__":
+        itens_mod = ordenados_neutro
+        pendentes_mod = pendentes_triagem
+        titulo_auditoria = txt["triage_inbox_title"]
+    else:
+        itens_mod = [i for i in ordenados_neutro if _modalidade_efetiva(i) == modalidade_ativa]
+        pendentes_mod = [i for i in itens_mod if i.id not in revisados]
+        titulo_auditoria = _rotulo_modalidade(str(modalidade_ativa), txt)
+
     if st.button(txt["modalidade_back_boxes"], key="voltar_modalidades"):
         st.session_state["auditoria_modalidade_ativa"] = None
         st.rerun()
 
-    st.markdown(f"#### {_rotulo_modalidade(modalidade_ativa, txt)}")
+    st.markdown(f"#### {titulo_auditoria}")
     if not pendentes_mod:
         render_estado("sucesso", txt["modalidade_done"])
         return True
@@ -778,8 +838,14 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
 
         col_urg, col_mod = st.columns([0.9, 1.4], gap="medium")
         with col_urg:
+            # Sem ancoragem: mostra o rótulo neutro primeiro; só revela a sugestão da IA após a escolha.
+            lbl_urg = (
+                txt["urg_lbl"].format(sug=niveis[t.urgencia])
+                if estado["urgencia"] is not None
+                else txt["col_urgency"]
+            )
             urg_escolhida = st.pills(
-                txt["urg_lbl"].format(sug=niveis[t.urgencia]),
+                lbl_urg,
                 options=["alta", "media", "baixa"],
                 default=estado["urgencia"],
                 format_func=lambda k: rotulo_urgencia(k, txt),
@@ -788,10 +854,16 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
             )
             estado["urgencia"] = urg_escolhida
         with col_mod:
+            mod_salva = auditadas.get(item.id)
+            lbl_mod = (
+                txt["modalidade_lbl"].format(sug=_rotulo_modalidade(sug_mod, txt))
+                if mod_salva is not None
+                else txt["modalidade_section_title"]
+            )
             mod_escolhida = st.pills(
-                txt["modalidade_lbl"].format(sug=_rotulo_modalidade(sug_mod, txt)),
+                lbl_mod,
                 options=list(MODALIDADES),
-                default=auditadas.get(item.id, sug_mod),
+                default=mod_salva,
                 format_func=lambda k: _rotulo_modalidade(k, txt),
                 key=f"mod_ui_{item.id}",
                 wrap=True,
@@ -805,13 +877,14 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
             type="primary",
             width="stretch",
             key=f"salvar_mod_{item.id}",
-            disabled=(urg_escolhida is None),
+            disabled=(urg_escolhida is None or mod_escolhida is None),
         ):
             repositorio.registrar_urgencia(item.id, str(urg_escolhida), agente)
+            estado["urgencia_confirmada_etapa1"] = True
             _banco_horarios().registrar_classificacao(
                 item.id, str(urg_escolhida), pendentes_totais=max(1, len(fila_completa))
             )
-            auditadas[item.id] = str(mod_escolhida or sug_mod)
+            auditadas[item.id] = str(mod_escolhida)
             revisados.add(item.id)
             estado["viu_chamado"] = True
             st.rerun()
@@ -1058,6 +1131,10 @@ def _simular_melhor_resposta(item, estado: dict, txt: dict) -> None:
 def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
     t, niveis = item.triagem, txt["niveis"]
     with st.container(border=True):
+        # Mantém a mensagem mascarada do cliente visível durante a decisão (sem precisar voltar de aba).
+        st.caption(txt["decisao_customer_ref"])
+        st.markdown(f"> {item.texto_mascarado}")
+
         opcoes = leituras_do_item(item, auditoria.ler(LOG), carregar_config(CONFIG)) + [LEITURA_PROPRIA]
         leitura = st.pills(
             txt["reading_lbl"], options=opcoes,
@@ -1087,20 +1164,39 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
                 envolver_card=False,
             )
 
-        estado["urgencia"] = st.pills(
-            txt["urg_lbl"].format(sug=niveis[t.urgencia]),
-            options=["alta", "media", "baixa"], default=estado["urgencia"],
-            format_func=lambda k: rotulo_urgencia(k, txt),
-            key=f"urg_ui_{item.id}", on_change=_registrar_urgencia_ui, args=(item.id, agente),
+        urgencia_confirmada_triagem = bool(
+            estado.get("urgencia_confirmada_etapa1") and estado["urgencia"] is not None
         )
-        if estado["urgencia"] is None:
-            render_estado("info", txt["urg_hint"])
+        if urgencia_confirmada_triagem:
+            mod_atual = _rotulo_modalidade(_modalidade_efetiva(item), txt)
+            st.caption(
+                txt["decisao_confirmed_badge"].format(
+                    urg=rotulo_urgencia(str(estado["urgencia"]), txt),
+                    mod=mod_atual,
+                )
+            )
+        else:
+            estado["urgencia"] = st.pills(
+                txt["urg_lbl"].format(sug=niveis[t.urgencia]),
+                options=["alta", "media", "baixa"], default=estado["urgencia"],
+                format_func=lambda k: rotulo_urgencia(k, txt),
+                key=f"urg_ui_{item.id}", on_change=_registrar_urgencia_ui, args=(item.id, agente),
+            )
+            if estado["urgencia"] is None:
+                render_estado("info", txt["urg_hint"])
 
         interpretacao_ok = bool(
             leitura and (leitura != LEITURA_PROPRIA or estado["leitura_livre"].strip())
         )
         if not interpretacao_ok:
             render_estado("aviso", txt["interp_required_warn"])
+
+        estado["nota_interna"] = st.text_input(
+            txt["internal_note_lbl"],
+            value=str(estado.get("nota_interna") or ""),
+            placeholder=txt["internal_note_placeholder"],
+            key=f"nota_int_ui_{item.id}",
+        )
 
         voltar, avancar = st.columns(2)
         voltar.button(txt["back_1"], width="stretch", key=f"back1_{item.id}",
@@ -1124,6 +1220,9 @@ def _render_passo_solucao(item, estado: dict, txt: dict, chave_resposta: str) ->
         st.rerun()
         return
     lang = str(txt.get("lang_code", "PT"))
+    # Passos orientativos foram movidos para o Painel da Equipe Técnica;
+    # na resposta inicial da Marina, a solução provisória avança direto para a previsão de horário.
+    proximo = "horario"
     solucao_raw = str(acervo.texto_topico(topico, "solucao_provisoria", lang))
     complemento = _montar_complemento_solucao(solucao_raw, lang=lang)
     with st.container(border=True, key=f"acervo_sol_{item.id}"):
@@ -1137,53 +1236,14 @@ def _render_passo_solucao(item, estado: dict, txt: dict, chave_resposta: str) ->
             type="primary",
             width="stretch",
             on_click=_incorporar_trecho_na_resposta,
-            args=(chave_resposta, complemento, item.id, "solucao", "passos"),
+            args=(chave_resposta, complemento, item.id, "solucao", proximo),
         )
         c_disp.button(
             txt["btn_dismiss_step"],
             key=f"disp_sol_{item.id}",
             width="stretch",
             on_click=_dispensar_etapa_acervo,
-            args=(item.id, "solucao", "passos"),
-        )
-
-
-def _render_passo_passos(item, estado: dict, txt: dict, chave_resposta: str) -> None:
-    topico, _ = topico_do_item(item)
-    if topico is None:
-        _definir_passo_cascata(item.id, "horario")
-        st.rerun()
-        return
-    lang = str(txt.get("lang_code", "PT"))
-    passos = list(acervo.texto_topico(topico, "passos", lang))
-    with st.container(border=True, key=f"acervo_passos_{item.id}"):
-        st.markdown(f"#### {txt['acervo_step_steps']}")
-        st.caption(f"**{acervo.texto_topico(topico, 'titulo', lang)}**")
-        marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
-        for idx, passo in enumerate(passos):
-            marcado = st.checkbox(
-                passo,
-                value=bool(marcacoes.get(idx, False)),
-                key=f"inline_passo_{item.id}_{idx}",
-            )
-            marcacoes[idx] = marcado
-        selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
-        complemento = _montar_complemento_passos(selecionados or passos, lang=lang)
-        c_inc, c_disp = st.columns(2, gap="small")
-        c_inc.button(
-            txt["btn_incorporate_step"],
-            key=f"inc_passos_{item.id}",
-            type="primary",
-            width="stretch",
-            on_click=_incorporar_trecho_na_resposta,
-            args=(chave_resposta, complemento, item.id, "passos", "horario"),
-        )
-        c_disp.button(
-            txt["btn_dismiss_step"],
-            key=f"disp_passos_{item.id}",
-            width="stretch",
-            on_click=_dispensar_etapa_acervo,
-            args=(item.id, "passos", "horario"),
+            args=(item.id, "solucao", proximo),
         )
 
 
@@ -1237,10 +1297,15 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     veio_do_cache = chave_cache in cache_rascunhos
     rascunho, origem = rascunho_adaptado(item, leitura_registro, provider, modelo, cache_rascunhos)
     _limitar_cache_rascunhos(cache_rascunhos)
+    modalidade = _modalidade_efetiva(item)
+    eh_presencial = modalidade == "atendimento_presencial"
     texto_sugestao_ia = estado.get("sugestao_acervo") or rascunho.texto
     chave_sugestao = f"sug_ui_{item.id}_{leitura_registro or 'base'}"
     chave_resposta = f"resp_ui_{item.id}"
-    st.session_state.setdefault(chave_sugestao, _limpar_sugestao_para_resposta(texto_sugestao_ia))
+    st.session_state.setdefault(
+        chave_sugestao,
+        _limpar_sugestao_para_resposta(texto_sugestao_ia, modalidade=modalidade),
+    )
     st.session_state.setdefault(chave_resposta, estado["resposta"])
 
     pacote = detalhes_supervisao(item, leitura_registro, leitura_livre, estado["urgencia"], texto_sugestao_ia, origem)
@@ -1250,19 +1315,21 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     if passo_atual not in _PASSOS_CASCATA_ORDEM:
         passo_atual = "oars"
         estado["passo_cascata"] = passo_atual
+    if passo_atual == "passos":
+        passo_atual = "horario"
+        estado["passo_cascata"] = passo_atual
 
+    total_passos = 4
     titulos_passos = {
         "oars": (1, txt["cascade_step_oars"]),
         "ctx": (2, txt["cascade_step_ctx"]),
         "solucao": (3, txt["cascade_step_sol"]),
-        "passos": (4, txt["cascade_step_passos"]),
-        "horario": (5, txt["cascade_step_horario"]),
+        "horario": (4, txt["cascade_step_horario"]),
     }
     passo_anterior = {
         "ctx": "oars",
         "solucao": "ctx",
-        "passos": "solucao",
-        "horario": "passos" if topico_ac is not None else "ctx",
+        "horario": "solucao" if topico_ac is not None else "ctx",
         "concluido": "horario",
     }
 
@@ -1271,7 +1338,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     with col_prog:
         if passo_atual in titulos_passos:
             num_p, nome_p = titulos_passos[passo_atual]
-            st.caption(txt["cascade_progress"].format(atual=num_p, total=5, titulo=nome_p))
+            st.caption(txt["cascade_progress"].format(atual=num_p, total=total_passos, titulo=nome_p))
         else:
             st.caption(txt["cascade_done_notice"])
     with col_voltar:
@@ -1289,6 +1356,8 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
         with st.container(border=True, key=f"cascata_oars_{item.id}"):
             st.markdown(f"**{txt['box_suggestion']}**")
             st.caption(f"{txt['box_suggestion_hint']} · {rotulo_origem_ia(origem, txt)}")
+            if eh_presencial:
+                st.caption(f"· {txt['oars_presencial_hint']}")
             if veio_do_cache:
                 st.caption(f"· {txt['ia_cache_notice']}")
             for aviso in avisos_limitacao_ia(
@@ -1367,8 +1436,6 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
             )
     elif passo_atual == "solucao":
         _render_passo_solucao(item, estado, txt, chave_resposta)
-    elif passo_atual == "passos":
-        _render_passo_passos(item, estado, txt, chave_resposta)
     elif passo_atual == "horario":
         _render_passo_horario(item, estado, txt, chave_resposta)
     else:
@@ -1383,6 +1450,8 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
             placeholder=txt["reply_placeholder"], label_visibility="collapsed",
         )
         estado["resposta"] = resposta
+        nome_assinatura = (agente or "Marina").strip().title()
+        st.caption(txt["signature_preview"].format(agente=nome_assinatura))
 
         marcadores = pendencias_abertas(resposta)
         corpo = _PLACEHOLDER.sub("", resposta).strip()
@@ -1399,16 +1468,40 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
             render_estado("sucesso", txt["ready_banner"])
 
         if st.button(txt["btn_register"], type="primary", width="stretch", key=f"ok_{item.id}", disabled=bool(faltas)):
-            decisao = classificar_resposta(texto_sugestao_ia, resposta)
+            resposta_final = _anexar_assinatura_final(resposta, nome_assinatura, lang=_lang_code())
+            decisao = classificar_resposta(texto_sugestao_ia, resposta_final)
             payload = payload_decisao(
-                item, decisao, resposta, leitura=leitura_registro,
+                item, decisao, resposta_final, leitura=leitura_registro,
                 leitura_livre=leitura_livre, urgencia_analista=estado["urgencia"],
                 origem_triagem=item.origem_triagem, origem_rascunho=origem,
                 usuario=agente,
             )
             repositorio.registrar_decisao(
-                item.id, decisao, resposta, agente, detalhes=pacote,
+                item.id, decisao, resposta_final, agente, detalhes=pacote,
                 payload_auditoria=payload,
+            )
+            passos_acervo = (
+                list(acervo.texto_topico(topico_ac, "passos", _lang_code()))
+                if topico_ac is not None
+                else []
+            )
+            ordem_tecnica = {
+                "chamado_id": item.id,
+                "texto_mascarado": item.texto_mascarado,
+                "urgencia": str(estado["urgencia"]),
+                "modalidade": modalidade,
+                "janela_prevista": str(estado.get(f"prazo_sim_{item.id}") or "—"),
+                "leitura": leitura_registro or "",
+                "nota_interna": str(estado.get("nota_interna") or "").strip(),
+                "topico_id": topico_ac.id if topico_ac is not None else None,
+                "passos_sugeridos": passos_acervo,
+                "passos_selecionados": [],
+                "orientacao_tecnica": "",
+                "status": "pendente",
+            }
+            st.session_state["fila_equipe_tecnica"] = enfileirar_ordem_tecnica(
+                list(st.session_state.get("fila_equipe_tecnica") or []),
+                ordem_tecnica,
             )
             if not repositorio.exportar_auditoria_pendente(LOG):
                 render_estado(
@@ -1453,7 +1546,19 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         return confirmada or item.triagem.urgencia
 
     fila_critica = [i for i in fila_completa if urgencia_efetiva(i) == "alta"]
-    visao = _render_indicadores(txt, len(itens), len(fila_completa), len(fila_critica), len(feitos))
+    revisados_triagem: set[str] = st.session_state.setdefault("auditoria_itens_revisados", set())
+    pendentes_triagem = sum(1 for i in fila_completa if i.id not in revisados_triagem)
+    visao = _render_indicadores(
+        txt,
+        len(itens),
+        len(fila_completa),
+        len(fila_critica),
+        len(feitos),
+        bloquear_filas=(pendentes_triagem > 0),
+    )
+
+    if pendentes_triagem > 0:
+        render_estado("info", txt["triage_lock_banner"].format(n=pendentes_triagem))
 
     col_reset_a, col_reset_b = st.columns([1, 1], gap="medium")
     with col_reset_a:
@@ -1474,13 +1579,9 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             st.divider()
             with st.container(border=True):
                 st.markdown(txt["welcome_md"])
-        st.divider()
-        render_painel_cliente(txt, chave_prefixo="marina")
         return
     if visao == "finalizados":
         _render_finalizados(itens, estado_db, txt)
-        st.divider()
-        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     base = fila_critica if visao == "critica" else fila_completa
@@ -1489,16 +1590,12 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
             render_estado("sucesso", txt["queue_done"], titulo=txt["queue"])
         else:
             render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
-        st.divider()
-        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     esquerda, direita = st.columns([1.0, 2.1], gap="large")
     with esquerda:
         item = _render_fila(base, visao, txt, urgencia_efetiva)
     if item is None:
-        st.divider()
-        render_painel_cliente(txt, chave_prefixo="marina")
         return
 
     t, niveis, intencoes = item.triagem, txt["niveis"], txt["intencoes"]
@@ -1564,6 +1661,3 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         else:
             estado["viu_chamado"] = True
             _etapa_resposta(item, estado, txt, agente, provider)
-
-    st.divider()
-    render_painel_cliente(txt, chave_prefixo="marina")

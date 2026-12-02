@@ -1,10 +1,10 @@
 # Fundamentos Visuais — Human + Desk
 
-Identidade visual própria do projeto **Human + Desk** (simulação de estudo, sem vínculo oficial com a DXC ou terceiros), centralizada em `src/tema_dxc.py`.
+Identidade visual própria do projeto **Human + Desk**, centralizada em `src/tema.py`.
 
 ## Onde vivem os tokens
 
-Todos os fundamentos ficam em dataclasses imutáveis em `src/tema_dxc.py` e são obtidos por `obter_tokens_tema(dark_mode: bool)`:
+Todos os fundamentos ficam em dataclasses imutáveis em `src/tema.py` e são obtidos por `obter_tokens_tema(dark_mode: bool)`:
 
 - **Cores de superfície e texto:** `fundo_app`, `fundo_sidebar`, `fundo_card`, `fundo_widget`, `texto_principal`, `texto_secundario`, `texto_sutil`, `borda_padrao`, `borda_ativa`.
 - **Marca própria:** `marca_escura`, `marca_primaria`, `marca_secundaria`, `marca_acento`, `marca_gradiente` e `cta_intermediario`.
@@ -18,7 +18,7 @@ Todos os fundamentos ficam em dataclasses imutáveis em `src/tema_dxc.py` e são
 
 ### Em Python (gráficos Altair e componentes)
 ```python
-from src.tema_dxc import obter_tokens_tema
+from src.tema import obter_tokens_tema
 
 tokens = obter_tokens_tema(dark_mode=escuro)
 cor_texto_sucesso = tokens.sucesso.texto          # texto (WCAG AA >= 4.5:1)

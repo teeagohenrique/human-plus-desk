@@ -183,7 +183,7 @@ def test_abrir_voltar_e_ir_para_resposta_do_acervo(monkeypatch):
     assert ss["camada_C90"] == "resposta"
 
 
-def test_render_passos_da_cascata_solucao_passos_e_horario(monkeypatch):
+def test_render_passos_da_cascata_solucao_e_horario(monkeypatch):
     item = _item_exemplo()
     estado = {"camada": "resposta", "urgencia": "alta", "leitura": "pressa_prazo"}
     ss: dict = {
@@ -195,10 +195,13 @@ def test_render_passos_da_cascata_solucao_passos_e_horario(monkeypatch):
     monkeypatch.setattr(ui_marina, "st", st_fake)
 
     ui_marina._render_passo_solucao(item, estado, TXT_PT, "resp_ui_C90")
-    ui_marina._render_passo_passos(item, estado, TXT_PT, "resp_ui_C90")
     ui_marina._render_passo_horario(item, estado, TXT_PT, "resp_ui_C90")
 
-    assert "M01-T01" in estado["passos_marcados"]
+    assert any(
+        "Como medida provisória" in str(call.args[0])
+        for call in st_fake.markdown.call_args_list
+        if call.args
+    )
     assert any(
         "chegada do técnico até você" in str(call.args[0])
         for call in st_fake.markdown.call_args_list
