@@ -53,32 +53,32 @@ def test_montar_orientacao_tecnica_separa_orientado_e_presencial_pt_en():
     assert "Checklist de campo verificado" in pr_pt
 
     or_en = ui_tecnico.montar_orientacao_tecnica(
-        ["Clear browser cache"], modalidade="suporte_orientado", lang="EN"
+        ["Clear browser cache"], modalidade="suporte_orientado", lang="EN", agente="carlos"
     )
     assert "Guided technical steps validated" in or_en
+    assert "Carlos — Guided Technical Support | Human + Desk" in or_en
     assert ui_tecnico.montar_orientacao_tecnica([], modalidade="suporte_orientado") == ""
 
 
-def test_render_painel_tecnico_vazio_e_com_ordens(monkeypatch):
+def test_tela_tecnico_vazia_e_fluxo_real_de_conclusao(monkeypatch):
     st_fake = MagicMock()
     st_fake.session_state = {"fila_equipe_tecnica": []}
-    st_fake.expander = MagicMock(side_effect=lambda *a, **kw: _Ctx())
+    st_fake.columns = MagicMock(side_effect=lambda spec, **kw: [_Ctx() for _ in range(spec if isinstance(spec, int) else len(spec))])
     st_fake.container = MagicMock(side_effect=lambda *a, **kw: _Ctx())
     st_fake.tabs = MagicMock(side_effect=lambda labels: [_Ctx() for _ in labels])
     st_fake.checkbox = MagicMock(return_value=True)
     st_fake.button = MagicMock(return_value=False)
     st_fake.text_area = MagicMock(return_value="Orientação validada.")
     monkeypatch.setattr(ui_tecnico, "st", st_fake)
+    render_cliente = MagicMock()
+    monkeypatch.setattr(ui_tecnico, "render_painel_cliente", render_cliente)
 
-    # Estado vazio
-    ui_tecnico.render_painel_tecnico(TXT_PT)
-    assert any(
-        TXT_PT["tech_panel_empty"] in str(c.args[0])
-        for c in st_fake.caption.call_args_list
-        if c.args
-    )
+    # 1. Estado vazio chama o estado vazio e o painel do cliente exclusivo
+    ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
+    render_cliente.assert_called_once_with(TXT_PT, chave_prefixo="lucas")
 
-    # Com uma ordem encaminhada
+    # 2. Com ordem encaminhada + cliques nos botões (montar orientação e concluir)
+    st_fake.button = MagicMock(return_value=True)
     st_fake.session_state["fila_equipe_tecnica"] = [
         {
             "chamado_id": "S05",
@@ -93,9 +93,12 @@ def test_render_painel_tecnico_vazio_e_com_ordens(monkeypatch):
             "status": "pendente",
         }
     ]
-    ui_tecnico.render_painel_tecnico(TXT_PT)
+    ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
     ordem = st_fake.session_state["fila_equipe_tecnica"][0]
     assert ordem["passos_selecionados"] == ["Confirmar andar e modelo", "Gerar PDF alternativo"]
+    assert "Lucas — Suporte Técnico Orientado | Human + Desk" in st_fake.session_state["tec_resp_S05"]
+    assert ordem["status"] == "concluido"
+    assert ordem["concluido_por"] == "lucas"
 
 
 def test_rbac_papel_tecnico_lucas_tem_menor_privilegio():

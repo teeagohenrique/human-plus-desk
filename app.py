@@ -359,7 +359,7 @@ def main() -> None:
                 if pagina == "marina":
                     tela_marina(provider, txt, agente=usuario_atual.username)
                 elif pagina == "tecnico":
-                    tela_tecnico(txt, agente=usuario_atual.nome_exibicao)
+                    tela_tecnico(txt, agente=usuario_atual.username)
                 else:
                     tela_rafael(
                         provider,

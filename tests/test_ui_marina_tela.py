@@ -272,10 +272,17 @@ def test_marina_estados_vazios_de_fila_critica_e_finalizados():
         assert TXT["fin_empty"] in [info.value for info in at.info]
 
 
-def test_marina_trava_filas_ate_concluir_triagem_inicial(itens_regras):
+def test_marina_trava_e_destrava_filas_apos_triagem_inicial(itens_regras):
     with _tela(itens_regras, triagem_concluida=False) as at:
         at.run(timeout=10)
         assert not at.exception
         assert at.button(key="btn_kpi_fila").disabled is True
         assert at.button(key="btn_kpi_critica").disabled is True
         assert at.button(key="btn_kpi_finalizados").disabled is False
+
+        # Ao concluir a triagem de todos os itens, as filas destravam automaticamente
+        at.session_state["auditoria_itens_revisados"] = {i.id for i in itens_regras}
+        at.run(timeout=10)
+        assert not at.exception
+        assert at.button(key="btn_kpi_fila").disabled is False
+        assert at.button(key="btn_kpi_critica").disabled is False
