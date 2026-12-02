@@ -19,9 +19,9 @@ Assistente de **Service Desk** em Python e Streamlit construído como **demonstr
 Antes da lista de recursos, quatro escolhas estruturais definem o projeto (detalhadas em [`docs/arquitetura.md`](docs/arquitetura.md)):
 
 1. **Privacidade `fail-closed` antes de qualquer IA (`src/mascara.py`, `src/ner_local.py`):** se o NER offline (Presidio + spaCy `pt_core_news_sm`) falhar, o roteador bloqueia chamadas externas (`mascara_incompleta`) e degrada automaticamente para `regras`.
-2. **Human-in-the-Loop sem pré-seleção (`src/ui_marina.py`, `src/redator.py`):** urgência e interpretação iniciam desmarcadas; compromissos críticos ficam travados em `[colchetes]` pelos guardrails OARS, e a Etapa 3 guia a analista em cascata (1 passo por vez) com horário adaptado à modalidade (*suporte orientado* vs. *presencial*).
-3. **Segregação de dados por perfil (`src/empresas.py`, `src/auth.py`, `src/seguranca.py`):** mensagens das 3 empresas fictícias chegam com envelope corporativo padronizado — removido integralmente na máscara da analista (**Marina**) e preservado de forma organizada na auditoria da gestão (**Rafael**), protegido por RBAC granular (`PBKDF2-HMAC-SHA256`).
-4. **Roteamento multi-provider + auditoria append-only (`src/llm.py`, `src/repositorio.py`, `src/auditoria.py`):** suporte unificado a `regras`, `ml_local`, `gemini`, `gpt` e `bedrock` com fallback determinístico, Engenharia de Prompt configurável (`src/prompt_config.py`), FinOps por sessão, detector de drift (**PSI**) e persistência SQLite com *outbox* JSONL.
+2. **Human-in-the-Loop sem pré-seleção (`src/ui_marina.py`, `src/redator.py`):** triagem inicial neutra com trava passo a passo (urgência e modalidade desmarcadas), compromissos críticos travados em `[colchetes]` pelos guardrails OARS, e Etapa 3 em cascata 1-por-vez (`oars → ctx → solucao → horario`) com horário adaptado à modalidade (*suporte orientado* vs. *presencial*).
+3. **Segregação por 3 perfis RBAC e ciclos independentes (`src/auth.py`, `src/seguranca.py`, `src/repositorio.py`, `src/ui_tecnico.py`):** mensagens das 3 empresas fictícias chegam com envelope corporativo padronizado — removido integralmente na máscara da analista (**Marina**) e preservado na auditoria da gestão (**Rafael**). As barreiras de página usam permissões granulares (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`) com `PBKDF2-HMAC-SHA256` e limpeza total de sessão no logout (`st.session_state.clear()`). A resposta inicial da Marina conclui `tickets.status` e abre uma ordem técnica própria em `ordens_tecnicas` (`pendente`/`concluida`) para o técnico (**Lucas**), com `nota_interna` e `orientacao_tecnica` mascaradas na escrita antes de tocar SQLite ou JSONL.
+4. **Roteamento multi-provider + auditoria append-only (`src/llm.py`, `src/repositorio.py`, `src/auditoria.py`):** suporte unificado a `regras`, `ml_local`, `gemini`, `gpt` e `bedrock` com fallback determinístico, Engenharia de Prompt configurável (`src/prompt_config.py`), FinOps por sessão, detector de drift (**PSI**) e persistência SQLite (`tickets`, `ordens_tecnicas`, `eventos`) com *outbox* JSONL exportando `decisao` e `conclusao_tecnica`.
 
 ### Exemplo literal: Antes e Depois da Máscara LGPD
 
@@ -53,10 +53,12 @@ flowchart TD
     C --> G
     G --> H["Agente 2: Percepção + Acervo + Modalidade"]
     H --> I["Agente 3: Redator OARS + Prompt Config + Guardrail"]
-    I --> J["Central de Atendimento - Marina (Cascata 1-por-vez, LGPD)"]
-    J --> K["Decisão Humana Obrigatória"]
-    K --> L[("Auditoria SQLite + Outbox JSONL")]
-    L --> M["Gestão e Qualidade - Rafael (Empresas, FinOps, Drift PSI, Prompt)"]
+    I --> J["Central de Atendimento - Marina (Triagem Neutra + Cascata 1-por-vez, LGPD)"]
+    J --> K["Decisão Humana + Ordem Técnica (SQLite, nota_interna mascarada)"]
+    K --> T["Suporte Técnico Orientado - Lucas (Acervo + Painel do Cliente)"]
+    T --> L[("Auditoria SQLite + Outbox JSONL (decisao e conclusao_tecnica)")]
+    K --> L
+    L --> M["Gestão e Qualidade - Rafael (Operação Técnica, Empresas, FinOps, Drift PSI, Prompt)"]
 ```
 
 ---
@@ -95,10 +97,10 @@ streamlit run app.py
 ```
 
 * **Configuração (`.env`, ignorado pelo Git):** copie `.env.example` para `.env`. Defina `AUTH_SEED_USUARIOS` (obrigatório em modo *fail-closed* para login local) e, opcionalmente, `GEMINI_API_KEY`, `OPENAI_API_KEY` ou `AWS_REGION` + `BEDROCK_MODEL_ID`.
-* **O que a suíte de testes protege (`505+ passed`, `91%` cobertura global com piso `--cov-fail-under=85`, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado na `main` em `330eb9f`, `2026-12-02`):**
-  * **Blindagem LGPD adversarial:** bloqueio *fail-closed* quando o NER falha, remoção do envelope corporativo para a analista e testes sobre o prompt efetivamente enviado à nuvem.
+* **O que a suíte de testes protege (`521 passed`, `92%` / `91,74%` cobertura global com piso `--cov-fail-under=85`, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado na `main` em `fa7e5dd`, `2026-12-02`):**
+  * **Blindagem LGPD adversarial:** bloqueio *fail-closed* quando o NER falha, remoção do envelope corporativo para a analista, mascaramento na escrita de `nota_interna` e `orientacao_tecnica` (`_CAMPOS_LIVRES`) e testes sobre o prompt efetivamente enviado à nuvem.
   * **Guardrail OARS & Prompt Injection:** bloqueio de promessas de prazo, rótulos sobre pessoas e instruções injetadas no texto do chamado.
-  * **Controle humano & RBAC (3 perfis — Marina, Lucas e Rafael):** trava passo a passo na triagem inicial sem pré-seleção, cascata 1-por-vez (`oars → ctx → solucao → horario`), painel dedicado de Suporte Técnico Orientado (`src/ui_tecnico.py`) com Painel do Cliente exclusivo, acompanhamento técnico em Gestão (`src/ui_rafael.py`), `PBKDF2-HMAC-SHA256` contra enumeração por tempo e isolamento de sessão no logout (`st.session_state.clear()`).
+  * **Controle humano, persistência técnica & RBAC (3 perfis — Marina, Lucas e Rafael):** trava passo a passo na triagem inicial sem pré-seleção, cascata 1-por-vez (`oars → ctx → solucao → horario`), tabela `ordens_tecnicas` no SQLite com ciclo próprio (`pendente`/`concluida`), `ON DELETE CASCADE` e evento `conclusao_tecnica` no outbox JSONL (`src/repositorio.py` em `97%`, `src/ui_tecnico.py` em `100%`), barreiras de página granulares (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`), `PBKDF2-HMAC-SHA256` contra enumeração por tempo e `st.session_state.clear()` no logout.
   * **Qualidade & Drift:** estabilidade semântica em `ml_local`, divergência intenção × urgência, PSI e geração reproduzível do relatório com IC Wilson 95% — detalhes em [`docs/status.md`](docs/status.md).
 
 ---
@@ -107,7 +109,7 @@ streamlit run app.py
 
 * **Amostra sintética (`dev set` vs. `holdout`):** `V01–V50` já foi usado para diagnósticos e calibração de limiares; o próximo marco experimental é o *holdout* cego `V51–V100`.
 * **Heurística FinOps:** `estimar_custo_usd` estima ~3,5 caracteres/token sem teto garantido nem equivalência à fatura oficial; modelos sem tarifa sinalizam alerta explícito.
-* **Prontidão para produção:** login local (`src/auth.py`), SQLite local (`human_desk.db`) e FinOps em sessão atendem demonstração/portfólio; produção real exige SSO/OIDC corporativo, armazenamento criptografado com retenção auditada e telemetria compartilhada.
+* **Prontidão para produção:** login local (`src/auth.py`), SQLite local (`human_desk.db`) e FinOps em sessão atendem demonstração/portfólio; produção real exige SSO/OIDC corporativo, armazenamento criptografado com retenção auditada e telemetria compartilhada. As barreiras de página já usam permissões granulares (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`), enquanto os guardas finos de ação interna (`decidir_chamado`, `consultar_acervo`) estão mapeados para a próxima etapa de hardening.
 * **Máscara conservadora:** prioriza não vazar sobre evitar falsos positivos (`sala 3456-7890` → `[TELEFONE]`, `Chamado 20261129123456` → `[CNPJ]`).
 
 ---
