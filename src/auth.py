@@ -98,12 +98,12 @@ def _usuarios_seed() -> list[dict[str, str]]:
 
 def _migrar_check_papel_tecnico(conn: sqlite3.Connection) -> None:
     """Atualiza o CHECK constraint de `usuarios` em bancos antigos para aceitar `tecnico`."""
+    conn.execute("DROP TABLE IF EXISTS usuarios_novo")
     row = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='usuarios'"
     ).fetchone()
     ddl = str(row[0]) if row and row[0] else ""
     if ddl and "'tecnico'" not in ddl:
-        conn.execute("DROP TABLE IF EXISTS usuarios_novo")
         conn.execute(
             """
             CREATE TABLE usuarios_novo (

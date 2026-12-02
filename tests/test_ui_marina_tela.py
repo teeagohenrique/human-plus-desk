@@ -286,3 +286,28 @@ def test_marina_trava_e_destrava_filas_apos_triagem_inicial(itens_regras):
         assert not at.exception
         assert at.button(key="btn_kpi_fila").disabled is False
         assert at.button(key="btn_kpi_critica").disabled is False
+
+
+def test_marina_respeita_guardas_decidir_chamado_e_consultar_acervo(itens_regras):
+    script_restrito = """
+from src.ui_marina import tela_marina
+from src.textos import I18N
+tela_marina('regras', I18N['PT'], pode_decidir=False, pode_acervo=False)
+"""
+    chamado_id = itens_regras[0].id
+    with _tela(itens_regras) as _:
+        at = AppTest.from_string(script_restrito)
+        at.session_state["auditoria_itens_revisados"] = {i.id for i in itens_regras}
+        at.run(timeout=10)
+        at.button(key="btn_kpi_fila").click().run()
+        at.button(key=f"go2_{chamado_id}").click().run()
+        _escolher_interpretacao_e_avancar(at, chamado_id, urgencia="alta")
+        at.button(key=f"usar_{chamado_id}").click().run()
+
+        # Sem consultar_acervo, o botão de abrir Acervo na Análise Contextual não aparece
+        assert not [b for b in at.button if b.key == f"abrir_acervo_3_{chamado_id}"]
+
+        # Mesmo com resposta limpa (sem colchetes), sem decidir_chamado o botão ok_ fica travado
+        at.text_area(key=f"resp_ui_{chamado_id}").set_value("Resposta completa e pronta.").run()
+        assert not at.exception
+        assert at.button(key=f"ok_{chamado_id}").disabled is True
