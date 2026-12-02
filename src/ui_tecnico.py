@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import streamlit as st
 
+from src import repositorio
 from src.ui_cliente import render_painel_cliente
 from src.ui_comum import render_estado, rotulo_urgencia
 
 _ORDEM_URG = {"alta": 0, "media": 1, "baixa": 2}
+_STATUS_CONCLUIDA = "concluida"
 
 
 def ordenar_ordens_tecnicas(ordens: list[dict]) -> list[dict]:
@@ -25,19 +27,11 @@ def ordenar_ordens_tecnicas(ordens: list[dict]) -> list[dict]:
     return sorted(
         ordens,
         key=lambda o: (
-            0 if o.get("status") != "concluido" else 1,
+            0 if o.get("status") != _STATUS_CONCLUIDA else 1,
             _ORDEM_URG.get(str(o.get("urgencia") or "baixa"), 2),
             str(o.get("chamado_id") or ""),
         ),
     )
-
-
-def enfileirar_ordem_tecnica(fila: list[dict], ordem: dict) -> list[dict]:
-    """Insere ou atualiza a ordem técnica pelo `chamado_id` sem duplicar."""
-    cid = str(ordem.get("chamado_id") or "")
-    filtrada = [o for o in fila if str(o.get("chamado_id") or "") != cid]
-    filtrada.append(dict(ordem))
-    return ordenar_ordens_tecnicas(filtrada)
 
 
 def montar_orientacao_tecnica(
@@ -89,7 +83,7 @@ def _render_lista_modalidade(
         cid = str(ordem["chamado_id"])
         urg = str(ordem.get("urgencia") or "baixa")
         janela = str(ordem.get("janela_prevista") or "—")
-        concluida = ordem.get("status") == "concluido"
+        concluida = ordem.get("status") == _STATUS_CONCLUIDA
         status_lbl = txt["tech_status_done"] if concluida else txt["tech_status_pending"]
 
         with st.container(border=True, key=f"ordem_tec_{cid}"):
@@ -102,18 +96,29 @@ def _render_lista_modalidade(
                 st.caption(f"**{txt['internal_note_lbl']}:** {nota}")
 
             passos = list(ordem.get("passos_sugeridos") or [])
+            if concluida:
+                orientacao = str(ordem.get("orientacao_tecnica") or "").strip()
+                if orientacao:
+                    st.markdown(f"**{txt['tech_reply_lbl']}**")
+                    st.markdown(orientacao)
+                st.caption(
+                    f"{txt['tech_status_done']}: {ordem.get('concluida_por') or '—'}"
+                    f" · {ordem.get('concluida_em') or '—'}"
+                )
+                continue
+
+            confirmados = set(ordem.get("passos_selecionados") or [])
             selecionados: list[str] = []
             if passos:
                 st.markdown(f"**{txt['tech_steps_title']}**")
                 for idx, passo in enumerate(passos):
                     marcado = st.checkbox(
                         passo,
-                        value=bool(passo in (ordem.get("passos_selecionados") or [])),
+                        value=passo in confirmados,
                         key=f"tec_passo_{cid}_{idx}",
                     )
                     if marcado:
                         selecionados.append(passo)
-                ordem["passos_selecionados"] = selecionados
 
                 if st.button(
                     txt["tech_build_guidance_btn"],
@@ -127,7 +132,6 @@ def _render_lista_modalidade(
                         agente=agente,
                     )
                     st.session_state[f"tec_resp_{cid}"] = rascunho_tec
-                    ordem["orientacao_tecnica"] = rascunho_tec
 
             chave_resp = f"tec_resp_{cid}"
             st.session_state.setdefault(chave_resp, str(ordem.get("orientacao_tecnica") or ""))
@@ -136,7 +140,6 @@ def _render_lista_modalidade(
                 key=chave_resp,
                 height=120,
             )
-            ordem["orientacao_tecnica"] = texto_tec
 
             if st.button(
                 txt["tech_outcome_btn"],
@@ -145,9 +148,13 @@ def _render_lista_modalidade(
                 width="stretch",
                 disabled=not texto_tec.strip(),
             ):
-                ordem["status"] = "concluido"
-                ordem["concluido_por"] = agente
-                render_estado("sucesso", txt["tech_outcome_done"].format(id=cid))
+                repositorio.registrar_conclusao_tecnica(
+                    cid,
+                    agente,
+                    str(texto_tec),
+                    passos_selecionados=selecionados,
+                )
+                st.rerun()
 
 
 def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
@@ -161,10 +168,10 @@ def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
     st.title(txt["title_tecnico"])
     st.caption(txt["tech_panel_subtitle"])
 
-    ordens: list[dict] = st.session_state.setdefault("fila_equipe_tecnica", [])
-    pendentes = [o for o in ordens if o.get("status") != "concluido"]
+    ordens: list[dict] = repositorio.listar_ordens_tecnicas()
+    pendentes = [o for o in ordens if o.get("status") != _STATUS_CONCLUIDA]
     criticos = [o for o in pendentes if o.get("urgencia") == "alta"]
-    concluidos = [o for o in ordens if o.get("status") == "concluido"]
+    concluidos = [o for o in ordens if o.get("status") == _STATUS_CONCLUIDA]
 
     c1, c2, c3 = st.columns(3, gap="medium")
     with c1, st.container(border=True):

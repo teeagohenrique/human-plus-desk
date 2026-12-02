@@ -201,6 +201,9 @@ def test_tela_rafael_dispara_gerar_simulado_ao_clicar_botao(monkeypatch):
     monkeypatch.setattr(ui_rafael.auditoria, "ler", lambda _: [])
     monkeypatch.setattr(ui_rafael.repositorio, "estado", lambda *a, **kw: {})
     monkeypatch.setattr(ui_rafael.repositorio, "eventos", lambda *a, **kw: [])
+    monkeypatch.setattr(
+        ui_rafael.repositorio, "listar_ordens_tecnicas", lambda *a, **kw: []
+    )
 
     ui_rafael.tela_rafael("regras", False, TXT_PT)
     assert len(gerados) == 1

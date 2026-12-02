@@ -40,6 +40,8 @@ DATASETS = (
 URGENCIAS = ("alta", "media", "baixa")
 PONTOS_ANALISTA = {"alta": 8, "media": 4, "baixa": 2}
 DECISOES = ("aprovou", "editou", "rejeitou")
+MODALIDADES_ORDEM = ("suporte_orientado", "atendimento_presencial")
+STATUS_ORDEM = ("pendente", "concluida")
 
 
 def _agora() -> str:
@@ -93,8 +95,37 @@ def init_db(caminho: Path = DB_PATH, concluidos: set[str] | None = None) -> None
                 payload_auditoria TEXT
             );
 
+            -- Ordem técnica: ciclo próprio, separado do status do ticket. O ticket
+            -- registra "resposta inicial da Marina"; a ordem registra "execução do
+            -- Lucas". ON DELETE CASCADE é obrigatório: resetar_simulacao apaga
+            -- tickets com PRAGMA foreign_keys=ON (repositorio.conectar).
+            CREATE TABLE IF NOT EXISTS ordens_tecnicas (
+                chamado_id          TEXT PRIMARY KEY
+                                    REFERENCES tickets(id) ON DELETE CASCADE,
+                modalidade          TEXT NOT NULL
+                                    CHECK (modalidade IN ('suporte_orientado',
+                                                          'atendimento_presencial')),
+                urgencia            TEXT NOT NULL
+                                    CHECK (urgencia IN ('alta', 'media', 'baixa')),
+                janela_prevista     TEXT,
+                leitura             TEXT,
+                nota_interna        TEXT,
+                topico_id           TEXT,
+                passos_sugeridos    TEXT NOT NULL DEFAULT '[]',
+                passos_selecionados TEXT NOT NULL DEFAULT '[]',
+                status              TEXT NOT NULL DEFAULT 'pendente'
+                                    CHECK (status IN ('pendente', 'concluida')),
+                criado_em           TEXT NOT NULL,
+                criado_por          TEXT NOT NULL,
+                concluida_em        TEXT,
+                concluida_por       TEXT,
+                orientacao_tecnica  TEXT
+            );
+
             CREATE INDEX IF NOT EXISTS idx_eventos_chamado ON eventos(chamado_id);
             CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status, dataset);
+            CREATE INDEX IF NOT EXISTS idx_ordens_status
+                ON ordens_tecnicas(status, urgencia);
             """
         )
         colunas_eventos = {linha[1] for linha in conn.execute("PRAGMA table_info(eventos)")}
@@ -310,14 +341,186 @@ def reabrir(chamado_id: str, agente: str, caminho: Path = DB_PATH) -> None:
         })
 
 
+def _lista_json(valor: str | None) -> list[str]:
+    """Converte uma coluna JSON de lista em `list[str]`, tolerando lixo legado."""
+    try:
+        itens = json.loads(valor or "[]")
+    except json.JSONDecodeError:
+        logger.warning("ordem técnica: coluna de passos com JSON inválido; ignorada")
+        return []
+    if not isinstance(itens, list):
+        return []
+    return [str(item) for item in itens]
+
+
+def registrar_ordem_tecnica(
+    chamado_id: str,
+    *,
+    modalidade: str,
+    urgencia: str,
+    agente: str,
+    janela_prevista: str | None = None,
+    leitura: str | None = None,
+    nota_interna: str | None = None,
+    topico_id: str | None = None,
+    passos_sugeridos: list[str] | tuple[str, ...] = (),
+    caminho: Path = DB_PATH,
+) -> None:
+    """Encaminha o chamado à equipe técnica, com a ordem em ciclo próprio.
+
+    Reenfileirar uma ordem ainda pendente atualiza os dados de encaminhamento
+    sem duplicar. Uma ordem já concluída nunca é sobrescrita por engano: a
+    reabertura técnica será uma ação explícita, com evento próprio.
+    """
+    if modalidade not in MODALIDADES_ORDEM:
+        raise ValueError(f"modalidade inválida: {modalidade}")
+    if urgencia not in URGENCIAS:
+        raise ValueError(f"urgência inválida: {urgencia}")
+    if not str(agente).strip():
+        raise ValueError("agente do encaminhamento é obrigatório")
+    janela = (janela_prevista or "").strip() or None
+    nota = mascarar_texto_livre(nota_interna)
+    with closing(conectar(caminho)) as conn, conn:
+        existe = conn.execute(
+            "SELECT 1 FROM tickets WHERE id = ?", (chamado_id,)
+        ).fetchone()
+        if existe is None:
+            raise KeyError(f"chamado não encontrado: {chamado_id}")
+        conn.execute(
+            """INSERT INTO ordens_tecnicas
+                   (chamado_id, modalidade, urgencia, janela_prevista, leitura,
+                    nota_interna, topico_id, passos_sugeridos, passos_selecionados,
+                    status, criado_em, criado_por)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', 'pendente', ?, ?)
+               ON CONFLICT(chamado_id) DO UPDATE SET
+                   modalidade = excluded.modalidade,
+                   urgencia = excluded.urgencia,
+                   janela_prevista = excluded.janela_prevista,
+                   leitura = excluded.leitura,
+                   nota_interna = excluded.nota_interna,
+                   topico_id = excluded.topico_id,
+                   passos_sugeridos = excluded.passos_sugeridos
+               WHERE ordens_tecnicas.status <> 'concluida'""",
+            (
+                chamado_id,
+                modalidade,
+                urgencia,
+                janela,
+                leitura,
+                nota,
+                topico_id,
+                json.dumps(list(passos_sugeridos), ensure_ascii=False),
+                _agora(),
+                agente,
+            ),
+        )
+
+
+def registrar_conclusao_tecnica(
+    chamado_id: str,
+    agente: str,
+    orientacao_tecnica: str,
+    *,
+    passos_selecionados: list[str] | tuple[str, ...] = (),
+    caminho: Path = DB_PATH,
+) -> None:
+    """Conclui a ordem técnica em uma transação: status + evento auditável.
+
+    A segunda conclusão falha alto em vez de gerar evento duplicado. O texto é
+    mascarado na escrita, antes de tocar o SQLite ou o outbox do JSONL.
+    """
+    agente = str(agente).strip()
+    if not agente:
+        raise ValueError("agente da conclusão é obrigatório")
+    orientacao = mascarar_texto_livre(orientacao_tecnica)
+    if not orientacao or not orientacao.strip():
+        raise ValueError("orientação técnica é obrigatória")
+    with closing(conectar(caminho)) as conn, conn:
+        ordem = conn.execute(
+            "SELECT status, modalidade, urgencia FROM ordens_tecnicas "
+            "WHERE chamado_id = ?",
+            (chamado_id,),
+        ).fetchone()
+        if ordem is None:
+            raise KeyError(f"ordem técnica não encontrada: {chamado_id}")
+        if ordem["status"] == "concluida":
+            raise ValueError(f"ordem técnica já concluída: {chamado_id}")
+        agora = _agora()
+        passos = list(passos_selecionados)
+        conn.execute(
+            """UPDATE ordens_tecnicas
+                  SET status = 'concluida', concluida_em = ?, concluida_por = ?,
+                      orientacao_tecnica = ?, passos_selecionados = ?
+                WHERE chamado_id = ?""",
+            (
+                agora,
+                agente,
+                orientacao,
+                json.dumps(passos, ensure_ascii=False),
+                chamado_id,
+            ),
+        )
+        _inserir_evento(
+            conn,
+            chamado_id,
+            "conclusao_tecnica",
+            agente,
+            {
+                "modalidade": ordem["modalidade"],
+                "urgencia": ordem["urgencia"],
+                "concluida_em": agora,
+                "passos_validados": len(passos),
+            },
+            payload_auditoria={
+                "agente": agente,
+                "usuario": agente,
+                "saida": {
+                    "acao": "conclusao_tecnica",
+                    "modalidade": ordem["modalidade"],
+                    "urgencia": ordem["urgencia"],
+                    "concluida_em": agora,
+                    "tem_orientacao": True,
+                    "passos_validados": len(passos),
+                },
+                "decisao_analista": "concluiu_tecnico",
+                "texto_final": orientacao,
+            },
+        )
+
+
+def listar_ordens_tecnicas(caminho: Path = DB_PATH) -> list[dict]:
+    """Ordens técnicas com o relato mascarado do ticket, em ordem determinística.
+
+    A ordem não duplica `texto_mascarado`: o painel do Lucas exibe o relato que
+    já vive em `tickets`, fonte única do texto mascarado na entrada.
+    """
+    with closing(conectar(caminho)) as conn:
+        linhas = conn.execute(
+            """SELECT o.*, t.texto_mascarado
+                 FROM ordens_tecnicas AS o
+                 JOIN tickets AS t ON t.id = o.chamado_id
+                ORDER BY o.criado_em, o.chamado_id"""
+        ).fetchall()
+    return [
+        {
+            **dict(linha),
+            "passos_sugeridos": _lista_json(linha["passos_sugeridos"]),
+            "passos_selecionados": _lista_json(linha["passos_selecionados"]),
+        }
+        for linha in linhas
+    ]
+
+
 def exportar_auditoria_pendente(
     caminho_log: Path = RAIZ / "data" / "painel_log.jsonl",
     caminho_db: Path = DB_PATH,
 ) -> int:
-    """Publica no JSONL as decisões confirmadas no SQLite, sem duplicar após retry.
+    """Publica no JSONL as decisões e conclusões confirmadas no SQLite.
 
     `BEGIN IMMEDIATE` serializa a varredura e a atualização do flag entre
     processos: duas instâncias do painel não podem publicar o mesmo evento.
+    Sem `conclusao_tecnica` nesta varredura, a trilha append-only ficaria
+    incompleta: o evento existiria no SQLite e nunca chegaria ao JSONL.
     """
     from src.auditoria import registrar_payload
 
@@ -344,7 +547,8 @@ def exportar_auditoria_pendente(
         try:
             pendentes = conn.execute(
                 "SELECT id, chamado_id, criado_em, payload_auditoria FROM eventos "
-                "WHERE acao = 'decisao' AND jsonl_exportado = 0 ORDER BY id"
+                "WHERE acao IN ('decisao', 'conclusao_tecnica') "
+                "AND jsonl_exportado = 0 ORDER BY id"
             ).fetchall()
             for evento in pendentes:
                 try:

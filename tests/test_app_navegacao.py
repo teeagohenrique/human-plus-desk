@@ -38,6 +38,9 @@ def _app(itens, *, triagem_concluida: bool = True):
         pilha.enter_context(patch("src.ui_rafael.auditoria.ler", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
+        pilha.enter_context(
+            patch("src.ui_tecnico.repositorio.listar_ordens_tecnicas", return_value=[])
+        )
         at = AppTest.from_file(APP)
         at.session_state["usuario_logado"] = UsuarioAutenticado("ges", "Gestor", "gerente")
         if triagem_concluida:

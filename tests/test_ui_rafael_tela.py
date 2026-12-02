@@ -26,6 +26,9 @@ def _tela(eventos, itens, eventos_db=None, estado_db=None, script=SCRIPT):
         pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens))
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value=estado_db or {}))
         pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=eventos_db or []))
+        pilha.enter_context(
+            patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+        )
         pilha.enter_context(patch(
             "src.ui_rafael.carregar_config",
             return_value={"ativas": list(LEITURAS), "aprovacoes": []},
@@ -128,6 +131,9 @@ tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
         pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
         pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
         pilha.enter_context(
+            patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+        )
+        pilha.enter_context(
             patch(
                 "src.ui_rafael.carregar_config",
                 return_value={"ativas": list(LEITURAS), "aprovacoes": []},
@@ -173,6 +179,9 @@ tela_rafael('bedrock', False, I18N['PT'], finops=resumo, pode_ver_finops=True)
             pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
             pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
             pilha.enter_context(
+                patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+            )
+            pilha.enter_context(
                 patch(
                     "src.ui_rafael.carregar_config",
                     return_value={"ativas": list(LEITURAS), "aprovacoes": []},
@@ -206,6 +215,9 @@ tela_rafael('regras', False, I18N['PT'], pode_calibrar=False)
             pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
             pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
             pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+            )
             pilha.enter_context(
                 patch(
                     "src.ui_rafael.carregar_config",
@@ -242,6 +254,9 @@ tela_rafael('regras', False, I18N['PT'], pode_reabrir={permitido})
             pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
             pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value=estado_db))
             pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+            )
             pilha.enter_context(
                 patch(
                     "src.ui_rafael.carregar_config",
@@ -317,6 +332,9 @@ tela_rafael('regras', False, I18N['PT'], pode_ver_finops=False, pode_calibrar=Fa
             pilha.enter_context(patch("src.ui_rafael.fila_base", return_value=itens_regras))
             pilha.enter_context(patch("src.ui_rafael.repositorio.estado", return_value={}))
             pilha.enter_context(patch("src.ui_rafael.repositorio.eventos", return_value=[]))
+            pilha.enter_context(
+                patch("src.ui_rafael.repositorio.listar_ordens_tecnicas", return_value=[])
+            )
             pilha.enter_context(
                 patch(
                     "src.ui_rafael.carregar_config",

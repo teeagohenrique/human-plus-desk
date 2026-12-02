@@ -17,26 +17,15 @@ class _Ctx:
         return False
 
 
-def test_ordenar_e_enfileirar_ordens_respeita_prioridade_confirmada_por_marina():
-    fila: list[dict] = []
-    fila = ui_tecnico.enfileirar_ordem_tecnica(
-        fila, {"chamado_id": "S03", "urgencia": "baixa", "status": "pendente"}
-    )
-    fila = ui_tecnico.enfileirar_ordem_tecnica(
-        fila, {"chamado_id": "S01", "urgencia": "alta", "status": "pendente"}
-    )
-    fila = ui_tecnico.enfileirar_ordem_tecnica(
-        fila, {"chamado_id": "S02", "urgencia": "media", "status": "pendente"}
-    )
-    fila = ui_tecnico.enfileirar_ordem_tecnica(
-        fila, {"chamado_id": "S04", "urgencia": "alta", "status": "concluido"}
-    )
-    # Atualiza S02 sem duplicar
-    fila = ui_tecnico.enfileirar_ordem_tecnica(
-        fila, {"chamado_id": "S02", "urgencia": "media", "status": "pendente", "nota_interna": "ok"}
-    )
-
-    assert [o["chamado_id"] for o in fila] == ["S01", "S02", "S03", "S04"]
+def test_ordenar_ordens_respeita_pendentes_e_prioridade_confirmada_por_marina():
+    ordens = [
+        {"chamado_id": "S03", "urgencia": "baixa", "status": "pendente"},
+        {"chamado_id": "S01", "urgencia": "alta", "status": "pendente"},
+        {"chamado_id": "S02", "urgencia": "media", "status": "pendente"},
+        {"chamado_id": "S04", "urgencia": "alta", "status": "concluida"},
+    ]
+    ordenadas = ui_tecnico.ordenar_ordens_tecnicas(ordens)
+    assert [o["chamado_id"] for o in ordenadas] == ["S01", "S02", "S03", "S04"]
 
 
 def test_montar_orientacao_tecnica_separa_orientado_e_presencial_pt_en():
@@ -62,24 +51,29 @@ def test_montar_orientacao_tecnica_separa_orientado_e_presencial_pt_en():
 
 def test_tela_tecnico_vazia_e_fluxo_real_de_conclusao(monkeypatch):
     st_fake = MagicMock()
-    st_fake.session_state = {"fila_equipe_tecnica": []}
+    st_fake.session_state = {}
     st_fake.columns = MagicMock(side_effect=lambda spec, **kw: [_Ctx() for _ in range(spec if isinstance(spec, int) else len(spec))])
     st_fake.container = MagicMock(side_effect=lambda *a, **kw: _Ctx())
     st_fake.tabs = MagicMock(side_effect=lambda labels: [_Ctx() for _ in labels])
     st_fake.checkbox = MagicMock(return_value=True)
     st_fake.button = MagicMock(return_value=False)
     st_fake.text_area = MagicMock(return_value="Orientação validada.")
+    listar = MagicMock(return_value=[])
+    registrar = MagicMock()
     monkeypatch.setattr(ui_tecnico, "st", st_fake)
+    monkeypatch.setattr(ui_tecnico.repositorio, "listar_ordens_tecnicas", listar)
+    monkeypatch.setattr(ui_tecnico.repositorio, "registrar_conclusao_tecnica", registrar)
     render_cliente = MagicMock()
     monkeypatch.setattr(ui_tecnico, "render_painel_cliente", render_cliente)
 
-    # 1. Estado vazio chama o estado vazio e o painel do cliente exclusivo
+    # 1. Estado vazio lê do banco (não de session_state) e mantém o painel do cliente
     ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
+    listar.assert_called_once_with()
     render_cliente.assert_called_once_with(TXT_PT, chave_prefixo="lucas")
 
-    # 2. Com ordem encaminhada + cliques nos botões (montar orientação e concluir)
+    # 2. Ordem pendente vinda do banco: montar orientação e concluir persistem no repositório
     st_fake.button = MagicMock(return_value=True)
-    st_fake.session_state["fila_equipe_tecnica"] = [
+    listar.return_value = [
         {
             "chamado_id": "S05",
             "texto_mascarado": "Impressora do 3º andar parou.",
@@ -94,11 +88,47 @@ def test_tela_tecnico_vazia_e_fluxo_real_de_conclusao(monkeypatch):
         }
     ]
     ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
-    ordem = st_fake.session_state["fila_equipe_tecnica"][0]
-    assert ordem["passos_selecionados"] == ["Confirmar andar e modelo", "Gerar PDF alternativo"]
     assert "Lucas — Suporte Técnico Orientado | Human + Desk" in st_fake.session_state["tec_resp_S05"]
-    assert ordem["status"] == "concluido"
-    assert ordem["concluido_por"] == "lucas"
+    registrar.assert_called_once_with(
+        "S05",
+        "lucas",
+        "Orientação validada.",
+        passos_selecionados=["Confirmar andar e modelo", "Gerar PDF alternativo"],
+    )
+    st_fake.rerun.assert_called_once()
+
+
+def test_tela_tecnico_ordem_concluida_nao_oferece_nova_conclusao(monkeypatch):
+    st_fake = MagicMock()
+    st_fake.session_state = {}
+    st_fake.columns = MagicMock(side_effect=lambda spec, **kw: [_Ctx() for _ in range(spec if isinstance(spec, int) else len(spec))])
+    st_fake.container = MagicMock(side_effect=lambda *a, **kw: _Ctx())
+    st_fake.tabs = MagicMock(side_effect=lambda labels: [_Ctx() for _ in labels])
+    st_fake.button = MagicMock(return_value=True)
+    registrar = MagicMock()
+    monkeypatch.setattr(ui_tecnico, "st", st_fake)
+    monkeypatch.setattr(ui_tecnico.repositorio, "listar_ordens_tecnicas", MagicMock(return_value=[
+        {
+            "chamado_id": "S06",
+            "texto_mascarado": "Rede caiu.",
+            "urgencia": "media",
+            "modalidade": "atendimento_presencial",
+            "status": "concluida",
+            "concluida_por": "lucas",
+            "concluida_em": "2026-12-02T21:00:00+00:00",
+            "orientacao_tecnica": "Checklist de campo verificado.",
+            "passos_sugeridos": ["Reiniciar switch"],
+            "passos_selecionados": ["Reiniciar switch"],
+        }
+    ]))
+    monkeypatch.setattr(ui_tecnico.repositorio, "registrar_conclusao_tecnica", registrar)
+    monkeypatch.setattr(ui_tecnico, "render_painel_cliente", MagicMock())
+
+    ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
+
+    registrar.assert_not_called()
+    st_fake.rerun.assert_not_called()
+    assert st_fake.text_area.call_count == 0
 
 
 def test_rbac_papel_tecnico_lucas_tem_menor_privilegio():
@@ -167,7 +197,7 @@ def test_resumo_operacao_tecnica_para_rafael():
             "chamado_id": "S03",
             "urgencia": "alta",
             "modalidade": "suporte_orientado",
-            "status": "concluido",
+            "status": "concluida",
             "concluido_por": "Lucas",
         },
     ]
