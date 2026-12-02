@@ -44,6 +44,20 @@ LOG = RAIZ / "data" / "auditoria.jsonl"
 
 ORDEM = {"alta": 0, "media": 1, "baixa": 2}
 
+# Regra explícita de colapso das 4 classes novas de TI para a taxonomia legada de 6 classes,
+# permitindo comparação harmonizada e reproduzível entre subconjuntos V (6) e SYN (10).
+MAPA_HARMONIZACAO_6_CLASSES: dict[str, str] = {
+    "rede_conectividade": "falha_sistema",
+    "email_comunicacao": "falha_sistema",
+    "hardware_perifericos": "falha_sistema",
+    "dados_integracao": "falha_sistema",
+}
+
+
+def harmonizar_classe_6(classe: str) -> str:
+    """Mapeia os 4 rótulos novos de TI para `falha_sistema` na leitura harmonizada em 6 classes."""
+    return MAPA_HARMONIZACAO_6_CLASSES.get(classe, classe)
+
 logger = logging.getLogger(__name__)
 
 def _carregar_env() -> None:
@@ -112,13 +126,21 @@ def _sha256_arquivo(caminho: Path) -> str:
 
 def _commit_atual() -> str:
     try:
-        saida = subprocess.check_output(
+        sha = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"],
             cwd=RAIZ,
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
-        return saida or "desconhecido"
+        if not sha:
+            return "desconhecido"
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=RAIZ,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return f"{sha}-dirty (alterações ou arquivos não rastreados no checkout)" if dirty else sha
     except (OSError, subprocess.SubprocessError):
         return "desconhecido"
 
@@ -178,19 +200,54 @@ def gerar_relatorio_avaliacao_md(resultado: dict) -> str:
     acc_u_str = f"{ac_u}/{n} ({ac_u / n:.1%})" if n else "0/0 (0,0%)"
     rec_str = f"{u_ok}/{u_tot} ({u_ok / u_tot:.1%})" if u_tot else "0/0 (indefinido)"
 
+    por_origem: dict[str, dict[str, int]] = dict(resultado.get("por_origem") or {})
+    ac_i_6 = int(resultado.get("acertos_intencao_6_classes", 0))
+    bloco_origem: list[str] = []
+    if len(por_origem) > 1:
+        regra_mapa = ", ".join(f"`{k}` → `{v}`" for k, v in MAPA_HARMONIZACAO_6_CLASSES.items())
+        bloco_origem.extend([
+            "## Resultados por Origem e Harmonização em 6 Classes",
+            "",
+            "| Recorte | Casos | Intenção | Urgência | Recall `alta` |",
+            "|---|---:|---:|---:|---:|",
+        ])
+        for orig in sorted(por_origem):
+            st_o = por_origem[orig]
+            no = st_o["n"]
+            ai_o = st_o["acertos_intencao"]
+            au_o = st_o["acertos_urgencia"]
+            ut_o = st_o["urgencia_alta_total"]
+            uo_o = st_o["urgencia_alta_acertos"]
+            rec_o = f"{uo_o}/{ut_o} ({uo_o / ut_o:.1%})" if ut_o else "0/0 (indefinido)"
+            bloco_origem.append(
+                f"| Origem `{orig}` | {no} | {ai_o}/{no} ({ai_o / no:.1%}) | "
+                f"{au_o}/{no} ({au_o / no:.1%}) | {rec_o} |"
+            )
+        if n > 0:
+            bloco_origem.append(
+                f"| **Harmonizado em 6 classes** | {n} | **{ac_i_6}/{n} ({ac_i_6 / n:.1%})** | "
+                f"{acc_u_str} | {rec_str} |"
+            )
+        bloco_origem.extend([
+            "",
+            f"*Regra explícita de harmonização (6 classes):* {regra_mapa}.",
+            "",
+        ])
+
     linhas = [
         f"# Relatório Reproduzível de Avaliação — `{provider}`",
         "",
         f"- **Data (UTC):** `{data_utc}`",
-        f"- **Commit:** `{commit}`",
+        f"- **Commit / Estado Git:** `{commit}`",
         f"- **Arquivo avaliado:** `{arquivo}`",
         f"- **SHA256:** `{sha256}`",
         f"- **Provedor:** `{provider}`",
         "- **Natureza dos dados:** amostra sintética congelada — métricas de diagnóstico/portfólio, **não** representam produção.",
+        "- **Nota sobre IC Wilson 95%:** intervalos **descritivos** sobre lote sintético/curado (não constituem inferência sobre população aleatória de produção).",
         "",
         "## Resumo Geral",
         "",
-        "| Métrica | Resultado | IC Wilson 95% |",
+        "| Métrica | Resultado | IC Wilson 95% (descritivo) |",
         "|---|---:|---:|",
         f"| Acurácia de Intenção | {acc_i_str} | [{ic_i_lo:.1%}, {ic_i_hi:.1%}] |",
         f"| F1-macro (Intenção) | {f1_macro:.1%} | — |",
@@ -198,6 +255,7 @@ def gerar_relatorio_avaliacao_md(resultado: dict) -> str:
         f"| Recall Urgência `alta` | {rec_str} | [{ic_r_lo:.1%}, {ic_r_hi:.1%}] |",
         f"| Subestimações críticas (`alta` → `media`/`baixa`) | {sub} (graves: {grav}) | — |",
         "",
+        *bloco_origem,
         "## Métricas por Classe de Intenção",
         "",
         "| Classe | Suporte | Acertos | Precisão | Recall | F1 |",
@@ -234,6 +292,7 @@ def avaliar(
         urgencia_alta_total = urgencia_alta_acertos = 0
         subestimacao_critica = subestimacao_grave = 0
         pares_intencao: list[tuple[str, str]] = []
+        por_origem: dict[str, dict[str, int]] = {}
         chamados = carregar(caminho)
         for c in chamados:
             m = mascarar(c["texto"])
@@ -247,6 +306,19 @@ def avaliar(
             ok_i, ok_u = t.intencao == g["intencao"], t.urgencia == g["urgencia"]
             acertos_i += ok_i
             acertos_u += ok_u
+            orig = str(c.get("origem") or "").strip()
+            if orig:
+                st_o = por_origem.setdefault(
+                    orig,
+                    {"n": 0, "acertos_intencao": 0, "acertos_urgencia": 0,
+                     "urgencia_alta_total": 0, "urgencia_alta_acertos": 0},
+                )
+                st_o["n"] += 1
+                st_o["acertos_intencao"] += int(ok_i)
+                st_o["acertos_urgencia"] += int(ok_u)
+                if g["urgencia"] == "alta":
+                    st_o["urgencia_alta_total"] += 1
+                    st_o["urgencia_alta_acertos"] += int(t.urgencia == "alta")
             if g["urgencia"] == "alta":
                 urgencia_alta_total += 1
                 if t.urgencia == "alta":
@@ -297,15 +369,21 @@ def avaliar(
         f"Urgência crítica (alta): recall {recall_texto} | "
         f"subestimações={subestimacao_critica} (graves={subestimacao_grave})"
     )
+    acertos_i_6 = sum(
+        1 for real, prev in pares_intencao if harmonizar_classe_6(real) == harmonizar_classe_6(prev)
+    )
     resultado = {
         "arquivo": Path(caminho).name, "provider": ativo, "n": n,
-        "acertos_intencao": acertos_i, "acertos_urgencia": acertos_u,
+        "acertos_intencao": acertos_i,
+        "acertos_intencao_6_classes": acertos_i_6,
+        "acertos_urgencia": acertos_u,
         "urgencia_alta_total": urgencia_alta_total,
         "urgencia_alta_acertos": urgencia_alta_acertos,
         "subestimacao_critica": subestimacao_critica,
         "subestimacao_grave": subestimacao_grave,
         "origem": origem, "fallback_motivos": motivos,
-        "pares_intencao": pares_intencao, "sha256": sha256, "commit": commit,
+        "pares_intencao": pares_intencao, "por_origem": por_origem,
+        "sha256": sha256, "commit": commit,
     }
     if relatorio_md is not None:
         Path(relatorio_md).write_text(gerar_relatorio_avaliacao_md(resultado), encoding="utf-8")

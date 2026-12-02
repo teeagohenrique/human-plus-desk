@@ -65,12 +65,12 @@ flowchart TD
 
 Linha-base única medida diretamente pela CLI sobre [`data/piloto_89_avaliacao.json`](data/piloto_89_avaliacao.json) (`SHA256: 0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`, **89 chamados sintéticos**, 10 classes TI, commit `599f19c`):
 
-| Provedor | Acurácia Intenção (IC Wilson 95%) | F1-macro | Acurácia Urgência (IC Wilson 95%) | Recall `alta` (sub / graves) |
+| Provedor | Acurácia Intenção (IC Wilson 95% descritivo) | F1-macro | Acurácia Urgência (IC Wilson 95% descritivo) | Recall `alta` (sub / graves) |
 |---|---:|---:|---:|---:|
 | `regras` | `38/89` — **42,7%** `[32,9%, 53,1%]` | 46,4% | `56/89` — **62,9%** `[52,5%, 72,2%]` | `11/22` — **50,0%** (`11` / `2`) |
 | `ml_local` | `48/89` — **53,9%** `[43,6%, 63,9%]` | 54,2% | `56/89` — **62,9%** `[52,5%, 72,2%]` | `11/22` — **50,0%** (`11` / `2`) |
 
-> **Rigor metodológico:** os dados são **100% sintéticos** e não representam produção. O subconjunto `V01–V50` já foi consultado como *dev set*; a validação cega futura depende da revisão e congelamento do *holdout* `V51–V100`. A metodologia completa, recall por classe e matriz de confusão estão em [`docs/avaliacao.md`](docs/avaliacao.md).
+> **Rigor metodológico:** os dados são **100% sintéticos** e os intervalos de Wilson são **descritivos** (não representam estimativa em produção). Como `V` (`50` casos, *dev set* já consultado) usa 6 classes e `SYN` (`39` casos) usa 10 classes, [`docs/avaliacao.md`](docs/avaliacao.md) traz a quebra por origem, a comparação harmonizada em 6 classes (`regras 47,2%` vs. `ml_local 59,6%`), o recall por classe e a matriz de confusão.
 
 Reproduza e gere o relatório verificável em Markdown localmente:
 
@@ -86,6 +86,9 @@ Requisito: **Python `>= 3.14`**.
 
 ```powershell
 pip install -e ".[dev]"
+# Opcionais de nuvem (fallback local automático se não instalados):
+# pip install -e ".[openai]"   # habilita provedor GPT (OpenAI)
+# pip install -e ".[aws]"      # habilita provedor AWS Bedrock
 python -m spacy download pt_core_news_sm
 pytest -q --cov=src --cov-report=term
 streamlit run app.py

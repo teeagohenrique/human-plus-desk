@@ -22,17 +22,27 @@ Este documento registra a metodologia, a taxonomia, os critérios de curadoria, 
 
 ## 2. Resultados Reproduzíveis (`regras` vs. `ml_local`)
 
-Gerados diretamente em `2026-12-02` sobre o commit `599f19c` com intervalo de confiança de **Wilson (95%)**:
+Gerados diretamente pela CLI sobre o lote congelado com intervalos de confiança de **Wilson (95%) descritivos** (por tratar-se de amostra sintética/curada que inclui um *dev set* já consultado, os intervalos descrevem a incerteza finita do lote e **não** constituem estimativa populacional de produção):
 
-| Métrica | `regras` | IC Wilson 95% (`regras`) | `ml_local` | IC Wilson 95% (`ml_local`) |
+| Métrica | `regras` | IC Wilson 95% (descritivo) | `ml_local` | IC Wilson 95% (descritivo) |
 |---|---:|---:|---:|---:|
-| **Acurácia de Intenção** | `38/89` (42,7%) | `[32,9%, 53,1%]` | `48/89` (53,9%) | `[43,6%, 63,9%]` |
+| **Acurácia de Intenção (10 classes)** | `38/89` (42,7%) | `[32,9%, 53,1%]` | `48/89` (53,9%) | `[43,6%, 63,9%]` |
 | **F1-macro (Intenção)** | 46,4% | — | 54,2% | — |
 | **Acurácia de Urgência** | `56/89` (62,9%) | `[52,5%, 72,2%]` | `56/89` (62,9%) | `[52,5%, 72,2%]` |
 | **Recall Urgência `alta`** | `11/22` (50,0%) | `[30,7%, 69,3%]` | `11/22` (50,0%) | `[30,7%, 69,3%]` |
 | **Subestimações críticas** | `11` (graves: `2`) | — | `11` (graves: `2`) | — |
 
-> A urgência é idêntica nos dois modos porque `ml_local` atua **exclusivamente como fallback de intenção** quando `regras` retorna `"indefinida"`, preservando regras literais e cálculo de urgência.
+### Quebra por Origem e Comparação Harmonizada (Taxonomia Mista)
+
+Como `V` (`50` casos) foi rotulado na taxonomia anterior de **6 classes** e os 4 rótulos novos de TI aparecem apenas em `SYN` (`39` casos), a acurácia agregada de 10 classes combina granularidades distintas. A leitura justa por subconjunto e harmonizada em 6 classes é:
+
+| Recorte | `regras` Intenção | `ml_local` Intenção | Urgência (ambos) | Recall `alta` |
+|---|---:|---:|---:|---:|
+| Origem `V` (`50` casos · 6 classes, *dev set*) | `16/50` (32,0%) | `22/50` (44,0%) | `31/50` (62,0%) | `5/13` (38,5%) |
+| Origem `SYN` (`39` casos · 10 classes) | `22/39` (56,4%) | `26/39` (66,7%) | `25/39` (64,1%) | `6/9` (66,7%) |
+| **Harmonizado em 6 classes (`89` casos)** | **`42/89` (47,2%)** | **`53/89` (59,6%)** | `56/89` (62,9%) | `11/22` (50,0%) |
+
+> A urgência é idêntica nos dois modos porque `ml_local` atua **exclusivamente como fallback de intenção** quando `regras` retorna `"indefinida"`, preservando regras literais e cálculo de urgência. A CLI também emite automaticamente o estado Git (`<sha>` ou `<sha>-dirty`) para impedir relatórios ambíguos sobre árvores modificadas.
 
 ---
 
