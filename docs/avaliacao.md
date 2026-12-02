@@ -9,8 +9,8 @@ Este documento registra a metodologia, a taxonomia, os critérios de curadoria, 
 ## 1. Conjunto Avaliado e Integridade
 
 * **Arquivo congelado:** `data/piloto_89_avaliacao.json`
-* **SHA256:** `0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`
-* **Commit avaliado:** `599f19c` (`main`, merge da PR #31)
+* **SHA256 canônico (LF):** `954C82020BB365198F88237ED17FD36F2F6C09FE3F84DC168CC3AF6D31D1B16E` *(normalizado para LF em `_sha256_arquivo`, idêntico em Windows, Linux e macOS)*
+* **Commit base:** `599f19c` (`main`, merge da PR #31; reproduzido na PR #33 em `docs/portfolio-avaliacao-e-cobertura`)
 * **Composição (89 chamados únicos):**
   * **50 casos `V` (`V01–V50`):** oriundos de `data/chamados_validacao_independente.json` (taxonomia inicial de 6 rótulos). **Importante:** este subconjunto já foi consultado em diagnósticos e escolha de limiares de `ml_local`, configurando **conjunto de desenvolvimento (*dev set*)**, não validação cega.
   * **39 casos `SYN` (`SYN-001` a `SYN-393`):** 1 representante canônico limpo por cenário após remoção puramente textual de 127 repetições de molde (critério de exclusão: duplicidade estrutural de template, sem consultar o modelo).

@@ -118,8 +118,10 @@ def _ic_wilson_95(acertos: int, total: int) -> tuple[float, float]:
 
 
 def _sha256_arquivo(caminho: Path) -> str:
+    """Calcula SHA256 canônico (LF) para garantir o mesmo hash em Windows, Linux e macOS."""
     try:
-        return hashlib.sha256(Path(caminho).read_bytes()).hexdigest().upper()
+        dados = Path(caminho).read_bytes().replace(b"\r\n", b"\n")
+        return hashlib.sha256(dados).hexdigest().upper()
     except OSError:
         return "INDISPONIVEL"
 

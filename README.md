@@ -63,7 +63,7 @@ flowchart TD
 
 ## Avaliação Reproduzível (Linha-Base Congelada)
 
-Linha-base única medida diretamente pela CLI sobre [`data/piloto_89_avaliacao.json`](data/piloto_89_avaliacao.json) (`SHA256: 0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1`, **89 chamados sintéticos**, 10 classes TI, commit `599f19c`):
+Linha-base única medida diretamente pela CLI sobre [`data/piloto_89_avaliacao.json`](data/piloto_89_avaliacao.json) (`SHA256 canônico LF: 954C82020BB365198F88237ED17FD36F2F6C09FE3F84DC168CC3AF6D31D1B16E`, **89 chamados sintéticos**, 10 classes TI):
 
 | Provedor | Acurácia Intenção (IC Wilson 95% descritivo) | F1-macro | Acurácia Urgência (IC Wilson 95% descritivo) | Recall `alta` (sub / graves) |
 |---|---:|---:|---:|---:|
@@ -95,7 +95,7 @@ streamlit run app.py
 ```
 
 * **Configuração (`.env`, ignorado pelo Git):** copie `.env.example` para `.env`. Defina `AUTH_SEED_USUARIOS` (obrigatório em modo *fail-closed* para login local) e, opcionalmente, `GEMINI_API_KEY`, `OPENAI_API_KEY` ou `AWS_REGION` + `BEDROCK_MODEL_ID`.
-* **O que a suíte de testes protege (CI verde em `599f19c` — `ruff`, `compileall`, `mypy` 32 arquivos, `pip-audit`, `pytest` e Docker):**
+* **O que a suíte de testes protege (`497 passed`, `92%` cobertura global, `ruff`, `compileall`, `mypy` 32 arquivos, `pip-audit` e Docker):**
   * **Blindagem LGPD adversarial:** bloqueio *fail-closed* quando o NER falha, remoção do envelope corporativo para a analista e testes sobre o prompt efetivamente enviado à nuvem.
   * **Guardrail OARS & Prompt Injection:** bloqueio de promessas de prazo, rótulos sobre pessoas e instruções injetadas no texto do chamado.
   * **Controle humano & RBAC:** ausência de pré-seleção em urgência/leitura, cascata 1-por-vez, `PBKDF2-HMAC-SHA256` contra enumeração por tempo e isolamento de permissões.

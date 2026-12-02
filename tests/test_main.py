@@ -233,7 +233,9 @@ def test_main_carrega_env_e_despacha_avaliar(monkeypatch):
     monkeypatch.setattr(main, "_carregar_env", lambda: vistos.append("env"))
     monkeypatch.setattr(
         main, "_parse_args",
-        lambda argv: argparse.Namespace(avaliar="gabarito.json", provider="regras"),
+        lambda argv: argparse.Namespace(
+            avaliar="gabarito.json", provider="regras", relatorio_md=None
+        ),
     )
     monkeypatch.setattr(
         main, "avaliar",

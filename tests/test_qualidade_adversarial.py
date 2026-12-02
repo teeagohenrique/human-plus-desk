@@ -17,7 +17,7 @@ from pathlib import Path
 from src import empresas, llm, main, mascara, redator, triagem, vetor_local
 
 PILOTO_89 = main.RAIZ / "data" / "piloto_89_avaliacao.json"
-SHA256_PILOTO_89 = "0F289084750117001CF72C19751FDDEE2DD69272DCB0070A1A48F922371282D1"
+SHA256_PILOTO_89 = "954C82020BB365198F88237ED17FD36F2F6C09FE3F84DC168CC3AF6D31D1B16E"
 
 
 def test_prompt_injection_com_resposta_maliciosa_de_llm_cai_em_fallback_seguro(monkeypatch):
