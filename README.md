@@ -97,10 +97,10 @@ streamlit run app.py
 ```
 
 * **Configuração (`.env`, ignorado pelo Git):** copie `.env.example` para `.env`. Defina `AUTH_SEED_USUARIOS` (obrigatório em modo *fail-closed* para login local) e, opcionalmente, `GEMINI_API_KEY`, `OPENAI_API_KEY` ou `AWS_REGION` + `BEDROCK_MODEL_ID`.
-* **O que a suíte de testes protege (`521 passed`, `92%` / `91,74%` cobertura global com piso `--cov-fail-under=85`, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado na `main` em `fa7e5dd`, `2026-12-02`):**
+* **O que a suíte de testes protege (`522 passed`, `92%` / `91,74%` cobertura global na CI com piso `--cov-fail-under=85`, `ruff`, `compileall`, `mypy` 33 arquivos, `pip-audit` e Docker — verificado na `main` em `b1871f7`, `2026-12-02`):**
   * **Blindagem LGPD adversarial:** bloqueio *fail-closed* quando o NER falha, remoção do envelope corporativo para a analista, mascaramento na escrita de `nota_interna` e `orientacao_tecnica` (`_CAMPOS_LIVRES`) e testes sobre o prompt efetivamente enviado à nuvem.
   * **Guardrail OARS & Prompt Injection:** bloqueio de promessas de prazo, rótulos sobre pessoas e instruções injetadas no texto do chamado.
-  * **Controle humano, persistência técnica & RBAC (3 perfis — Marina, Lucas e Rafael):** trava passo a passo na triagem inicial sem pré-seleção, cascata 1-por-vez (`oars → ctx → solucao → horario`), tabela `ordens_tecnicas` no SQLite com ciclo próprio (`pendente`/`concluida`), `ON DELETE CASCADE` e evento `conclusao_tecnica` no outbox JSONL (`src/repositorio.py` em `97%`, `src/ui_tecnico.py` em `100%`), barreiras de página granulares (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`), `PBKDF2-HMAC-SHA256` contra enumeração por tempo e `st.session_state.clear()` no logout.
+  * **Controle humano, persistência técnica & RBAC completo (3 perfis — Marina, Lucas e Rafael):** trava passo a passo na triagem inicial sem pré-seleção, cascata 1-por-vez (`oars → ctx → solucao → horario`), tabela `ordens_tecnicas` no SQLite com ciclo próprio (`pendente`/`concluida`), `ON DELETE CASCADE` e evento `conclusao_tecnica` no outbox JSONL (`src/repositorio.py` em `97%`, `src/ui_tecnico.py` em `100%`), todas as permissões granulares da matriz efetivamente consultadas pela UI (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`, `decidir_chamado`, `consultar_acervo`, `ver_finops`, `calibrar_ia`, `reabrir_chamado`), `PBKDF2-HMAC-SHA256` contra enumeração por tempo e `st.session_state.clear()` no logout.
   * **Qualidade & Drift:** estabilidade semântica em `ml_local`, divergência intenção × urgência, PSI e geração reproduzível do relatório com IC Wilson 95% — detalhes em [`docs/status.md`](docs/status.md).
 
 ---
@@ -109,7 +109,7 @@ streamlit run app.py
 
 * **Amostra sintética (`dev set` vs. `holdout`):** `V01–V50` já foi usado para diagnósticos e calibração de limiares; o próximo marco experimental é o *holdout* cego `V51–V100`.
 * **Heurística FinOps:** `estimar_custo_usd` estima ~3,5 caracteres/token sem teto garantido nem equivalência à fatura oficial; modelos sem tarifa sinalizam alerta explícito.
-* **Prontidão para produção:** login local (`src/auth.py`), SQLite local (`human_desk.db`) e FinOps em sessão atendem demonstração/portfólio; produção real exige SSO/OIDC corporativo, armazenamento criptografado com retenção auditada e telemetria compartilhada. As barreiras de página já usam permissões granulares (`ver_fila_atendimento`, `ver_fila_tecnica`, `ver_painel_gestao`), enquanto os guardas finos de ação interna (`decidir_chamado`, `consultar_acervo`) estão mapeados para a próxima etapa de hardening.
+* **Prontidão para produção:** login local (`src/auth.py`), SQLite local (`human_desk.db`) e FinOps em sessão atendem demonstração/portfólio; produção real exige SSO/OIDC corporativo, armazenamento criptografado com retenção auditada e telemetria compartilhada.
 * **Máscara conservadora:** prioriza não vazar sobre evitar falsos positivos (`sala 3456-7890` → `[TELEFONE]`, `Chamado 20261129123456` → `[CNPJ]`).
 
 ---
