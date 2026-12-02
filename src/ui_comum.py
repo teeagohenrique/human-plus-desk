@@ -19,7 +19,7 @@ from src import acervo
 from src.empresas import rastreio_corporativo
 from src.painel import carregar_historico, montar_fila
 from src.percepcao import JANELA_DIAS, LEITURAS
-from src.tema_dxc import obter_tokens_tema
+from src.tema import obter_tokens_tema
 
 RAIZ = Path(__file__).resolve().parent.parent
 LOG = RAIZ / "data" / "painel_log.jsonl"

@@ -166,3 +166,25 @@ def test_registrar_urgencia_ui_e_selecionar_indicador_e_modalidade(monkeypatch):
     assert ui_marina._modalidade_efetiva(item_fake) == "atendimento_presencial"
     assert ui_marina._rotulo_modalidade("atendimento_presencial", TXT_PT) == TXT_PT["modalidade_presencial"]
     assert ui_marina._rotulo_modalidade("suporte_orientado", TXT_EN) == TXT_EN["modalidade_orientado"]
+
+
+def test_presencial_remove_perguntas_remotas_e_assinatura_nao_duplica():
+    sug = (
+        "Olá!\n"
+        "Agradeço por ter nos avisado.\n"
+        "O equipamento exibe algum sinal luminoso?\n"
+        "Vou enviar o técnico no horário previsto."
+    )
+    orientado = ui_marina._limpar_sugestao_para_resposta(sug, modalidade="suporte_orientado")
+    presencial = ui_marina._limpar_sugestao_para_resposta(sug, modalidade="atendimento_presencial")
+    assert "sinal luminoso?" in orientado
+    assert "sinal luminoso?" not in presencial
+    assert "Agradeço por ter nos avisado." in presencial
+
+    assinada_pt = ui_marina._anexar_assinatura_final("Previsão confirmada.", "marina", lang="PT")
+    assert "Atenciosamente,\nMarina — Analista de Suporte | Human + Desk" in assinada_pt
+    assert ui_marina._anexar_assinatura_final(assinada_pt, "marina", lang="PT") == assinada_pt
+
+    assinada_en = ui_marina._anexar_assinatura_final("Confirmed window.", "marina", lang="EN")
+    assert "Best regards,\nMarina — Support Analyst | Human + Desk" in assinada_en
+

@@ -36,8 +36,7 @@ from src.prompt_config import (
     carregar_prompt_config,
     salvar_prompt_config,
 )
-from src.tema_dxc import obter_tokens_tema, render_card_cascata
-from src.ui_cliente import render_painel_cliente
+from src.tema import obter_tokens_tema, render_card_cascata
 from src.ui_comum import (
     CONFIG,
     LOG,
@@ -661,6 +660,3 @@ def tela_rafael(
     st.divider()
     with st.expander(txt["autonomy_title"]):
         render_estado("info", txt["autonomy_info"], titulo=txt["autonomy_title"])
-
-    st.divider()
-    render_painel_cliente(txt, chave_prefixo="rafael")

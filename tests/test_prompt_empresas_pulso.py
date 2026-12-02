@@ -15,7 +15,7 @@ from src import (
     prompt_config,
     redator,
     simulador,
-    tema_dxc,
+    tema,
     triagem,
     ui_comum,
 )
@@ -137,10 +137,10 @@ def test_prompt_llm_injeta_configuracao_e_mascara_pii_nas_regras(tmp_path: Path,
     assert "joao@empresa.com" not in prompt
 
 
-def test_tema_dxc_inclui_pulso_suave_para_chamados_nao_clicados(monkeypatch):
+def test_tema_inclui_pulso_suave_para_chamados_nao_clicados(monkeypatch):
     capturado: list[str] = []
-    monkeypatch.setattr(tema_dxc.st, "markdown", lambda corpo, **kwargs: capturado.append(str(corpo)))
-    tema_dxc.render_tema(dark_mode=True)
+    monkeypatch.setattr(tema.st, "markdown", lambda corpo, **kwargs: capturado.append(str(corpo)))
+    tema.render_tema(dark_mode=True)
     css = "\n".join(capturado)
     assert "@keyframes hpdTicketPulse" in css
     assert "hpdTicketPulse" in css

@@ -193,9 +193,8 @@ def test_marina_fluxo_progressivo_oars_analise_contextual_e_acervo_inline(itens_
         assert not at.exception
         assert at.session_state["estado_chamados"][chamado_id]["passo_cascata"] == "solucao"
 
-        # Incorpora solução provisória -> libera passos -> libera prazo (efeito cascata real)
+        # Incorpora solução provisória -> libera prazo diretamente (passos foram para a Equipe Técnica)
         at.button(key=f"inc_sol_{chamado_id}").click().run()
-        at.button(key=f"inc_passos_{chamado_id}").click().run()
         at.button(key=f"inc_prazo_{chamado_id}").click().run()
         assert not at.exception
         texto_final = at.text_area(key=f"resp_ui_{chamado_id}").value
@@ -217,7 +216,6 @@ def test_marina_dispensar_sugestao_e_etapas_acervo_mantem_resposta_sob_controle(
 
         at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
         at.button(key=f"disp_sol_{chamado_id}").click().run()
-        at.button(key=f"disp_passos_{chamado_id}").click().run()
         at.button(key=f"disp_prazo_{chamado_id}").click().run()
         assert not at.exception
         status = at.session_state["estado_chamados"][chamado_id]["etapas_acervo_status"]

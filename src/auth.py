@@ -27,13 +27,14 @@ logger = logging.getLogger(__name__)
 
 SEED_ENV = "AUTH_SEED_USUARIOS"
 ITERACOES_PBKDF2 = 120_000
-PAPEL_VALIDO = ("analista", "gerente", "admin")
+PAPEL_VALIDO = ("analista", "tecnico", "gerente", "admin")
 _APELIDOS_PAPEL = {"gestor": "gerente"}
 
 # Níveis macro reusados de `src/seguranca.py`; os nomes granulares vivem lá.
 PERMISSAO_ATENDIMENTO = "leitura"
 PERMISSAO_DECISAO = "edicao"
 PERMISSAO_GESTAO = "geracao"
+PERMISSAO_TECNICO = "ver_fila_tecnica"
 
 
 @dataclass(frozen=True)
@@ -95,26 +96,57 @@ def _usuarios_seed() -> list[dict[str, str]]:
     return usuarios
 
 
+def _migrar_check_papel_tecnico(conn: sqlite3.Connection) -> None:
+    """Atualiza o CHECK constraint de `usuarios` em bancos antigos para aceitar `tecnico`."""
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='usuarios'"
+    ).fetchone()
+    ddl = str(row[0]) if row and row[0] else ""
+    if ddl and "'tecnico'" not in ddl:
+        conn.execute(
+            """
+            CREATE TABLE usuarios_novo (
+                username TEXT PRIMARY KEY,
+                nome_exibicao TEXT NOT NULL,
+                papel TEXT NOT NULL CHECK (papel IN ('analista', 'tecnico', 'gerente', 'admin')),
+                senha_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                ativo INTEGER NOT NULL DEFAULT 1
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO usuarios_novo (username, nome_exibicao, papel, senha_hash, salt, ativo)
+            SELECT username, nome_exibicao, papel, senha_hash, salt, ativo FROM usuarios
+            """
+        )
+        conn.execute("DROP TABLE usuarios")
+        conn.execute("ALTER TABLE usuarios_novo RENAME TO usuarios")
+
+
 def garantir_schema_auth(conn: sqlite3.Connection) -> None:
-    """Cria a tabela de usuários e semeia contas quando ela está vazia."""
+    """Cria a tabela de usuários e semeia novas contas do `AUTH_SEED_USUARIOS` sem sobrescrever existentes."""
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS usuarios (
             username TEXT PRIMARY KEY,
             nome_exibicao TEXT NOT NULL,
-            papel TEXT NOT NULL CHECK (papel IN ('analista', 'gerente', 'admin')),
+            papel TEXT NOT NULL CHECK (papel IN ('analista', 'tecnico', 'gerente', 'admin')),
             senha_hash TEXT NOT NULL,
             salt TEXT NOT NULL,
             ativo INTEGER NOT NULL DEFAULT 1
         )
         """
     )
-    total = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
-    if total:
-        conn.commit()
-        return
+    _migrar_check_papel_tecnico(conn)
 
     for usuario in _usuarios_seed():
+        existe = conn.execute(
+            "SELECT 1 FROM usuarios WHERE username = ?", (usuario["username"],)
+        ).fetchone()
+        if existe:
+            continue
         senha_hash, salt = _gerar_hash_senha(usuario["senha"])
         conn.execute(
             """

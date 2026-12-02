@@ -1074,13 +1074,13 @@ def render_marca(
             </div>
             <svg class="{classe_plus.strip()}" width="{tamanho_svg}" height="{tamanho_svg}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
-                    <linearGradient id="dxcGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                    <linearGradient id="hpdGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
                         <stop offset="0%" stop-color="{t.marca_escura}"/>
                         <stop offset="50%" stop-color="{t.marca_secundaria}"/>
                         <stop offset="100%" stop-color="{t.marca_acento}"/>
                     </linearGradient>
                 </defs>
-                <path d="M14 4H26V14H36V26H26V36H14V26H4V14H14V4Z" fill="url(#dxcGrad)"/>
+                <path d="M14 4H26V14H36V26H26V36H14V26H4V14H14V4Z" fill="url(#hpdGrad)"/>
             </svg>
         </div>
         """,
