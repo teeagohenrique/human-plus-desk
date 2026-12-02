@@ -47,8 +47,10 @@ from src.ui_comum import (
     formatar_data_hora,
     render_estado,
     resolver_arroba_rafael,
+    rotulo_urgencia,
     traduzir_leitura,
 )
+from src.ui_tecnico import ordenar_ordens_tecnicas
 
 
 def _rotulos_dia(dias_iso: list[str], lang: str) -> tuple[list[str], list[str]]:
@@ -591,6 +593,80 @@ def _expander_prompt_engineer(txt: dict) -> None:
             st.toast(txt["prompt_eng_saved"])
 
 
+def resumo_operacao_tecnica(ordens: list[dict]) -> dict:
+    """Agrega indicadores da fila técnica do Lucas para acompanhamento gerencial."""
+    ordenadas = ordenar_ordens_tecnicas(ordens)
+    total = len(ordenadas)
+    concluidas = sum(1 for o in ordenadas if o.get("status") == "concluido")
+    pendentes = total - concluidas
+    criticas_pendentes = sum(
+        1 for o in ordenadas if o.get("status") != "concluido" and o.get("urgencia") == "alta"
+    )
+    orientadas = sum(1 for o in ordenadas if o.get("modalidade") == "suporte_orientado")
+    presenciais = sum(1 for o in ordenadas if o.get("modalidade") == "atendimento_presencial")
+    taxa_conclusao = (concluidas / total) if total else 0.0
+    return {
+        "total": total,
+        "pendentes": pendentes,
+        "concluidas": concluidas,
+        "criticas_pendentes": criticas_pendentes,
+        "orientadas": orientadas,
+        "presenciais": presenciais,
+        "taxa_conclusao": taxa_conclusao,
+        "ordens": ordenadas,
+    }
+
+
+def _expander_operacao_tecnica(txt: dict) -> None:
+    """Acompanhamento gerencial das ordens encaminhadas à Equipe Técnica (Lucas)."""
+    ordens: list[dict] = st.session_state.get("fila_equipe_tecnica") or []
+    resumo = resumo_operacao_tecnica(ordens)
+    titulo = (
+        f"{txt['rafael_tech_title']} ({resumo['pendentes']})"
+        if resumo["pendentes"]
+        else txt["rafael_tech_title"]
+    )
+    with st.expander(titulo, expanded=bool(resumo["total"])):
+        st.caption(txt["rafael_tech_caption"])
+        if resumo["total"] == 0:
+            render_estado("vazio", txt["rafael_tech_empty"], titulo=txt["rafael_tech_title"])
+            return
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric(txt["rafael_tech_kpi_total"], resumo["total"])
+        c2.metric(txt["rafael_tech_kpi_pending"], resumo["pendentes"])
+        c3.metric(txt["rafael_tech_kpi_done"], resumo["concluidas"])
+        c4.metric(txt["rafael_tech_kpi_rate"], f"{resumo['taxa_conclusao']:.0%}")
+
+        st.caption(
+            f"{txt['tech_tab_orientado']}: **{resumo['orientadas']}** · "
+            f"{txt['tech_tab_presencial']}: **{resumo['presenciais']}**"
+        )
+
+        linhas = []
+        for ordem in resumo["ordens"]:
+            mod = str(ordem.get("modalidade") or "suporte_orientado")
+            mod_lbl = (
+                txt["tech_tab_presencial"]
+                if mod == "atendimento_presencial"
+                else txt["tech_tab_orientado"]
+            )
+            concluida = ordem.get("status") == "concluido"
+            passos_sel = ordem.get("passos_selecionados") or []
+            linhas.append({
+                txt["rafael_tech_col_ticket"]: str(ordem.get("chamado_id") or "—"),
+                txt["rafael_tech_col_mod"]: mod_lbl,
+                txt["rafael_tech_col_urg"]: rotulo_urgencia(str(ordem.get("urgencia") or "baixa"), txt),
+                txt["rafael_tech_col_window"]: str(ordem.get("janela_prevista") or "—"),
+                txt["rafael_tech_col_status"]: (
+                    txt["tech_status_done"] if concluida else txt["tech_status_pending"]
+                ),
+                txt["rafael_tech_col_steps"]: len(passos_sel),
+                txt["rafael_tech_col_owner"]: str(ordem.get("concluido_por") or "Lucas"),
+            })
+        st.table(linhas, hide_index=True, width="stretch", alt=txt["rafael_tech_title"])
+
+
 def tela_rafael(
     provider: str,
     escuro: bool,
@@ -645,6 +721,9 @@ def tela_rafael(
 
     st.divider()
     _expander_auditoria(txt, agente, pode_reabrir)
+
+    st.divider()
+    _expander_operacao_tecnica(txt)
 
     if pode_ver_finops:
         st.divider()

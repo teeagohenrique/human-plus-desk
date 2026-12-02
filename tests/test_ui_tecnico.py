@@ -150,3 +150,32 @@ def test_seed_incremental_e_migracao_check_papel_tecnico_em_banco_existente(monk
     conn.close()
 
 
+def test_resumo_operacao_tecnica_para_rafael():
+    from src.ui_rafael import resumo_operacao_tecnica
+
+    vazio = resumo_operacao_tecnica([])
+    assert vazio["total"] == 0
+    assert vazio["taxa_conclusao"] == 0.0
+
+    ordens = [
+        {"chamado_id": "S02", "urgencia": "media", "modalidade": "suporte_orientado", "status": "pendente"},
+        {"chamado_id": "S01", "urgencia": "alta", "modalidade": "atendimento_presencial", "status": "pendente"},
+        {
+            "chamado_id": "S03",
+            "urgencia": "alta",
+            "modalidade": "suporte_orientado",
+            "status": "concluido",
+            "concluido_por": "Lucas",
+        },
+    ]
+    res = resumo_operacao_tecnica(ordens)
+    assert res["total"] == 3
+    assert res["pendentes"] == 2
+    assert res["concluidas"] == 1
+    assert res["criticas_pendentes"] == 1
+    assert res["orientadas"] == 2
+    assert res["presenciais"] == 1
+    assert abs(res["taxa_conclusao"] - (1 / 3)) < 1e-9
+    assert [o["chamado_id"] for o in res["ordens"]] == ["S01", "S02", "S03"]
+
+

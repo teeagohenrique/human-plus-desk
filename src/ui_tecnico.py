@@ -75,6 +75,7 @@ def _render_lista_modalidade(
     ordens: list[dict],
     modalidade: str,
     txt: dict,
+    agente: str = "Lucas",
 ) -> None:
     lang = str(txt.get("lang_code", "PT"))
     filtradas = [o for o in ordenar_ordens_tecnicas(ordens) if o.get("modalidade") == modalidade]
@@ -142,10 +143,11 @@ def _render_lista_modalidade(
                 disabled=not texto_tec.strip(),
             ):
                 ordem["status"] = "concluido"
+                ordem["concluido_por"] = agente
                 render_estado("sucesso", txt["tech_outcome_done"].format(id=cid))
 
 
-def render_painel_tecnico(txt: dict) -> None:
+def render_painel_tecnico(txt: dict, agente: str = "Lucas") -> None:
     """Renderiza o Painel Simulado da Equipe Técnica em um expander isolado."""
     ordens: list[dict] = st.session_state.setdefault("fila_equipe_tecnica", [])
     pendentes = sum(1 for o in ordens if o.get("status") != "concluido")
@@ -157,9 +159,9 @@ def render_painel_tecnico(txt: dict) -> None:
             return
         aba_or, aba_pr = st.tabs([txt["tech_tab_orientado"], txt["tech_tab_presencial"]])
         with aba_or:
-            _render_lista_modalidade(ordens, "suporte_orientado", txt)
+            _render_lista_modalidade(ordens, "suporte_orientado", txt, agente=agente)
         with aba_pr:
-            _render_lista_modalidade(ordens, "atendimento_presencial", txt)
+            _render_lista_modalidade(ordens, "atendimento_presencial", txt, agente=agente)
 
 
 def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
@@ -192,9 +194,9 @@ def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
     else:
         aba_or, aba_pr = st.tabs([txt["tech_tab_orientado"], txt["tech_tab_presencial"]])
         with aba_or:
-            _render_lista_modalidade(ordens, "suporte_orientado", txt)
+            _render_lista_modalidade(ordens, "suporte_orientado", txt, agente=agente)
         with aba_pr:
-            _render_lista_modalidade(ordens, "atendimento_presencial", txt)
+            _render_lista_modalidade(ordens, "atendimento_presencial", txt, agente=agente)
 
     st.divider()
     render_painel_cliente(txt, chave_prefixo="lucas")

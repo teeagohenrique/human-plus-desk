@@ -498,6 +498,31 @@ I18N: dict[str, dict[str, Any]] = {
         "nav_tecnico": "Suporte Técnico · Lucas",
         "title_tecnico": "Suporte Técnico Orientado · Lucas",
         "eyebrow_tecnico": "HUMAN+ · EQUIPE TÉCNICA",
+        "triage_lock_hint": "Conclua a triagem inicial de todos os chamados para liberar esta fila.",
+        "triage_lock_banner": (
+            "Passo 1 obrigatório: conclua a triagem inicial ({n} chamado(s) pendente(s) abaixo) "
+            "para liberar as filas Na fila e Prioridade crítica."
+        ),
+        "rafael_tech_title": "Operação técnica · Lucas (fila orientada e presencial)",
+        "rafael_tech_caption": (
+            "Acompanhamento gerencial das ordens encaminhadas pela Marina para o Suporte Técnico "
+            "(Lucas) e atendimento presencial."
+        ),
+        "rafael_tech_empty": (
+            "Nenhuma ordem técnica encaminhada nesta sessão ainda. Assim que Marina finalizar uma "
+            "triagem, ela aparece aqui para acompanhamento."
+        ),
+        "rafael_tech_kpi_total": "Ordens encaminhadas",
+        "rafael_tech_kpi_pending": "Pendentes (Lucas)",
+        "rafael_tech_kpi_done": "Concluídas (Lucas)",
+        "rafael_tech_kpi_rate": "Taxa de conclusão técnica",
+        "rafael_tech_col_ticket": "Chamado",
+        "rafael_tech_col_mod": "Modalidade",
+        "rafael_tech_col_urg": "Urgência",
+        "rafael_tech_col_window": "Janela prevista",
+        "rafael_tech_col_status": "Status técnico",
+        "rafael_tech_col_steps": "Passos aplicados",
+        "rafael_tech_col_owner": "Responsável",
         "acervo_step_applied": "Incorporado à resposta ao cliente.",
         "btn_new_simulation": "Criar simulação / Reset",
         "toast_new_simulation": "Nova simulação criada com {n} chamados automáticos e fila reiniciada.",
@@ -1022,6 +1047,31 @@ I18N: dict[str, dict[str, Any]] = {
         "nav_tecnico": "Technical Support · Lucas",
         "title_tecnico": "Guided Technical Support · Lucas",
         "eyebrow_tecnico": "HUMAN+ · TECHNICAL TEAM",
+        "triage_lock_hint": "Complete the initial triage of all tickets to unlock this queue.",
+        "triage_lock_banner": (
+            "Required Step 1: complete the initial triage ({n} pending ticket(s) below) "
+            "to unlock the Pending and High priority queues."
+        ),
+        "rafael_tech_title": "Technical operation · Lucas (guided and on-site queue)",
+        "rafael_tech_caption": (
+            "Management tracking of orders routed by Marina to Technical Support "
+            "(Lucas) and on-site service."
+        ),
+        "rafael_tech_empty": (
+            "No technical orders routed in this session yet. Once Marina completes a triage, "
+            "it appears here for tracking."
+        ),
+        "rafael_tech_kpi_total": "Routed orders",
+        "rafael_tech_kpi_pending": "Pending (Lucas)",
+        "rafael_tech_kpi_done": "Completed (Lucas)",
+        "rafael_tech_kpi_rate": "Technical completion rate",
+        "rafael_tech_col_ticket": "Ticket",
+        "rafael_tech_col_mod": "Modality",
+        "rafael_tech_col_urg": "Urgency",
+        "rafael_tech_col_window": "Scheduled window",
+        "rafael_tech_col_status": "Technical status",
+        "rafael_tech_col_steps": "Applied steps",
+        "rafael_tech_col_owner": "Owner",
         "acervo_step_applied": "Incorporated into the customer reply.",
         "btn_new_simulation": "Create simulation / Reset",
         "toast_new_simulation": "New simulation created with {n} automated tickets and queue reset.",

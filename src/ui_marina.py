@@ -495,11 +495,27 @@ def _leitura_para_registro(estado: dict) -> tuple[str | None, str | None]:
 
 # ---------------------------------------------------------------- indicadores
 
-def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, qtd_final: int) -> str | None:
-    """Três blocos clicáveis; o que tem novidade pulsa suavemente até ser aberto."""
+def _render_indicadores(
+    txt: dict,
+    total: int,
+    qtd_fila: int,
+    qtd_critica: int,
+    qtd_final: int,
+    *,
+    bloquear_filas: bool = False,
+) -> str | None:
+    """Três blocos clicáveis; o que tem novidade pulsa suavemente até ser aberto.
+
+    Quando `bloquear_filas=True` (triagem inicial pendente), trava os botões de
+    `Na fila` e `Prioridade crítica` para garantir o passo a passo, mantendo
+    `Finalizados` sempre acessível para consulta.
+    """
     visao = st.session_state.get("visao_marina")
     if visao not in VISOES:
         visao = None
+    if bloquear_filas and visao in ("fila", "critica"):
+        visao = None
+        st.session_state["visao_marina"] = None
     vistos = st.session_state.setdefault("kpi_vistos", {})
     pct = round(qtd_final / total * 100) if total else 0
 
@@ -518,7 +534,8 @@ def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, 
         st.title(txt["title_marina"])
 
     for coluna, (chave, rotulo, qtd, valor, sub, abrir, ocultar) in zip(colunas, blocos):
-        pulsa = qtd > 0 and vistos.get(chave) != qtd
+        bloqueado = bloquear_filas and chave in ("fila", "critica")
+        pulsa = not bloqueado and qtd > 0 and vistos.get(chave) != qtd
         classes = "bento-kpi" + (" pulse-alert" if pulsa else "") + (" kpi-selected" if visao == chave else "")
         ponto = '<span class="kpi-dot-new"></span>' if pulsa else ""
         with coluna:
@@ -531,6 +548,8 @@ def _render_indicadores(txt: dict, total: int, qtd_fila: int, qtd_critica: int, 
             st.button(
                 txt[ocultar] if visao == chave else txt[abrir],
                 key=f"btn_kpi_{chave}", width="stretch",
+                disabled=bloqueado,
+                help=txt["triage_lock_hint"] if bloqueado else None,
                 on_click=_selecionar_indicador, args=(chave, qtd),
             )
     return visao
@@ -873,6 +892,7 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
             disabled=(urg_escolhida is None or mod_escolhida is None),
         ):
             repositorio.registrar_urgencia(item.id, str(urg_escolhida), agente)
+            estado["urgencia_confirmada_etapa1"] = True
             _banco_horarios().registrar_classificacao(
                 item.id, str(urg_escolhida), pendentes_totais=max(1, len(fila_completa))
             )
@@ -1156,7 +1176,10 @@ def _etapa_decisao(item, estado: dict, txt: dict, agente: str) -> None:
                 envolver_card=False,
             )
 
-        if estado["urgencia"] is not None:
+        urgencia_confirmada_triagem = bool(
+            estado.get("urgencia_confirmada_etapa1") and estado["urgencia"] is not None
+        )
+        if urgencia_confirmada_triagem:
             mod_atual = _rotulo_modalidade(_modalidade_efetiva(item), txt)
             st.caption(
                 txt["decisao_confirmed_badge"].format(
@@ -1576,7 +1599,19 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
         return confirmada or item.triagem.urgencia
 
     fila_critica = [i for i in fila_completa if urgencia_efetiva(i) == "alta"]
-    visao = _render_indicadores(txt, len(itens), len(fila_completa), len(fila_critica), len(feitos))
+    revisados_triagem: set[str] = st.session_state.setdefault("auditoria_itens_revisados", set())
+    pendentes_triagem = sum(1 for i in fila_completa if i.id not in revisados_triagem)
+    visao = _render_indicadores(
+        txt,
+        len(itens),
+        len(fila_completa),
+        len(fila_critica),
+        len(feitos),
+        bloquear_filas=(pendentes_triagem > 0),
+    )
+
+    if pendentes_triagem > 0:
+        render_estado("info", txt["triage_lock_banner"].format(n=pendentes_triagem))
 
     col_reset_a, col_reset_b = st.columns([1, 1], gap="medium")
     with col_reset_a:
