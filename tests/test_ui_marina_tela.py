@@ -180,17 +180,18 @@ def test_marina_fluxo_progressivo_oars_analise_contextual_e_acervo_inline(itens_
         # Antes de decidir sobre a sugestão OARS, a Análise Contextual ainda não abriu
         assert not [b for b in at.button if b.key == f"abrir_acervo_3_{chamado_id}"]
 
-        # Incorpora sugestão OARS -> libera Análise Contextual na mesma página
+        # Incorpora sugestão OARS -> recolhe passo 1 e abre somente a Análise Contextual
         at.button(key=f"usar_{chamado_id}").click().run()
         assert not at.exception
         assert at.session_state["estado_chamados"][chamado_id]["usou_sugestao"] is True
-        assert at.button(key=f"usar_{chamado_id}").label.startswith("✓ ")
+        assert at.session_state["estado_chamados"][chamado_id]["passo_cascata"] == "ctx"
+        assert not [b for b in at.button if b.key == f"usar_{chamado_id}"]
         assert [b for b in at.button if b.key == f"abrir_acervo_3_{chamado_id}"]
 
-        # Clica na opção da Análise Contextual -> abre Acervo inline na própria página
+        # Clica na opção da Análise Contextual -> recolhe passo 2 e abre somente Solução provisória
         at.button(key=f"abrir_acervo_3_{chamado_id}").click().run()
         assert not at.exception
-        assert at.session_state["estado_chamados"][chamado_id]["acervo_inline_aberto"] is True
+        assert at.session_state["estado_chamados"][chamado_id]["passo_cascata"] == "solucao"
 
         # Incorpora solução provisória -> libera passos -> libera prazo (efeito cascata real)
         at.button(key=f"inc_sol_{chamado_id}").click().run()

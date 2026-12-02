@@ -55,13 +55,13 @@ def test_sugestao_do_acervo_segue_a_troca_de_idioma(itens_regras):
     chamado_id = itens_regras[0].id
     with _app(itens_regras) as at:
         _abrir_acervo_na_resposta(at, chamado_id)
-        assert at.session_state["estado_chamados"][chamado_id]["acervo_inline_aberto"] is True
+        assert at.session_state["estado_chamados"][chamado_id]["passo_cascata"] == "solucao"
 
         at.button(key="set_lang_en").click().run()
         assert not at.exception
         assert at.session_state["lang"] == "EN"
         assert IDIOMA_EN["title_marina"] in [titulo.value for titulo in at.title]
-        assert any(IDIOMA_EN["acervo_inline_title"] in m.value for m in at.markdown)
+        assert any(IDIOMA_EN["acervo_step_solution"] in m.value for m in at.markdown)
 
         at.button(key="set_lang_pt").click().run()
         assert not at.exception

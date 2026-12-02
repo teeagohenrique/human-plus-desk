@@ -440,11 +440,10 @@ def _modalidade_efetiva(item) -> str:
 def _estado_item(item) -> dict:
     estados: dict = st.session_state.setdefault("estado_chamados", {})
     if item.id not in estados:
-        opcoes = leituras_do_item(item, auditoria.ler(LOG), carregar_config(CONFIG))
         estados[item.id] = {
             "camada": "chamado",
             "viu_chamado": False,
-            "leitura": opcoes[0] if opcoes else None,
+            "leitura": None,
             "leitura_livre": "",
             "urgencia": None,
             "resposta": "",
