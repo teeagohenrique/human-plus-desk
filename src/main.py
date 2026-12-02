@@ -417,8 +417,12 @@ def main(argv: list[str] | None = None) -> int:
     _carregar_env()
     args = _parse_args(argv)
     if args.avaliar is not None:
-        rel = Path(args.relatorio_md) if args.relatorio_md else None
-        avaliar(Path(args.avaliar), provider=args.provider, relatorio_md=rel)
+        rel_arg = getattr(args, "relatorio_md", None)
+        rel = Path(rel_arg) if rel_arg else None
+        if rel is not None:
+            avaliar(Path(args.avaliar), provider=args.provider, relatorio_md=rel)
+        else:
+            avaliar(Path(args.avaliar), provider=args.provider)
     else:
         demonstrar(provider=args.provider)
     return 0
