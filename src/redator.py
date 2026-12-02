@@ -50,6 +50,10 @@ PERGUNTAS = {
     "reclamacao": "O que, na sua visão, seria mais importante resolver primeiro?",
     "solicitacao": "Pode me contar um pouco mais sobre o que você precisa?",
     "duvida": "Em que ponto exato você ficou com dúvida?",
+    "rede_conectividade": "A instabilidade acontece apenas na sua estação ou afeta outros colegas da rede?",
+    "email_comunicacao": "O problema ocorre no aplicativo instalado, no navegador ou em ambos?",
+    "hardware_perifericos": "O equipamento exibe algum sinal luminoso ou mensagem no visor?",
+    "dados_integracao": "Qual relatório ou integração apresentou divergência e desde quando?",
     "indefinida": "Pode me contar um pouco mais sobre o que aconteceu?",
 }
 RESUMOS = {
@@ -58,6 +62,10 @@ RESUMOS = {
     "reclamacao": "uma insatisfação com o atendimento",
     "solicitacao": "uma solicitação",
     "duvida": "uma dúvida de uso",
+    "rede_conectividade": "uma ocorrência de rede ou conectividade",
+    "email_comunicacao": "uma ocorrência de e-mail ou comunicação",
+    "hardware_perifericos": "uma ocorrência de equipamento ou periférico",
+    "dados_integracao": "uma ocorrência de dados ou integração entre sistemas",
 }
 REFLEXOES_LEITURA = {
     "pressa_prazo": "Entendo que o prazo aqui é apertado e que isso traz urgência para resolver.",
@@ -179,6 +187,10 @@ def formatar_sugestao_acervo(
         "reclamacao": "a service concern",
         "solicitacao": "a request",
         "duvida": "a usage question",
+        "rede_conectividade": "a network or connectivity issue",
+        "email_comunicacao": "an email or communication issue",
+        "hardware_perifericos": "a hardware or peripheral issue",
+        "dados_integracao": "a data or integration issue",
         "indefinida": "the reported issue",
     }
     resumo_en = resumos_en.get(triagem.intencao, "the reported issue")

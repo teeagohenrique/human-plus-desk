@@ -14,12 +14,14 @@ import streamlit as st
 
 from src import acervo, auditoria, repositorio
 from src.calibracao import carregar_config
+from src.horarios import BancoHorarios, formatar_slot_horario
 from src.llm import modelo_padrao_provider
 from src.painel import (
     MODALIDADES,
     classificar_resposta,
     detalhes_supervisao,
     leituras_do_item,
+    montar_fila,
     payload_decisao,
     rascunho_adaptado,
     sugerir_modalidade,
@@ -32,6 +34,7 @@ from src.redator import (
     formatar_sugestao_acervo,
     pendencias_abertas,
 )
+from src.simulador import gerar_chamados_simulados
 from src.tema_dxc import render_card_cascata
 from src.textos import I18N
 from src.ui_cliente import render_painel_cliente
@@ -217,11 +220,39 @@ def _ir_para_resposta_do_acervo(item) -> None:
     _ir_para_etapa(item.id, "resposta")
 
 
+def _banco_horarios() -> BancoHorarios:
+    banco = st.session_state.get("banco_horarios")
+    if not isinstance(banco, BancoHorarios):
+        banco = BancoHorarios()
+        st.session_state["banco_horarios"] = banco
+    return banco
+
+
+def _criar_simulacao_e_resetar(provider: str, txt: dict) -> int:
+    """Gera novas solicitações automáticas e reinicia toda a simulação (fila cheia)."""
+    novos = gerar_chamados_simulados(quantidade=12)
+    repositorio.resetar_simulacao(novos)
+    modelo = modelo_padrao_provider(provider)
+    # Sem histórico pessoal do cliente: a IA aprende apenas com padrões de frases.
+    nova_fila = montar_fila(novos, {}, provider=provider, model=modelo)
+    st.session_state["fila_simulada_dinamica"] = nova_fila
+    st.session_state["estado_chamados"] = {}
+    st.session_state["modalidades_auditadas"] = {}
+    st.session_state["auditoria_itens_revisados"] = set()
+    st.session_state["auditoria_modalidade_ativa"] = None
+    st.session_state["cache_rascunhos"] = {}
+    st.session_state["visao_marina"] = None
+    _banco_horarios().resetar()
+    return len(nova_fila)
+
+
 def _registrar_urgencia_ui(item_id: str, agente: str) -> None:
-    """Grava a urgência escolhida, com agente e horário, assim que ela é marcada."""
+    """Grava a urgência escolhida, com agente e horário, e posiciona na fila FIFO de horários."""
     urgencia = st.session_state.get(f"urg_ui_{item_id}")
     if urgencia:
         repositorio.registrar_urgencia(item_id, urgencia, agente)
+        pendentes = int(st.session_state.get("_pendentes_fila_atual", 1))
+        _banco_horarios().registrar_classificacao(item_id, str(urgencia), pendentes_totais=max(1, pendentes))
 
 
 def _selecionar_indicador(visao: str, quantidade: int) -> None:
@@ -231,20 +262,18 @@ def _selecionar_indicador(visao: str, quantidade: int) -> None:
 
 
 def _usar_sugestao(chave_sugestao: str, chave_resposta: str, item_id: str | None = None) -> None:
-    """Leva a sugestão para a resposta ao cliente e libera a Análise Contextual."""
-    sugestao = st.session_state.get(chave_sugestao, "")
-    atual = st.session_state.get(chave_resposta, "")
+    """Leva a sugestão OARS para a resposta ao cliente e libera a Análise Contextual."""
+    sugestao = str(st.session_state.get(chave_sugestao) or "").strip()
+    atual = str(st.session_state.get(chave_resposta) or "").strip()
     estados = st.session_state.setdefault("estado_chamados", {})
+    if sugestao and sugestao not in atual:
+        novo = f"{atual}\n\n{sugestao}".strip() if atual else sugestao
+    else:
+        novo = atual or sugestao
+    st.session_state[chave_resposta] = novo
     if item_id and item_id in estados:
         estados[item_id]["usou_sugestao"] = True
         estados[item_id]["decidiu_sugestao_oars"] = "incorporar"
-        if estados[item_id].get("acervo_topico_id"):
-            st.session_state[chave_resposta] = sugestao
-            estados[item_id]["resposta"] = sugestao
-            return
-    novo = f"{atual.rstrip()}\n\n{sugestao}".strip() if atual.strip() else sugestao
-    st.session_state[chave_resposta] = novo
-    if item_id and item_id in estados:
         estados[item_id]["resposta"] = novo
 
 
@@ -593,7 +622,7 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
             (c2, "atendimento_presencial", "modalidade_presencial_desc"),
         ):
             qtd = sum(1 for i in fila_completa if _modalidade_efetiva(i) == mod_key)
-            with col, st.container(border=True):
+            with col, st.container(border=True, height="stretch"):
                 st.markdown(f"**{_rotulo_modalidade(mod_key, txt)}**")
                 st.caption(txt[desc_key])
                 st.caption(txt["modalidade_count_label"].format(n=qtd))
@@ -630,7 +659,7 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
         st.markdown(f'<span class="hpd-eyebrow">{txt["lgpd_badge"]}</span>', unsafe_allow_html=True)
         st.markdown(f"> {item.texto_mascarado}")
 
-        col_urg, col_mod = st.columns(2, gap="medium")
+        col_urg, col_mod = st.columns([0.9, 1.4], gap="medium")
         with col_urg:
             urg_escolhida = st.pills(
                 txt["urg_lbl"].format(sug=niveis[t.urgencia]),
@@ -638,6 +667,7 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
                 default=estado["urgencia"],
                 format_func=lambda k: rotulo_urgencia(k, txt),
                 key=f"urg_ui_{item.id}",
+                wrap=True,
             )
             estado["urgencia"] = urg_escolhida
         with col_mod:
@@ -647,6 +677,7 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
                 default=auditadas.get(item.id, sug_mod),
                 format_func=lambda k: _rotulo_modalidade(k, txt),
                 key=f"mod_ui_{item.id}",
+                wrap=True,
             )
 
         if urg_escolhida is None:
@@ -660,6 +691,9 @@ def _render_auditoria_modalidades(fila_completa: list, txt: dict, agente: str) -
             disabled=(urg_escolhida is None),
         ):
             repositorio.registrar_urgencia(item.id, str(urg_escolhida), agente)
+            _banco_horarios().registrar_classificacao(
+                item.id, str(urg_escolhida), pendentes_totais=max(1, len(fila_completa))
+            )
             auditadas[item.id] = str(mod_escolhida or sug_mod)
             revisados.add(item.id)
             estado["viu_chamado"] = True
@@ -677,7 +711,7 @@ def _etapa_analise(item, txt: dict, agente: str = "Marina") -> None:
         st.markdown(f'<span class="hpd-eyebrow">{txt["lgpd_badge"]}</span>', unsafe_allow_html=True)
         st.markdown(f"> {item.texto_mascarado}")
 
-        col_urg, col_mod = st.columns(2, gap="medium")
+        col_urg, col_mod = st.columns([0.9, 1.4], gap="medium")
         with col_urg:
             estado["urgencia"] = st.pills(
                 txt["urg_lbl"].format(sug=niveis[t.urgencia]),
@@ -687,6 +721,7 @@ def _etapa_analise(item, txt: dict, agente: str = "Marina") -> None:
                 key=f"urg_ui_{item.id}",
                 on_change=_registrar_urgencia_ui,
                 args=(item.id, agente),
+                wrap=True,
             )
             if estado["urgencia"] is None:
                 render_estado("info", txt["urg_hint"])
@@ -697,6 +732,7 @@ def _etapa_analise(item, txt: dict, agente: str = "Marina") -> None:
                 default=auditadas.get(item.id, sug_mod),
                 format_func=lambda k: _rotulo_modalidade(k, txt),
                 key=f"mod_ui_{item.id}",
+                wrap=True,
             )
             if mod_escolhida:
                 auditadas[item.id] = str(mod_escolhida)
@@ -1001,77 +1037,78 @@ def _render_acervo_inline(item, estado: dict, txt: dict, chave_resposta: str) ->
             elif status_etapas.get("solucao") == "dispensar":
                 st.caption(txt["acervo_step_dismissed"])
 
-        # Etapa B: Passos orientativos
-        passos = list(acervo.texto_topico(topico, "passos", lang))
-        with st.container(border=True):
-            st.markdown(f"**{txt['acervo_step_steps']}**")
-            marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
-            for idx, passo in enumerate(passos):
-                marcado = st.checkbox(
-                    passo,
-                    value=bool(marcacoes.get(idx, False)),
-                    key=f"inline_passo_{item.id}_{idx}",
+        # Etapa B: Passos orientativos (só abre em cascata após decidir sobre a Solução provisória)
+        if status_etapas.get("solucao") in ("incorporar", "dispensar"):
+            passos = list(acervo.texto_topico(topico, "passos", lang))
+            with st.container(border=True):
+                st.markdown(f"**{txt['acervo_step_steps']}**")
+                marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
+                for idx, passo in enumerate(passos):
+                    marcado = st.checkbox(
+                        passo,
+                        value=bool(marcacoes.get(idx, False)),
+                        key=f"inline_passo_{item.id}_{idx}",
+                    )
+                    marcacoes[idx] = marcado
+                selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
+                bloco_passos = "\n".join(f"- {p}" for p in (selecionados or passos))
+                c_inc, c_disp = st.columns(2, gap="small")
+                c_inc.button(
+                    txt["btn_incorporate_step"],
+                    key=f"inc_passos_{item.id}",
+                    width="stretch",
+                    on_click=_incorporar_trecho_na_resposta,
+                    args=(chave_resposta, bloco_passos, item.id, "passos"),
                 )
-                marcacoes[idx] = marcado
-            selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
-            bloco_passos = "\n".join(f"- {p}" for p in (selecionados or passos))
-            c_inc, c_disp = st.columns(2, gap="small")
-            c_inc.button(
-                txt["btn_incorporate_step"],
-                key=f"inc_passos_{item.id}",
-                width="stretch",
-                on_click=_incorporar_trecho_na_resposta,
-                args=(chave_resposta, bloco_passos, item.id, "passos"),
-            )
-            c_disp.button(
-                txt["btn_dismiss_step"],
-                key=f"disp_passos_{item.id}",
-                width="stretch",
-                on_click=_dispensar_etapa_acervo,
-                args=(item.id, "passos"),
-            )
-            if status_etapas.get("passos") == "incorporar":
-                st.caption(f"✓ {txt['acervo_step_applied']}")
-            elif status_etapas.get("passos") == "dispensar":
-                st.caption(txt["acervo_step_dismissed"])
+                c_disp.button(
+                    txt["btn_dismiss_step"],
+                    key=f"disp_passos_{item.id}",
+                    width="stretch",
+                    on_click=_dispensar_etapa_acervo,
+                    args=(item.id, "passos"),
+                )
+                if status_etapas.get("passos") == "incorporar":
+                    st.caption(f"✓ {txt['acervo_step_applied']}")
+                elif status_etapas.get("passos") == "dispensar":
+                    st.caption(txt["acervo_step_dismissed"])
 
-        # Etapa C: Previsão de horário
-        cenarios = list(acervo.texto_topico(topico, "cenarios", lang))
-        with st.container(border=True):
-            st.markdown(f"**{txt['acervo_step_schedule']}**")
-            opcoes_idx = list(range(len(topico.tabela_tempo)))
-            escolhido_idx = st.pills(
-                txt["acervo_sim_choose"],
-                options=opcoes_idx,
-                default=int(estado.get("cenario_tempo_idx", 0)),
-                format_func=lambda idx: (
-                    f"{cenarios[idx]} ({topico.tabela_tempo[idx].min}–{topico.tabela_tempo[idx].max} min)"
-                ),
-                key=f"inline_cenario_{item.id}",
-            )
-            cenario_efetivo = int(escolhido_idx) if escolhido_idx is not None else 0
-            estado["cenario_tempo_idx"] = cenario_efetivo
-            janela = _janela_simulada(topico, lang, cenario_efetivo)
-            st.caption(janela)
-            c_inc, c_disp = st.columns(2, gap="small")
-            c_inc.button(
-                txt["btn_incorporate_step"],
-                key=f"inc_prazo_{item.id}",
-                width="stretch",
-                on_click=_incorporar_prazo_na_resposta,
-                args=(chave_resposta, janela, item.id),
-            )
-            c_disp.button(
-                txt["btn_dismiss_step"],
-                key=f"disp_prazo_{item.id}",
-                width="stretch",
-                on_click=_dispensar_etapa_acervo,
-                args=(item.id, "prazo"),
-            )
-            if status_etapas.get("prazo") == "incorporar":
-                st.caption(f"✓ {txt['acervo_step_applied']}")
-            elif status_etapas.get("prazo") == "dispensar":
-                st.caption(txt["acervo_step_dismissed"])
+        # Etapa C: Previsão de horário (só abre em cascata após decidir sobre os Passos)
+        if status_etapas.get("passos") in ("incorporar", "dispensar"):
+            with st.container(border=True):
+                st.markdown(f"**{txt['acervo_step_schedule']}**")
+                pendentes_totais = max(1, int(st.session_state.get("_pendentes_fila_atual", 1)))
+                urg_atual = str(estado.get("urgencia") or item.triagem.urgencia)
+                slot = _banco_horarios().obter_slot(
+                    item.id, urg_atual, pendentes_totais=pendentes_totais
+                )
+                janela = formatar_slot_horario(slot, lang=lang)
+                st.caption(
+                    txt["schedule_fifo_caption"].format(
+                        urg=txt["niveis"].get(urg_atual, urg_atual),
+                        pos=slot.posicao_na_cor,
+                        pend=slot.pendentes_totais,
+                        slot=janela,
+                    )
+                )
+                c_inc, c_disp = st.columns(2, gap="small")
+                c_inc.button(
+                    txt["btn_incorporate_step"],
+                    key=f"inc_prazo_{item.id}",
+                    width="stretch",
+                    on_click=_incorporar_prazo_na_resposta,
+                    args=(chave_resposta, janela, item.id),
+                )
+                c_disp.button(
+                    txt["btn_dismiss_step"],
+                    key=f"disp_prazo_{item.id}",
+                    width="stretch",
+                    on_click=_dispensar_etapa_acervo,
+                    args=(item.id, "prazo"),
+                )
+                if status_etapas.get("prazo") == "incorporar":
+                    st.caption(f"✓ {txt['acervo_step_applied']}")
+                elif status_etapas.get("prazo") == "dispensar":
+                    st.caption(txt["acervo_step_dismissed"])
 
 
 def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -> None:
@@ -1139,7 +1176,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
     else:
         with st.container(border=True, key=f"analise_contextual_{item.id}"):
             st.markdown(f"#### {txt['ctx_analysis_title']}")
-            st.caption(txt["box_supervision_hint"])
+            st.caption(txt["ethics_no_client_history"])
             topico_ac, _ = topico_do_item(item)
             niveis = txt["niveis"]
             opcoes_ctx: list[dict[str, str]] = []
@@ -1158,7 +1195,7 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 })
             cols_ctx = st.columns(len(opcoes_ctx), gap="medium")
             for idx, (col, opt) in enumerate(zip(cols_ctx, opcoes_ctx)):
-                with col, st.container(border=True):
+                with col, st.container(border=True, height="stretch"):
                     st.markdown(f"**{opt['titulo']}**")
                     st.caption(f"{opt['badge']} · {opt['detalhe']}")
                     if topico_ac is not None and st.button(
@@ -1213,6 +1250,8 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                     "aviso",
                     txt.get("audit_sync_pending", "Decisão salva; a auditoria será sincronizada depois."),
                 )
+            pendentes_restantes = max(1, int(st.session_state.get("_pendentes_fila_atual", 1)) - 1)
+            _banco_horarios().marcar_atendido(item.id, pendentes_restantes=pendentes_restantes)
             st.session_state["estado_chamados"].pop(item.id, None)
             st.toast(txt["toast_registered"].format(id=item.id))
             st.rerun()
@@ -1221,10 +1260,27 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
 # ---------------------------------------------------------------- tela
 
 def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
-    itens = fila_base(provider, modelo_padrao_provider(provider), txt=txt)
     estado_db = repositorio.estado(repositorio.DATASET_FILA)
+    fila_dinamica = st.session_state.get("fila_simulada_dinamica")
+    if isinstance(fila_dinamica, list) and fila_dinamica:
+        itens = list(fila_dinamica)
+    elif estado_db and any(cid.startswith("S") for cid in estado_db):
+        # Nova sessão aberta após um "Criar simulação / Reset": sincroniza com os tickets do banco.
+        chamados_db = [
+            {"id": cid, "texto": str(tk["texto_mascarado"])}
+            for cid, tk in sorted(estado_db.items())
+        ]
+        try:
+            itens = montar_fila(chamados_db, {}, provider=provider, model=modelo_padrao_provider(provider))
+            st.session_state["fila_simulada_dinamica"] = itens
+        except ValueError:
+            _criar_simulacao_e_resetar(provider, txt)
+            itens = list(st.session_state["fila_simulada_dinamica"])
+    else:
+        itens = fila_base(provider, modelo_padrao_provider(provider), txt=txt)
     feitos = repositorio.ids_concluidos(repositorio.DATASET_FILA)
     fila_completa = [i for i in itens if i.id not in feitos]
+    st.session_state["_pendentes_fila_atual"] = len(fila_completa)
 
     def urgencia_efetiva(item) -> str:
         """Urgência confirmada pela analista prevalece sobre a sugestão da IA."""
@@ -1233,6 +1289,20 @@ def tela_marina(provider: str, txt: dict, agente: str = "Marina") -> None:
 
     fila_critica = [i for i in fila_completa if urgencia_efetiva(i) == "alta"]
     visao = _render_indicadores(txt, len(itens), len(fila_completa), len(fila_critica), len(feitos))
+
+    col_reset_a, col_reset_b = st.columns([1, 1], gap="medium")
+    with col_reset_a:
+        st.caption(txt["ethics_no_client_history"])
+    with col_reset_b:
+        if st.button(
+            txt["btn_new_simulation"],
+            key="btn_criar_simulacao",
+            icon=":material/refresh:",
+            width="stretch",
+        ):
+            qtd = _criar_simulacao_e_resetar(provider, txt)
+            st.toast(txt["toast_new_simulation"].format(n=qtd))
+            st.rerun()
 
     if visao is None:
         if not _render_auditoria_modalidades(fila_completa, txt, agente):

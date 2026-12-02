@@ -458,6 +458,16 @@ I18N: dict[str, dict[str, Any]] = {
         "acervo_step_schedule": "3. Previsão de horário",
         "acervo_step_dismissed": "Etapa dispensada para este chamado.",
         "acervo_step_applied": "Incorporado à resposta ao cliente.",
+        "btn_new_simulation": "Criar simulação / Reset",
+        "toast_new_simulation": "Nova simulação criada com {n} chamados automáticos e fila reiniciada.",
+        "ethics_no_client_history": (
+            "Privacidade e ética: Marina não vê identidade nem histórico pessoal do cliente; "
+            "a IA aprende apenas com padrões anônimos de frases e classificações (Alta/Média/Baixa)."
+        ),
+        "schedule_fifo_caption": (
+            "Fila dinâmica por urgência ({urg}): {pos}º da cor · dividido entre {pend} pendentes · "
+            "slot exato: {slot}"
+        ),
     },
     "EN": {
         # Navigation and identity
@@ -910,5 +920,15 @@ I18N: dict[str, dict[str, Any]] = {
         "acervo_step_schedule": "3. Estimated timeframe",
         "acervo_step_dismissed": "Step dismissed for this ticket.",
         "acervo_step_applied": "Incorporated into the customer reply.",
+        "btn_new_simulation": "Create simulation / Reset",
+        "toast_new_simulation": "New simulation created with {n} automated tickets and queue reset.",
+        "ethics_no_client_history": (
+            "Privacy & ethics: Marina never sees client identity or personal history; "
+            "AI learns only from anonymous phrase patterns and urgency classifications (High/Medium/Low)."
+        ),
+        "schedule_fifo_caption": (
+            "Dynamic urgency queue ({urg}): #{pos} in color · split across {pend} pending · "
+            "exact slot: {slot}"
+        ),
     },
 }

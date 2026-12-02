@@ -302,15 +302,12 @@ def main() -> None:
                 )
             )
 
-        st.divider()
-        st.caption(f"Usuario: {usuario_atual.nome_exibicao} - papel {usuario_atual.papel}")
+        st.caption(f"Usuário: {usuario_atual.nome_exibicao} · {usuario_atual.papel}")
         if st.button(
             txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
         ):
             st.session_state.pop("usuario_logado", None)
             st.rerun()
-
-        st.divider()
         st.caption(txt["footer"])
 
     # Barreira antes do try: st.stop() lança StopExecution e não pode ser
