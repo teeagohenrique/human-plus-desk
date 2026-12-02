@@ -1,7 +1,7 @@
 """Testes unitários direcionados aos fluxos e helpers de src/ui_marina.py.
 
 Cobre as evoluções recentes da tela da analista sem depender do servidor Streamlit:
-- cascata em etapas (oars -> ctx -> solucao -> passos -> horario -> concluido);
+- cascata em etapas (oars -> ctx -> solucao -> horario -> concluido);
 - montagem coesa de complementos (PT/EN), remoção de 'Resumindo:' e frase de
   horário adaptada à modalidade (suporte orientado vs. presencial);
 - criação de simulação / reset completo de estado e BancoHorarios;
@@ -47,20 +47,14 @@ def test_fluxo_completo_cascata_etapa_3_um_passo_por_vez(monkeypatch):
     ui_marina._definir_passo_cascata("S01", "solucao")
     assert estado["passo_cascata"] == "solucao"
 
-    # 3. solucao -> passos (substitui PEND_PROVISORIA no lugar exato)
+    # 3. solucao -> horario (substitui PEND_PROVISORIA; passos vivem no painel do Lucas)
     comp_sol = ui_marina._montar_complemento_solucao("usar o portal alternativo")
-    ui_marina._incorporar_trecho_na_resposta("resp_ui_S01", comp_sol, "S01", "solucao", "passos")
-    assert estado["passo_cascata"] == "passos"
+    ui_marina._incorporar_trecho_na_resposta("resp_ui_S01", comp_sol, "S01", "solucao", "horario")
+    assert estado["passo_cascata"] == "horario"
     assert PEND_PROVISORIA not in ss["resp_ui_S01"]
     assert "Como medida provisória" in ss["resp_ui_S01"]
 
-    # 4. passos -> horario
-    comp_passos = ui_marina._montar_complemento_passos(["Reiniciar roteador", "Testar portal"])
-    ui_marina._incorporar_trecho_na_resposta("resp_ui_S01", comp_passos, "S01", "passos", "horario")
-    assert estado["passo_cascata"] == "horario"
-    assert "- Reiniciar roteador" in ss["resp_ui_S01"]
-
-    # 5. horario (presencial) -> concluido (substitui PEND_PRAZO sem colchetes)
+    # 4. horario (presencial) -> concluido (substitui PEND_PRAZO sem colchetes)
     ui_marina._incorporar_prazo_na_resposta(
         "resp_ui_S01", "14:00 até 14:30", "S01", modalidade="atendimento_presencial", lang="PT"
     )
@@ -79,9 +73,9 @@ def test_dispensar_etapas_da_cascata_avanca_e_preserva_estado(monkeypatch):
     assert estado["decidiu_sugestao_oars"] == "dispensar"
     assert estado["passo_cascata"] == "ctx"
 
-    ui_marina._dispensar_etapa_acervo("S02", "solucao", "passos")
+    ui_marina._dispensar_etapa_acervo("S02", "solucao", "horario")
     assert estado["etapas_acervo_status"]["solucao"] == "dispensar"
-    assert estado["passo_cascata"] == "passos"
+    assert estado["passo_cascata"] == "horario"
 
     ui_marina._dispensar_etapa_acervo("S02", "prazo", "concluido")
     assert estado["passo_cascata"] == "concluido"
@@ -91,10 +85,6 @@ def test_complementos_em_ingles_e_prevencao_de_duplicacao():
     sol_en = ui_marina._montar_complemento_solucao("use the web portal", lang="EN")
     assert sol_en.startswith("As a temporary workaround")
     assert ui_marina._montar_complemento_solucao("   ", lang="EN") == ""
-
-    passos_en = ui_marina._montar_complemento_passos(["Clear cache"], lang="EN")
-    assert "please follow these steps:" in passos_en
-    assert ui_marina._montar_complemento_passos([], lang="EN") == ""
 
     h_rem = ui_marina._montar_complemento_horario("10:00 to 10:30", "suporte_orientado", lang="EN")
     h_pres = ui_marina._montar_complemento_horario("10:00 to 10:30", "atendimento_presencial", lang="EN")

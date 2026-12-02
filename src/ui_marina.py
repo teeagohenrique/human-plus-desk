@@ -275,7 +275,7 @@ _RE_FRASE_PRAZO_PT = re.compile(
 _RE_FRASE_PRAZO_EN = re.compile(
     r"(?P<esp>[ \t]*)[^\n.!?]*" + re.escape(PEND_PRAZO_EN) + r"[^\n.!?]*\.?",
 )
-_PASSOS_CASCATA_ORDEM = ("oars", "ctx", "solucao", "passos", "horario", "concluido")
+_PASSOS_CASCATA_ORDEM = ("oars", "ctx", "solucao", "horario", "concluido")
 
 
 def _limpar_sugestao_para_resposta(texto: str, *, modalidade: str = "suporte_orientado") -> str:
@@ -320,18 +320,6 @@ def _montar_complemento_solucao(solucao: str, lang: str = "PT") -> str:
     if lang.upper() == "EN":
         return f"As a temporary workaround while we work on the permanent fix: {corpo}."
     return f"Como medida provisória enquanto atuamos na solução definitiva: {corpo}."
-
-
-def _montar_complemento_passos(passos: list[str], lang: str = "PT") -> str:
-    itens = [p.strip() for p in passos if p and p.strip()]
-    if not itens:
-        return ""
-    cabecalho = (
-        "To help move forward smoothly, please follow these steps:"
-        if lang.upper() == "EN"
-        else "Para facilitar os próximos passos, orientamos:"
-    )
-    return cabecalho + "\n" + "\n".join(f"- {p}" for p in itens)
 
 
 def _montar_complemento_horario(janela: str, modalidade: str, lang: str = "PT") -> str:
@@ -1259,45 +1247,6 @@ def _render_passo_solucao(item, estado: dict, txt: dict, chave_resposta: str) ->
         )
 
 
-def _render_passo_passos(item, estado: dict, txt: dict, chave_resposta: str) -> None:
-    topico, _ = topico_do_item(item)
-    if topico is None:
-        _definir_passo_cascata(item.id, "horario")
-        st.rerun()
-        return
-    lang = str(txt.get("lang_code", "PT"))
-    passos = list(acervo.texto_topico(topico, "passos", lang))
-    with st.container(border=True, key=f"acervo_passos_{item.id}"):
-        st.markdown(f"#### {txt['acervo_step_steps']}")
-        st.caption(f"**{acervo.texto_topico(topico, 'titulo', lang)}**")
-        marcacoes = estado.setdefault("passos_marcados", {}).setdefault(topico.id, {})
-        for idx, passo in enumerate(passos):
-            marcado = st.checkbox(
-                passo,
-                value=bool(marcacoes.get(idx, False)),
-                key=f"inline_passo_{item.id}_{idx}",
-            )
-            marcacoes[idx] = marcado
-        selecionados = [p for i, p in enumerate(passos) if marcacoes.get(i)]
-        complemento = _montar_complemento_passos(selecionados or passos, lang=lang)
-        c_inc, c_disp = st.columns(2, gap="small")
-        c_inc.button(
-            txt["btn_incorporate_step"],
-            key=f"inc_passos_{item.id}",
-            type="primary",
-            width="stretch",
-            on_click=_incorporar_trecho_na_resposta,
-            args=(chave_resposta, complemento, item.id, "passos", "horario"),
-        )
-        c_disp.button(
-            txt["btn_dismiss_step"],
-            key=f"disp_passos_{item.id}",
-            width="stretch",
-            on_click=_dispensar_etapa_acervo,
-            args=(item.id, "passos", "horario"),
-        )
-
-
 def _render_passo_horario(item, estado: dict, txt: dict, chave_resposta: str) -> None:
     lang = str(txt.get("lang_code", "PT"))
     modalidade = _modalidade_efetiva(item)
@@ -1487,8 +1436,6 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
             )
     elif passo_atual == "solucao":
         _render_passo_solucao(item, estado, txt, chave_resposta)
-    elif passo_atual == "passos":
-        _render_passo_passos(item, estado, txt, chave_resposta)
     elif passo_atual == "horario":
         _render_passo_horario(item, estado, txt, chave_resposta)
     else:

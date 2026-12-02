@@ -167,11 +167,6 @@ def test_cascata_limpa_resumo_e_monta_complementos_coesos_por_modalidade():
     assert redator.PEND_PROVISORIA not in com_sol
     assert "Como medida provisória" in com_sol
 
-    passos = ui_marina._montar_complemento_passos(["Limpar cache", "Acessar portal web"])
-    com_passos = ui_marina._aplicar_complemento_na_resposta(com_sol, passos, tipo="passos")
-    assert "Para facilitar os próximos passos, orientamos:" in com_passos
-    assert "- Limpar cache" in com_passos
-
     frase_remoto = ui_marina._montar_complemento_horario(
         "10:15 até 10:45", "suporte_orientado", lang="PT"
     )
@@ -184,7 +179,7 @@ def test_cascata_limpa_resumo_e_monta_complementos_coesos_por_modalidade():
     assert "previsão de chegada do técnico até você" in frase_presencial
     assert "10:15 até 10:45" in frase_presencial
 
-    final = ui_marina._aplicar_complemento_na_resposta(com_passos, frase_presencial, tipo="prazo")
+    final = ui_marina._aplicar_complemento_na_resposta(com_sol, frase_presencial, tipo="prazo")
     assert redator.PEND_PRAZO not in final
     assert "[" not in final and "]" not in final
     assert frase_presencial in final

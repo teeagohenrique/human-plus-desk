@@ -328,7 +328,7 @@ def main() -> None:
         if st.button(
             txt["logout"], key="logout_btn", icon=":material/logout:", width="stretch"
         ):
-            st.session_state.pop("usuario_logado", None)
+            st.session_state.clear()
             st.rerun()
         st.caption(txt["footer"])
 
