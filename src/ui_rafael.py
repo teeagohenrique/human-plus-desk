@@ -597,10 +597,10 @@ def resumo_operacao_tecnica(ordens: list[dict]) -> dict:
     """Agrega indicadores da fila técnica do Lucas para acompanhamento gerencial."""
     ordenadas = ordenar_ordens_tecnicas(ordens)
     total = len(ordenadas)
-    concluidas = sum(1 for o in ordenadas if o.get("status") == "concluido")
+    concluidas = sum(1 for o in ordenadas if o.get("status") == "concluida")
     pendentes = total - concluidas
     criticas_pendentes = sum(
-        1 for o in ordenadas if o.get("status") != "concluido" and o.get("urgencia") == "alta"
+        1 for o in ordenadas if o.get("status") != "concluida" and o.get("urgencia") == "alta"
     )
     orientadas = sum(1 for o in ordenadas if o.get("modalidade") == "suporte_orientado")
     presenciais = sum(1 for o in ordenadas if o.get("modalidade") == "atendimento_presencial")
@@ -619,7 +619,7 @@ def resumo_operacao_tecnica(ordens: list[dict]) -> dict:
 
 def _expander_operacao_tecnica(txt: dict) -> None:
     """Acompanhamento gerencial das ordens encaminhadas à Equipe Técnica (Lucas)."""
-    ordens: list[dict] = st.session_state.get("fila_equipe_tecnica") or []
+    ordens: list[dict] = repositorio.listar_ordens_tecnicas()
     resumo = resumo_operacao_tecnica(ordens)
     titulo = (
         f"{txt['rafael_tech_title']} ({resumo['pendentes']})"
@@ -651,7 +651,7 @@ def _expander_operacao_tecnica(txt: dict) -> None:
                 if mod == "atendimento_presencial"
                 else txt["tech_tab_orientado"]
             )
-            concluida = ordem.get("status") == "concluido"
+            concluida = ordem.get("status") == "concluida"
             passos_sel = ordem.get("passos_selecionados") or []
             linhas.append({
                 txt["rafael_tech_col_ticket"]: str(ordem.get("chamado_id") or "—"),
@@ -662,7 +662,7 @@ def _expander_operacao_tecnica(txt: dict) -> None:
                     txt["tech_status_done"] if concluida else txt["tech_status_pending"]
                 ),
                 txt["rafael_tech_col_steps"]: len(passos_sel),
-                txt["rafael_tech_col_owner"]: str(ordem.get("concluido_por") or "Lucas"),
+                txt["rafael_tech_col_owner"]: str(ordem.get("concluida_por") or "Lucas"),
             })
         st.table(linhas, hide_index=True, width="stretch", alt=txt["rafael_tech_title"])
 

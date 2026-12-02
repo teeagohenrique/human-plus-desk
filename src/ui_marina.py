@@ -55,7 +55,6 @@ from src.ui_comum import (
     traduzir_leitura,
     traduzir_palpite,
 )
-from src.ui_tecnico import enfileirar_ordem_tecnica
 
 LEITURA_PROPRIA = "__propria__"
 VISOES = ("fila", "critica", "finalizados")
@@ -243,7 +242,6 @@ def _criar_simulacao_e_resetar(provider: str, txt: dict) -> int:
     st.session_state["auditoria_itens_revisados"] = set()
     st.session_state["auditoria_modalidade_ativa"] = None
     st.session_state["chamados_vistos"] = set()
-    st.session_state["fila_equipe_tecnica"] = []
     st.session_state["cache_rascunhos"] = {}
     st.session_state["visao_marina"] = None
     _banco_horarios().resetar()
@@ -1485,23 +1483,20 @@ def _etapa_resposta(item, estado: dict, txt: dict, agente: str, provider: str) -
                 if topico_ac is not None
                 else []
             )
-            ordem_tecnica = {
-                "chamado_id": item.id,
-                "texto_mascarado": item.texto_mascarado,
-                "urgencia": str(estado["urgencia"]),
-                "modalidade": modalidade,
-                "janela_prevista": str(estado.get(f"prazo_sim_{item.id}") or "—"),
-                "leitura": leitura_registro or "",
-                "nota_interna": str(estado.get("nota_interna") or "").strip(),
-                "topico_id": topico_ac.id if topico_ac is not None else None,
-                "passos_sugeridos": passos_acervo,
-                "passos_selecionados": [],
-                "orientacao_tecnica": "",
-                "status": "pendente",
-            }
-            st.session_state["fila_equipe_tecnica"] = enfileirar_ordem_tecnica(
-                list(st.session_state.get("fila_equipe_tecnica") or []),
-                ordem_tecnica,
+            repositorio.registrar_ordem_tecnica(
+                item.id,
+                modalidade=modalidade,
+                urgencia=str(estado["urgencia"]),
+                agente=agente,
+                janela_prevista=(
+                    str(estado.get(f"prazo_sim_{item.id}"))
+                    if estado.get(f"prazo_sim_{item.id}")
+                    else None
+                ),
+                leitura=leitura_registro or None,
+                nota_interna=str(estado.get("nota_interna") or "").strip() or None,
+                topico_id=topico_ac.id if topico_ac is not None else None,
+                passos_sugeridos=passos_acervo,
             )
             if not repositorio.exportar_auditoria_pendente(LOG):
                 render_estado(

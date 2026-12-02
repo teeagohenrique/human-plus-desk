@@ -372,6 +372,8 @@ _CAMPOS_LIVRES = {
     "rascunho_ia",
     "trecho",
     "hipotese",
+    "nota_interna",
+    "orientacao_tecnica",
 }
 
 
