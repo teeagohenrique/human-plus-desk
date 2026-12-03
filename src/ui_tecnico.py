@@ -78,6 +78,25 @@ def montar_orientacao_tecnica(
     return cab + "\n" + "\n".join(f"- {p}" for p in itens)
 
 
+def _mascarar_texto_tecnico_fail_closed(texto: str) -> tuple[str, bool]:
+    """Mascara 100% do corpo (fail-closed LGPD) preservando a assinatura institucional."""
+    encontrado = repositorio._RE_ASSINATURA_INSTITUCIONAL.search(texto)
+    if not encontrado:
+        mascarado = mascarar(texto)
+        return (
+            mascarado.texto if mascarado.ner_disponivel else PLACEHOLDER_OMITIDO,
+            mascarado.ner_disponivel,
+        )
+    corpo = texto[: encontrado.start()].rstrip()
+    assinatura = encontrado.group(1)
+    if not corpo:
+        return assinatura.lstrip(), True
+    mascarado = mascarar(corpo)
+    if not mascarado.ner_disponivel:
+        return PLACEHOLDER_OMITIDO, False
+    return f"{mascarado.texto.rstrip()}{assinatura}", True
+
+
 def enviar_audio_simulado_ao_cliente(
     chave_prefixo: str,
     chamado_id: str,
@@ -89,13 +108,12 @@ def enviar_audio_simulado_ao_cliente(
     limpo = (texto or "").strip()
     if not limpo:
         raise ValueError("Informe uma orientação antes de enviar o áudio.")
-    mascarado = mascarar(limpo)
-    texto_seguro = mascarado.texto if mascarado.ner_disponivel else PLACEHOLDER_OMITIDO
+    texto_seguro, ner_disponivel = _mascarar_texto_tecnico_fail_closed(limpo)
     tts = adaptador if adaptador is not None else AdaptadorTTSSimulado()
     audio_wav = tts.sintetizar(texto_seguro, formato="wav")
     registrar_turno_tecnico(chave_prefixo, chamado_id, texto_seguro, audio_wav=audio_wav)
     st.session_state[chave_nao_lidas_chamado(chamado_id)] = 0
-    return audio_wav, mascarado.ner_disponivel
+    return audio_wav, ner_disponivel
 
 
 def processar_transcricao_aprovada(
@@ -110,10 +128,9 @@ def processar_transcricao_aprovada(
     limpo = (texto_revisado or "").strip()
     if not limpo:
         raise ValueError("Informe o texto revisado antes de enviar.")
-    mascarado = mascarar(limpo)
-    texto_seguro = mascarado.texto if mascarado.ner_disponivel else PLACEHOLDER_OMITIDO
+    texto_seguro, ner_disponivel = _mascarar_texto_tecnico_fail_closed(limpo)
     registrar_turno_tecnico(chave_prefixo, chamado_id, texto_seguro)
-    return texto_seguro, mascarado.ner_disponivel
+    return texto_seguro, ner_disponivel
 
 
 def _render_bloco_audio_suporte(
@@ -327,9 +344,12 @@ def _render_cartao_ordem(
                     width="stretch",
                     disabled=not str(texto_tec).strip(),
                 ):
-                    registrar_turno_tecnico("lucas", cid, str(texto_tec))
+                    texto_seguro, ner_ok = _mascarar_texto_tecnico_fail_closed(str(texto_tec).strip())
+                    registrar_turno_tecnico("lucas", cid, texto_seguro)
                     st.session_state["ordem_ativa_cliente_lucas"] = cid
                     st.session_state[chave_nao_lidas_chamado(cid)] = 0
+                    if not ner_ok:
+                        render_estado("aviso", txt["tech_audio_ner_indisponivel"])
                     render_estado("sucesso", txt["tech_send_client_done"].format(id=cid))
             with col_audio:
                 if st.button(

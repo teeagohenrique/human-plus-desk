@@ -665,7 +665,7 @@ def _expander_operacao_tecnica(txt: dict) -> None:
                     txt["tech_status_done"] if concluida else txt["tech_status_pending"]
                 ),
                 txt["rafael_tech_col_steps"]: len(passos_sel),
-                txt["rafael_tech_col_owner"]: str(ordem.get("concluida_por") or "Lucas"),
+                txt["rafael_tech_col_owner"]: str(ordem.get("concluida_por") or "Lucas").strip().title(),
             })
         st.table(linhas, hide_index=True, width="stretch", alt=txt["rafael_tech_title"])
 
