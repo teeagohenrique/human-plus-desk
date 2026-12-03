@@ -143,8 +143,10 @@ def registrar_turno_tecnico(
     chave_prefixo: str,
     chamado_id: str,
     texto: str,
+    *,
+    audio_wav: bytes | None = None,
 ) -> dict | None:
-    """Adiciona uma orientação técnica do Lucas à conversa simulada do chamado."""
+    """Adiciona uma orientação técnica do Lucas (texto e/ou áudio WAV) à conversa do chamado."""
     limpo = (texto or "").strip()
     if not limpo:
         return None
@@ -152,14 +154,21 @@ def registrar_turno_tecnico(
     turnos: list[dict] = st.session_state.setdefault(chave, [])
     if not turnos:
         carregar_turnos_iniciais(chamado_id, turnos)
-    if turnos and turnos[-1].get("quem") == "lucas" and turnos[-1].get("texto") == limpo:
+    if (
+        turnos
+        and turnos[-1].get("quem") == "lucas"
+        and turnos[-1].get("texto") == limpo
+        and turnos[-1].get("audio_wav") == audio_wav
+    ):
         return turnos[-1]
-    novo = {
+    novo: dict = {
         "quem": "lucas",
         "texto": limpo,
         "quando": _agora_iso(),
         "resolucao_confirmada": False,
     }
+    if audio_wav:
+        novo["audio_wav"] = audio_wav
     turnos.append(novo)
     return novo
 
@@ -270,6 +279,9 @@ def render_painel_cliente(
                 else:
                     lbl = txt["client_panel_turno_cliente"]
                 st.markdown(f"**{lbl}:** {turno.get('texto', '')}")
+                if turno.get("audio_wav"):
+                    st.caption(txt["client_panel_audio_caption"])
+                    st.audio(turno["audio_wav"], format="audio/wav")
                 if turno.get("resolucao_confirmada"):
                     st.caption(f"✓ {txt['client_panel_resolucao_confirmada']}")
             st.divider()
