@@ -21,9 +21,10 @@ import re
 import sqlite3
 import time
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from src import seguranca
 from src.mascara import PLACEHOLDER_OMITIDO, mascarar, mascarar_campos_livres, mascarar_texto_livre
 from src.triagem import triar
 
@@ -675,3 +676,35 @@ def eventos(caminho: Path = DB_PATH, chamado_id: str | None = None) -> list[dict
             {**dict(r), "detalhes": json.loads(r["detalhes"] or "{}")}
             for r in conn.execute(sql, params)
         ]
+
+
+def expurgar_eventos_antigos(
+    dias_retencao: int | None = None,
+    *,
+    agora: datetime | None = None,
+    caminho: Path = DB_PATH,
+) -> int:
+    """Remove eventos já exportados mais antigos que a janela de retenção LGPD.
+
+    Preserva sempre eventos pendentes no outbox (`jsonl_exportado = 0`) para não
+    perder auditoria antes da sincronização com o JSONL.
+    """
+    if dias_retencao is not None:
+        if dias_retencao <= 0:
+            raise ValueError("dias_retencao deve ser maior que zero")
+        delta = timedelta(days=dias_retencao)
+    else:
+        delta = timedelta(hours=seguranca.RETENCAO_HORAS_PADRAO)
+    ref = agora if agora is not None else datetime.now(UTC)
+    corte = (ref - delta).isoformat()
+    with closing(conectar(caminho)) as conn, conn:
+        existe = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='eventos'"
+        ).fetchone()
+        if existe is None:
+            return 0
+        cur = conn.execute(
+            "DELETE FROM eventos WHERE jsonl_exportado = 1 AND criado_em < ?",
+            (corte,),
+        )
+        return int(cur.rowcount)

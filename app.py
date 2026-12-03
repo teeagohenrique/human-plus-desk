@@ -66,14 +66,20 @@ def _iniciar_infraestrutura() -> None:
 # expira em uma hora, permitindo nova tentativa automática.
 @st.cache_resource(ttl=3600, show_spinner=False)
 def _reter_logs_periodico() -> None:
-    if not LOG.exists():
-        return
-    try:
-        removidas = seguranca.reter_logs(LOG)
-        if removidas:
-            logger.info("app: retenção removeu %s linha(s) antigas", removidas)
-    except (OSError, ValueError):
-        logger.exception("app: falha na retenção do log; seguindo sem alterá-lo")
+    if LOG.exists():
+        try:
+            removidas = seguranca.reter_logs(LOG)
+            if removidas:
+                logger.info("app: retenção removeu %s linha(s) antigas do JSONL", removidas)
+        except (OSError, ValueError):
+            logger.exception("app: falha na retenção do log; seguindo sem alterá-lo")
+    if repositorio.DB_PATH.exists():
+        try:
+            expurgados = repositorio.expurgar_eventos_antigos()
+            if expurgados:
+                logger.info("app: retenção removeu %s evento(s) antigos do SQLite", expurgados)
+        except (OSError, ValueError, Exception):
+            logger.exception("app: falha na retenção de eventos no SQLite; seguindo sem alterá-los")
 
 
 _iniciar_infraestrutura()
