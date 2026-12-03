@@ -64,7 +64,9 @@ def test_tela_tecnico_vazia_e_fluxo_real_de_conclusao(monkeypatch):
     monkeypatch.setattr(ui_tecnico.repositorio, "listar_ordens_tecnicas", listar)
     monkeypatch.setattr(ui_tecnico.repositorio, "registrar_conclusao_tecnica", registrar)
     render_cliente = MagicMock()
+    enviar_turno = MagicMock()
     monkeypatch.setattr(ui_tecnico, "render_painel_cliente", render_cliente)
+    monkeypatch.setattr(ui_tecnico, "registrar_turno_tecnico", enviar_turno)
 
     # 1. Estado vazio lê do banco (não de session_state) e mantém o painel do cliente
     ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
