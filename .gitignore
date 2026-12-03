@@ -43,3 +43,11 @@ _revisoes/
 _patches_antigos/
 *.patch
 *_Roteiro_Apresentacao*
+prompt-*.md
+
+# Ferramentas locais, IDE, depuração e configuração mutável em execução
+.claude/
+.vscode/
+data/prompt_config.json
+hpd_debug.py
+scripts/rastrear_cobertura.sh
