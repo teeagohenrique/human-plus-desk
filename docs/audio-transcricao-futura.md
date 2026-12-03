@@ -1,12 +1,13 @@
-# Entrada por transcrição de áudio (MVP simulado + fase futura de ASR real)
+# Áudio simulado (entrada ASR + saída TTS) e fase futura de provedores reais
 
-Status: **MVP simulado integrado na ponta do Lucas (`PR #43`, commit `69c868a`)** com `AdaptadorTranscricao` (`src/adaptador_transcricao.py`) e `AdaptadorSimulado` (`src/adaptador_simulado.py`). Nenhuma biblioteca externa de ASR (ex.: Whisper) foi adicionada ainda; a troca por ASR real permanece como fase futura, usando o mesmo contrato abstrato.
+Status: **MVPs simulados de entrada e saída integrados na ponta do Lucas (`PR #43`, commit `69c868a` e `PR #49`, commit `224c69c`)**, com `AdaptadorTranscricao` (`src/adaptador_transcricao.py`), `AdaptadorSimulado` (`src/adaptador_simulado.py`), `AdaptadorTTS` e `AdaptadorTTSSimulado` (`src/adaptador_tts.py`). Nenhuma biblioteca externa de ASR (ex.: Whisper) ou TTS em nuvem foi adicionada ainda; a troca por provedores reais permanece como fase futura, usando os mesmos contratos abstratos.
 
-## O que já está implementado no MVP simulado (`PR #43`)
+## O que já está implementado nos MVPs simulados (`PR #43` e `PR #49`)
 
-- **Validação segura de mídia (`validar_arquivo_audio`):** valida extensão (`.wav`/`.mp3`), tamanho máximo (`5 MB`) e assinatura real de bytes (*magic bytes*: `RIFF....WAVE`, `ID3` ou frame sync MPEG), rejeitando arquivos falsos sem executar mídia nem armazenar binários.
-- **Revisão humana obrigatória (`src/ui_tecnico.py`):** na aba `1. Suporte técnico orientado · Lucas`, o áudio simulado é transcrito localmente pelo `AdaptadorSimulado`, exibido em campo editável para revisão do técnico e somente após aprovação passa pela máscara LGPD *fail-closed* (`PLACEHOLDER_OMITIDO` se `ner_disponivel=False`) antes de entrar como turno na conversa simulada do `chamado_id` (`src/ui_cliente.py`).
-- **Proibição de análise emocional e de envio de áudio bruto a LLMs:** garantida por contrato e coberta por testes automatizados (`tests/test_audio_turnos.py`).
+- **Entrada — validação segura de mídia (`validar_arquivo_audio`, `PR #43`):** valida extensão (`.wav`/`.mp3`), tamanho máximo (`5 MB`) e assinatura real de bytes (*magic bytes*: `RIFF....WAVE`, `ID3` ou frame sync MPEG), rejeitando arquivos falsos sem executar mídia nem armazenar binários.
+- **Entrada — revisão humana obrigatória (`src/ui_tecnico.py`, `PR #43`):** na aba `1. Suporte técnico orientado · Lucas`, o áudio simulado é transcrito localmente pelo `AdaptadorSimulado`, exibido em campo editável para revisão do técnico e somente após aprovação passa pela máscara LGPD *fail-closed* (`PLACEHOLDER_OMITIDO` se `ner_disponivel=False`) antes de entrar como turno na conversa simulada do `chamado_id` (`src/ui_cliente.py`).
+- **Saída — TTS simulado `.wav` PCM e player real (`src/adaptador_tts.py`, `PR #49`):** `AdaptadorTTSSimulado` (100% stdlib: `hashlib`, `io`, `math`, `struct`, `wave`) sintetiza bytes PCM `.wav` válidos e determinísticos a partir do hash SHA-256 do texto já mascarado em modo *fail-closed* (compatíveis com `validar_arquivo_audio`). Na Etapa B do painel do Lucas, o botão **"Enviar áudio ao cliente (simulação)"** limpa a Linha Aberta e entrega o áudio no Painel do Cliente via `st.audio(..., format="audio/wav")` (`tests/test_adaptador_tts.py`).
+- **Proibição de análise emocional e de envio de áudio bruto a LLMs:** garantida por contrato em ambos os adaptadores e coberta por testes automatizados (`tests/test_audio_turnos.py` e `tests/test_adaptador_tts.py`).
 
 ## Escopo permitido
 
