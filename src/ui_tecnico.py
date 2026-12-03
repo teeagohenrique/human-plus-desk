@@ -15,7 +15,7 @@ from __future__ import annotations
 import streamlit as st
 
 from src import repositorio
-from src.ui_cliente import render_painel_cliente
+from src.ui_cliente import registrar_turno_tecnico, render_painel_cliente
 from src.ui_comum import render_estado, rotulo_urgencia
 
 _ORDEM_URG = {"alta": 0, "media": 1, "baixa": 2}
@@ -141,6 +141,26 @@ def _render_lista_modalidade(
                 height=120,
             )
 
+            if modalidade == "suporte_orientado":
+                col_env, col_chat = st.columns(2, gap="small")
+                with col_env:
+                    if st.button(
+                        txt["tech_send_client_btn"],
+                        key=f"tec_enviar_cli_{cid}",
+                        width="stretch",
+                        disabled=not str(texto_tec).strip(),
+                    ):
+                        registrar_turno_tecnico("lucas", cid, str(texto_tec))
+                        st.session_state["ordem_ativa_cliente_lucas"] = cid
+                        render_estado("sucesso", txt["tech_send_client_done"].format(id=cid))
+                with col_chat:
+                    if st.button(
+                        txt["tech_open_chat_btn"].format(id=cid),
+                        key=f"tec_chat_{cid}",
+                        width="stretch",
+                    ):
+                        st.session_state["ordem_ativa_cliente_lucas"] = cid
+
             if st.button(
                 txt["tech_outcome_btn"],
                 key=f"tec_concluir_{cid}",
@@ -197,4 +217,20 @@ def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
             _render_lista_modalidade(ordens, "atendimento_presencial", txt, agente=agente)
 
     st.divider()
-    render_painel_cliente(txt, chave_prefixo="lucas")
+    ids_orientado = [
+        str(o.get("chamado_id"))
+        for o in ordenar_ordens_tecnicas(ordens)
+        if o.get("modalidade") == "suporte_orientado"
+    ]
+    ordem_ativa = st.session_state.get("ordem_ativa_cliente_lucas")
+    if ordem_ativa not in ids_orientado:
+        ordem_ativa = ids_orientado[0] if ids_orientado else None
+    if ordem_ativa:
+        render_painel_cliente(
+            txt,
+            chave_prefixo="lucas",
+            chamado_id=ordem_ativa,
+            expandido=bool(st.session_state.get("ordem_ativa_cliente_lucas") == ordem_ativa),
+        )
+    else:
+        render_painel_cliente(txt, chave_prefixo="lucas")
