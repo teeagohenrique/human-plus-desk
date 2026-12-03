@@ -26,7 +26,9 @@ from src import seguranca
 logger = logging.getLogger(__name__)
 
 SEED_ENV = "AUTH_SEED_USUARIOS"
-ITERACOES_PBKDF2 = 120_000
+ITERACOES_PBKDF2_LEGADO = 120_000
+ITERACOES_PBKDF2 = 600_000  # Recomendação OWASP para PBKDF2-HMAC-SHA256
+_PREFIXO_HASH_V2 = "pbkdf2_sha256$"
 PAPEL_VALIDO = ("analista", "tecnico", "gerente", "admin")
 _APELIDOS_PAPEL = {"gestor": "gerente"}
 
@@ -54,14 +56,28 @@ class UsuarioAutenticado:
         return True
 
 
-def _gerar_hash_senha(senha: str, salt_hex: str | None = None) -> tuple[str, str]:
-    """Devolve ``(hash_hex, salt_hex)`` com PBKDF2-HMAC-SHA256."""
+def _extrair_iteracoes(db_hash: str) -> tuple[int, str]:
+    """Extrai `(iteracoes, digest_hex)` de hashes versionados ou legados (`120_000`)."""
+    if db_hash.startswith(_PREFIXO_HASH_V2):
+        partes = db_hash.split("$", 2)
+        if len(partes) == 3 and partes[1].isdigit():
+            return int(partes[1]), partes[2]
+    return ITERACOES_PBKDF2_LEGADO, db_hash
+
+
+def _gerar_hash_senha(
+    senha: str,
+    salt_hex: str | None = None,
+    *,
+    iteracoes: int = ITERACOES_PBKDF2,
+) -> tuple[str, str]:
+    """Devolve ``(hash_versionado, salt_hex)`` com PBKDF2-HMAC-SHA256."""
     salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
-    derivada = hashlib.pbkdf2_hmac("sha256", senha.encode("utf-8"), salt, ITERACOES_PBKDF2)
-    return derivada.hex(), salt.hex()
+    derivada = hashlib.pbkdf2_hmac("sha256", senha.encode("utf-8"), salt, iteracoes)
+    return f"{_PREFIXO_HASH_V2}{iteracoes}${derivada.hex()}", salt.hex()
 
 
-# Salt e hash fixos para o PBKDF2 dummy: mesma carga das 120.000 iterações
+# Salt e hash fixos para o PBKDF2 dummy: mesma carga de iterações
 # quando o usuário não existe ou está inativo, fechando enumeração por tempo.
 _SALT_DUMMY = "00" * 16
 _HASH_DUMMY, _ = _gerar_hash_senha("senha-dummy", salt_hex=_SALT_DUMMY)
@@ -182,11 +198,27 @@ def autenticar_usuario(
         return None
     db_user, nome_exibicao, papel, db_hash, db_salt, ativo = row
 
-    hash_calculado, _ = _gerar_hash_senha(senha, salt_hex=db_salt)
-    if not hmac.compare_digest(hash_calculado, db_hash):
+    iters, digest_esperado = _extrair_iteracoes(db_hash)
+    if iters == ITERACOES_PBKDF2 and db_hash.startswith(_PREFIXO_HASH_V2):
+        hash_calculado, _ = _gerar_hash_senha(senha, salt_hex=db_salt)
+        senha_ok = hmac.compare_digest(hash_calculado, db_hash)
+    else:
+        hash_legado, _ = _gerar_hash_senha(senha, salt_hex=db_salt, iteracoes=iters)
+        _, digest_calculado = _extrair_iteracoes(hash_legado)
+        senha_ok = hmac.compare_digest(digest_calculado, digest_esperado)
+    if not senha_ok:
         return None
     if not ativo:
         return None
+
+    # Migração transparente para o padrão OWASP (600k iterações) sem quebrar senhas existentes.
+    if iters < ITERACOES_PBKDF2 or not db_hash.startswith(_PREFIXO_HASH_V2):
+        novo_hash, novo_salt = _gerar_hash_senha(senha)
+        conn.execute(
+            "UPDATE usuarios SET senha_hash = ?, salt = ? WHERE username = ?",
+            (novo_hash, novo_salt, db_user),
+        )
+        conn.commit()
 
     return UsuarioAutenticado(
         username=db_user,
