@@ -231,3 +231,19 @@ def test_conclusao_tecnica_nao_altera_metricas_calibracao_nem_drift(db, tmp_path
     assert met["decisoes"]["aprovou"] == 1
     assert avaliar(eventos, LEITURAS)["respostas"] == 1
     assert avaliar_drift(eventos).total_decisoes == 1
+
+
+def test_conclusao_tecnica_mascara_pii_no_corpo_e_preserva_assinatura_institucional(db):
+    _encaminhar(db)
+    texto_com_pii_e_assinatura = (
+        "Passos validados para o caso do CPF 123.456.789-00 (joao@empresa.com).\n"
+        "- Reiniciar o equipamento.\n\n"
+        "Atenciosamente,\nLucas — Suporte Técnico Orientado | Human + Desk"
+    )
+    repositorio.registrar_conclusao_tecnica("C01", "lucas", texto_com_pii_e_assinatura, caminho=db)
+
+    ordens = repositorio.listar_ordens_tecnicas(db)
+    gravada = ordens[0]["orientacao_tecnica"]
+    assert "123.456.789-00" not in gravada
+    assert "joao@empresa.com" not in gravada
+    assert "Atenciosamente,\nLucas — Suporte Técnico Orientado | Human + Desk" in gravada

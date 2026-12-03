@@ -178,3 +178,16 @@ def test_presencial_remove_perguntas_remotas_e_assinatura_nao_duplica():
     assinada_en = ui_marina._anexar_assinatura_final("Confirmed window.", "marina", lang="EN")
     assert "Best regards,\nMarina — Support Analyst | Human + Desk" in assinada_en
 
+
+def test_ordenar_fila_por_urgencia_agrupa_vermelho_amarelo_verde():
+    itens = [
+        SimpleNamespace(id="S04", urg="baixa"),
+        SimpleNamespace(id="S12", urg="media"),
+        SimpleNamespace(id="S07", urg="alta"),
+        SimpleNamespace(id="S02", urg="media"),
+        SimpleNamespace(id="S01", urg="alta"),
+        SimpleNamespace(id="S10", urg="baixa"),
+    ]
+    ordenados = ui_marina.ordenar_fila_por_urgencia(itens, lambda i: i.urg)
+    assert [i.id for i in ordenados] == ["S01", "S07", "S02", "S12", "S04", "S10"]
+
