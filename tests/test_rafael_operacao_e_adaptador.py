@@ -72,4 +72,4 @@ def test_rafael_operacao_tecnica_exibe_empresa_kpis_e_tabela(monkeypatch):
     assert linhas[1][TXT_PT["rafael_tech_col_ticket"]] == "C05"
     assert linhas[1][TXT_PT["rafael_tech_col_company"]] == "Boreal Serviços (fictícia)"
     assert linhas[1][TXT_PT["rafael_tech_col_steps"]] == 2
-    assert linhas[1][TXT_PT["rafael_tech_col_owner"]] == "lucas"
+    assert linhas[1][TXT_PT["rafael_tech_col_owner"]] == "Lucas"

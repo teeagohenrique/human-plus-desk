@@ -94,6 +94,10 @@ I18N: dict[str, dict[str, Any]] = {
         "intencoes": {
             "falha_sistema": "Falha no sistema", "acesso": "Acesso", "reclamacao": "Reclamação",
             "solicitacao": "Solicitação", "duvida": "Dúvida", "indefinida": "Indefinida",
+            "rede_conectividade": "Rede e conectividade",
+            "email_comunicacao": "E-mail e comunicação",
+            "hardware_perifericos": "Hardware e periféricos",
+            "dados_integracao": "Dados e integração",
         },
         "sinais": {
             "prazo": "Prazo", "recorrencia": "Recorrência", "processo_critico": "Processo crítico",
@@ -678,6 +682,10 @@ I18N: dict[str, dict[str, Any]] = {
         "intencoes": {
             "falha_sistema": "System Failure", "acesso": "Access", "reclamacao": "Complaint",
             "solicitacao": "Request", "duvida": "Question", "indefinida": "Undefined",
+            "rede_conectividade": "Network & Connectivity",
+            "email_comunicacao": "Email & Communication",
+            "hardware_perifericos": "Hardware & Peripherals",
+            "dados_integracao": "Data & Integration",
         },
         "sinais": {
             "prazo": "Deadline", "recorrencia": "Recurrence", "processo_critico": "Critical process",
