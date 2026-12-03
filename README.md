@@ -124,3 +124,4 @@ streamlit run app.py
 * [ADR-002: Design Human-in-the-Loop e Guardrails OARS](docs/adr/002-human-in-the-loop-e-guardrails.md)
 * [ADR-003: Roteador Multi-Provider com FinOps](docs/adr/003-multi-provider-e-finops.md)
 * [ADR-004: RBAC Granular, Detector de Drift (PSI) e Curadoria Ativa](docs/adr/004-rbac-drift-e-curadoria-ativa.md)
+* [ADR-005: Três Perfis Operacionais, Ordens Técnicas em SQLite, Turnos sem Login e Áudio Simulado](docs/adr/005-painel-tecnico-turnos-e-audio-simulado.md)
