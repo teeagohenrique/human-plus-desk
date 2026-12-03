@@ -15,6 +15,9 @@ from __future__ import annotations
 import streamlit as st
 
 from src import repositorio
+from src.adaptador_simulado import AdaptadorSimulado
+from src.adaptador_transcricao import AdaptadorTranscricao, validar_arquivo_audio
+from src.mascara import PLACEHOLDER_OMITIDO, mascarar
 from src.ui_cliente import registrar_turno_tecnico, render_painel_cliente
 from src.ui_comum import render_estado, rotulo_urgencia
 
@@ -65,6 +68,72 @@ def montar_orientacao_tecnica(
         )
         return cab + "\n" + "\n".join(f"- {p}" for p in itens) + assinatura
     return cab + "\n" + "\n".join(f"- {p}" for p in itens)
+
+
+def processar_transcricao_aprovada(
+    chave_prefixo: str,
+    chamado_id: str,
+    texto_revisado: str,
+) -> tuple[str, bool]:
+    """Mascara o texto revisado pelo técnico (fail-closed LGPD) e registra turno na conversa.
+
+    Retorna `(texto_seguro, ner_disponivel)`. Nunca armazena binário nem infere emoção.
+    """
+    limpo = (texto_revisado or "").strip()
+    if not limpo:
+        raise ValueError("Informe o texto revisado antes de enviar.")
+    mascarado = mascarar(limpo)
+    texto_seguro = mascarado.texto if mascarado.ner_disponivel else PLACEHOLDER_OMITIDO
+    registrar_turno_tecnico(chave_prefixo, chamado_id, texto_seguro)
+    return texto_seguro, mascarado.ner_disponivel
+
+
+def _render_bloco_audio_suporte(
+    cid: str,
+    txt: dict,
+    *,
+    adaptador: AdaptadorTranscricao | None = None,
+) -> None:
+    """Upload simulado de áudio com validação, revisão humana obrigatória e LGPD fail-closed."""
+    with st.expander(txt["tech_audio_upload_label"], expanded=False):
+        arquivo = st.file_uploader(
+            txt["tech_audio_upload_label"],
+            type=["wav", "mp3"],
+            key=f"tec_audio_upload_{cid}",
+            label_visibility="collapsed",
+        )
+        if arquivo is None:
+            return
+        conteudo = arquivo.getvalue() if hasattr(arquivo, "getvalue") else arquivo.read()
+        valido, formato = validar_arquivo_audio(str(getattr(arquivo, "name", "")), conteudo)
+        if not valido:
+            render_estado("erro", txt["tech_audio_invalido"])
+            return
+
+        asr = adaptador if adaptador is not None else AdaptadorSimulado()
+        texto_bruto = asr.transcrever(conteudo, formato)
+        if not texto_bruto.strip():
+            render_estado("aviso", txt["tech_audio_vazio_warn"])
+
+        st.markdown(f"**{txt['tech_audio_transcricao_title']}**")
+        chave_rev = f"tec_audio_revisao_{cid}"
+        texto_revisado = st.text_area(
+            txt["tech_audio_revisar_label"],
+            value=texto_bruto,
+            key=chave_rev,
+            height=90,
+        )
+        if st.button(
+            txt["tech_audio_aprovar_btn"],
+            key=f"tec_audio_aprovar_{cid}",
+            width="stretch",
+            disabled=not str(texto_revisado).strip(),
+        ):
+            _, ner_ok = processar_transcricao_aprovada("lucas", cid, str(texto_revisado))
+            st.session_state["ordem_ativa_cliente_lucas"] = cid
+            if not ner_ok:
+                render_estado("aviso", txt["tech_audio_ner_indisponivel"])
+            render_estado("sucesso", txt["tech_audio_enviado"].format(id=cid))
 
 
 def _render_lista_modalidade(
@@ -160,6 +229,7 @@ def _render_lista_modalidade(
                         width="stretch",
                     ):
                         st.session_state["ordem_ativa_cliente_lucas"] = cid
+                _render_bloco_audio_suporte(cid, txt)
 
             if st.button(
                 txt["tech_outcome_btn"],
