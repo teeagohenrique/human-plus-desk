@@ -47,6 +47,19 @@ def chave_turnos_chamado(chave_prefixo: str, chamado_id: str | None) -> str:
     return f"cliente_{chave_prefixo}_turnos"
 
 
+def chave_nao_lidas_chamado(chamado_id: str) -> str:
+    """Chave de sessão isolada com a contagem de mensagens do cliente não lidas pelo técnico."""
+    return f"tecnico_mensagens_nao_lidas_{chamado_id}"
+
+
+def registrar_mensagem_cliente_nao_lida(chamado_id: str) -> int:
+    """Incrementa a contagem de mensagens do cliente aguardando leitura na Linha Aberta."""
+    chave = chave_nao_lidas_chamado(chamado_id)
+    novo = int(st.session_state.get(chave, 0)) + 1
+    st.session_state[chave] = novo
+    return novo
+
+
 def analisar_comunicado_cliente(
     texto: str,
     *,
@@ -174,6 +187,7 @@ def _enviar_comunicado_cb(
     chave_turnos: str,
     registrar_turno: bool,
     chave_processado: str | None = None,
+    chamado_id: str | None = None,
 ) -> None:
     """Callback seguro para processar envio e limpar o text_area sem StreamlitAPIException."""
     if chave_processado:
@@ -194,12 +208,20 @@ def _enviar_comunicado_cb(
             "quando": _agora_iso(),
             "resolucao_confirmada": False,
         })
+        if chamado_id:
+            registrar_mensagem_cliente_nao_lida(chamado_id)
     st.session_state[chave_texto] = ""
 
 
-def _confirmar_resolucao_cb(chave_turnos: str, texto_confirmacao: str) -> None:
+def _confirmar_resolucao_cb(
+    chave_turnos: str,
+    texto_confirmacao: str,
+    chamado_id: str | None = None,
+) -> None:
     turnos: list[dict] = st.session_state.setdefault(chave_turnos, [])
     confirmar_resolucao_cliente(turnos, texto_confirmacao)
+    if chamado_id:
+        registrar_mensagem_cliente_nao_lida(chamado_id)
 
 
 def render_painel_cliente(
@@ -280,6 +302,7 @@ def render_painel_cliente(
                     chave_turnos,
                     bool(chamado_id),
                     chave_processado,
+                    chamado_id,
                 ),
             )
 
@@ -298,6 +321,7 @@ def render_painel_cliente(
                         "quando": _agora_iso(),
                         "resolucao_confirmada": False,
                     })
+                    registrar_mensagem_cliente_nao_lida(chamado_id)
 
         if st.session_state.get(chave_vazio):
             render_estado("aviso", txt["client_panel_empty_warn"])
@@ -327,7 +351,7 @@ def render_painel_cliente(
                     key=chave_btn_resolucao,
                     width="stretch",
                     on_click=_confirmar_resolucao_cb,
-                    args=(chave_turnos, txt["client_panel_confirm_resolucao"]),
+                    args=(chave_turnos, txt["client_panel_confirm_resolucao"], chamado_id),
                 )
             else:
                 render_estado("sucesso", txt["client_panel_resolucao_sucesso"])
