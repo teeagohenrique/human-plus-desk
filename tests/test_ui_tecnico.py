@@ -88,6 +88,15 @@ def test_tela_tecnico_vazia_e_fluxo_real_de_conclusao(monkeypatch):
         }
     ]
     ui_tecnico.tela_tecnico(TXT_PT, agente="lucas")
+    st_fake.tabs.assert_called_with([
+        f"{TXT_PT['tech_tab_orientado']} (1)",
+        f"{TXT_PT['tech_tab_presencial']} (0)",
+    ])
+    assert any(
+        TXT_PT["tech_tab_empty"] in str(c.args[0])
+        for c in st_fake.caption.call_args_list
+        if c.args
+    )
     assert "Lucas — Suporte Técnico Orientado | Human + Desk" in st_fake.session_state["tec_resp_S05"]
     registrar.assert_called_once_with(
         "S05",

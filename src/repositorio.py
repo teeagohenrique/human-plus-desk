@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import time
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from src.mascara import mascarar, mascarar_campos_livres, mascarar_texto_livre
+from src.mascara import PLACEHOLDER_OMITIDO, mascarar, mascarar_campos_livres, mascarar_texto_livre
 from src.triagem import triar
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -416,6 +417,29 @@ def registrar_ordem_tecnica(
         )
 
 
+_RE_ASSINATURA_INSTITUCIONAL = re.compile(
+    r"(\n\n(?:Atenciosamente|Best regards),\n"
+    r"[^\n]{1,60} — (?:Suporte Técnico Orientado|Guided Technical Support"
+    r"|Analista de Suporte|Support Analyst) \| Human \+ Desk)\s*$"
+)
+
+
+def _mascarar_orientacao_preservando_assinatura(texto: str) -> str | None:
+    """Mascara 100% do corpo da orientação (fail-closed) preservando a assinatura institucional."""
+    bruto = str(texto or "")
+    encontrado = _RE_ASSINATURA_INSTITUCIONAL.search(bruto)
+    if not encontrado:
+        return mascarar_texto_livre(bruto)
+    corpo = bruto[: encontrado.start()].rstrip()
+    assinatura = encontrado.group(1)
+    corpo_mascarado = mascarar_texto_livre(corpo) if corpo else ""
+    if corpo_mascarado is None:
+        return None
+    if corpo_mascarado == PLACEHOLDER_OMITIDO:
+        return PLACEHOLDER_OMITIDO
+    return f"{corpo_mascarado.rstrip()}{assinatura}" if corpo_mascarado else assinatura.lstrip()
+
+
 def registrar_conclusao_tecnica(
     chamado_id: str,
     agente: str,
@@ -432,7 +456,7 @@ def registrar_conclusao_tecnica(
     agente = str(agente).strip()
     if not agente:
         raise ValueError("agente da conclusão é obrigatório")
-    orientacao = mascarar_texto_livre(orientacao_tecnica)
+    orientacao = _mascarar_orientacao_preservando_assinatura(orientacao_tecnica)
     if not orientacao or not orientacao.strip():
         raise ValueError("orientação técnica é obrigatória")
     with closing(conectar(caminho)) as conn, conn:

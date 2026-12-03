@@ -705,6 +705,17 @@ def _render_finalizados(itens: list, estado_db: dict, txt: dict) -> None:
 
 # ---------------------------------------------------------------- fila
 
+_ORDEM_URG_FILA = {"alta": 0, "media": 1, "baixa": 2}
+
+
+def ordenar_fila_por_urgencia(itens: list, urgencia_efetiva) -> list:
+    """Ordena chamados sistematicamente por urgência efetiva (alta -> media -> baixa) e ID."""
+    return sorted(
+        itens,
+        key=lambda i: (_ORDEM_URG_FILA.get(str(urgencia_efetiva(i)), 2), str(i.id)),
+    )
+
+
 def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
     """Coluna da fila. Devolve o chamado selecionado, ou None se não houver itens."""
     intencoes = txt["intencoes"]
@@ -712,7 +723,7 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
         titulo = txt["kpi_high"] if visao == "critica" else txt["kpi_pending"]
         with st.container(horizontal_alignment="center"):
             st.markdown(f"##### {txt['queue']} · {titulo}")
-        fila = base
+        fila = ordenar_fila_por_urgencia(base, urgencia_efetiva)
         if visao == "fila":
             filtro = st.pills(
                 txt["filter_label"], options=["todas", "alta", "media", "baixa"], default="todas",
@@ -720,7 +731,7 @@ def _render_fila(base: list, visao: str, txt: dict, urgencia_efetiva):
                 label_visibility="collapsed", key="filtro_urgencia",
             )
             if filtro not in (None, "todas"):
-                fila = [i for i in base if urgencia_efetiva(i) == filtro]
+                fila = [i for i in fila if urgencia_efetiva(i) == filtro]
         if not fila:
             render_estado("vazio", txt["empty_filter"], titulo=txt["queue"])
             return None

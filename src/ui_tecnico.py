@@ -76,7 +76,7 @@ def _render_lista_modalidade(
     lang = str(txt.get("lang_code", "PT"))
     filtradas = [o for o in ordenar_ordens_tecnicas(ordens) if o.get("modalidade") == modalidade]
     if not filtradas:
-        st.caption(txt["tech_panel_empty"])
+        st.caption(txt.get("tech_tab_empty", txt["tech_panel_empty"]))
         return
 
     for ordem in filtradas:
@@ -185,7 +185,12 @@ def tela_tecnico(txt: dict, agente: str = "Lucas") -> None:
     if not ordens:
         render_estado("vazio", txt["tech_panel_empty"], titulo=txt["title_tecnico"])
     else:
-        aba_or, aba_pr = st.tabs([txt["tech_tab_orientado"], txt["tech_tab_presencial"]])
+        qtd_or = sum(1 for o in ordens if o.get("modalidade") == "suporte_orientado")
+        qtd_pr = sum(1 for o in ordens if o.get("modalidade") == "atendimento_presencial")
+        aba_or, aba_pr = st.tabs([
+            f"{txt['tech_tab_orientado']} ({qtd_or})",
+            f"{txt['tech_tab_presencial']} ({qtd_pr})",
+        ])
         with aba_or:
             _render_lista_modalidade(ordens, "suporte_orientado", txt, agente=agente)
         with aba_pr:
