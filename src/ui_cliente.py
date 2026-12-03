@@ -14,6 +14,7 @@ Não grava no SQLite nem na auditoria operacional das decisões da analista.
 """
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -88,7 +89,10 @@ def carregar_turnos_iniciais(
     resp_m = resposta_marina
     quando_m = _agora_iso()
     if resp_m is None:
-        ticket = repositorio.estado().get(chamado_id)
+        try:
+            ticket = repositorio.estado().get(chamado_id)
+        except sqlite3.OperationalError:
+            ticket = None
         if ticket and ticket.get("resposta_final"):
             resp_m = str(ticket["resposta_final"])
             quando_m = str(ticket.get("resolvido_em") or quando_m)
@@ -103,7 +107,11 @@ def carregar_turnos_iniciais(
     ori_l = orientacao_lucas
     quando_l = _agora_iso()
     if ori_l is None:
-        for ordem in repositorio.listar_ordens_tecnicas():
+        try:
+            ordens_db = repositorio.listar_ordens_tecnicas()
+        except sqlite3.OperationalError:
+            ordens_db = []
+        for ordem in ordens_db:
             if str(ordem.get("chamado_id")) == chamado_id and ordem.get("orientacao_tecnica"):
                 ori_l = str(ordem["orientacao_tecnica"])
                 quando_l = str(ordem.get("concluida_em") or quando_l)
