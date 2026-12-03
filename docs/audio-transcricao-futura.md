@@ -1,6 +1,12 @@
-# Fase futura: entrada por transcrição de áudio
+# Entrada por transcrição de áudio (MVP simulado + fase futura de ASR real)
 
-Status: planejamento. O MVP atual não ingere nem transcreve áudio; `data/audios_simulados/` permanece apenas como diretório de referência. Nenhuma biblioteca de ASR foi adicionada.
+Status: **MVP simulado integrado na ponta do Lucas (`PR #43`, commit `69c868a`)** com `AdaptadorTranscricao` (`src/adaptador_transcricao.py`) e `AdaptadorSimulado` (`src/adaptador_simulado.py`). Nenhuma biblioteca externa de ASR (ex.: Whisper) foi adicionada ainda; a troca por ASR real permanece como fase futura, usando o mesmo contrato abstrato.
+
+## O que já está implementado no MVP simulado (`PR #43`)
+
+- **Validação segura de mídia (`validar_arquivo_audio`):** valida extensão (`.wav`/`.mp3`), tamanho máximo (`5 MB`) e assinatura real de bytes (*magic bytes*: `RIFF....WAVE`, `ID3` ou frame sync MPEG), rejeitando arquivos falsos sem executar mídia nem armazenar binários.
+- **Revisão humana obrigatória (`src/ui_tecnico.py`):** na aba `1. Suporte técnico orientado · Lucas`, o áudio simulado é transcrito localmente pelo `AdaptadorSimulado`, exibido em campo editável para revisão do técnico e somente após aprovação passa pela máscara LGPD *fail-closed* (`PLACEHOLDER_OMITIDO` se `ner_disponivel=False`) antes de entrar como turno na conversa simulada do `chamado_id` (`src/ui_cliente.py`).
+- **Proibição de análise emocional e de envio de áudio bruto a LLMs:** garantida por contrato e coberta por testes automatizados (`tests/test_audio_turnos.py`).
 
 ## Escopo permitido
 
