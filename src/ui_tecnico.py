@@ -19,6 +19,7 @@ import streamlit as st
 from src import repositorio
 from src.adaptador_simulado import AdaptadorSimulado
 from src.adaptador_transcricao import AdaptadorTranscricao, validar_arquivo_audio
+from src.adaptador_tts import AdaptadorTTS, AdaptadorTTSSimulado
 from src.mascara import PLACEHOLDER_OMITIDO, mascarar
 from src.ui_cliente import (
     chave_nao_lidas_chamado,
@@ -75,6 +76,26 @@ def montar_orientacao_tecnica(
         )
         return cab + "\n" + "\n".join(f"- {p}" for p in itens) + assinatura
     return cab + "\n" + "\n".join(f"- {p}" for p in itens)
+
+
+def enviar_audio_simulado_ao_cliente(
+    chave_prefixo: str,
+    chamado_id: str,
+    texto: str,
+    *,
+    adaptador: AdaptadorTTS | None = None,
+) -> tuple[bytes, bool]:
+    """Mascara o texto (fail-closed LGPD), sintetiza WAV simulado e registra turno na conversa."""
+    limpo = (texto or "").strip()
+    if not limpo:
+        raise ValueError("Informe uma orientação antes de enviar o áudio.")
+    mascarado = mascarar(limpo)
+    texto_seguro = mascarado.texto if mascarado.ner_disponivel else PLACEHOLDER_OMITIDO
+    tts = adaptador if adaptador is not None else AdaptadorTTSSimulado()
+    audio_wav = tts.sintetizar(texto_seguro, formato="wav")
+    registrar_turno_tecnico(chave_prefixo, chamado_id, texto_seguro, audio_wav=audio_wav)
+    st.session_state[chave_nao_lidas_chamado(chamado_id)] = 0
+    return audio_wav, mascarado.ner_disponivel
 
 
 def processar_transcricao_aprovada(
@@ -298,7 +319,7 @@ def _render_cartao_ordem(
         )
 
         if modalidade == "suporte_orientado":
-            col_env, col_chat = st.columns(2, gap="small")
+            col_env, col_audio = st.columns(2, gap="small")
             with col_env:
                 if st.button(
                     txt["tech_send_client_btn"],
@@ -310,13 +331,18 @@ def _render_cartao_ordem(
                     st.session_state["ordem_ativa_cliente_lucas"] = cid
                     st.session_state[chave_nao_lidas_chamado(cid)] = 0
                     render_estado("sucesso", txt["tech_send_client_done"].format(id=cid))
-            with col_chat:
+            with col_audio:
                 if st.button(
-                    txt["tech_open_chat_btn"].format(id=cid),
-                    key=f"tec_chat_{cid}",
+                    txt["tech_send_audio_btn"],
+                    key=f"tec_enviar_audio_{cid}",
                     width="stretch",
+                    disabled=not str(texto_tec).strip(),
                 ):
+                    _, ner_ok = enviar_audio_simulado_ao_cliente("lucas", cid, str(texto_tec))
                     st.session_state["ordem_ativa_cliente_lucas"] = cid
+                    if not ner_ok:
+                        render_estado("aviso", txt["tech_audio_ner_indisponivel"])
+                    render_estado("sucesso", txt["tech_send_audio_done"].format(id=cid))
             _render_bloco_audio_suporte(cid, txt)
 
         if st.button(
