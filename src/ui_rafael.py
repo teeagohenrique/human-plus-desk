@@ -653,8 +653,11 @@ def _expander_operacao_tecnica(txt: dict) -> None:
             )
             concluida = ordem.get("status") == "concluida"
             passos_sel = ordem.get("passos_selecionados") or []
+            cid = str(ordem.get("chamado_id") or "—")
+            ident = dados_simulados_supervisao(cid)
             linhas.append({
-                txt["rafael_tech_col_ticket"]: str(ordem.get("chamado_id") or "—"),
+                txt["rafael_tech_col_ticket"]: cid,
+                txt["rafael_tech_col_company"]: str(ident.get("empresa") or "—"),
                 txt["rafael_tech_col_mod"]: mod_lbl,
                 txt["rafael_tech_col_urg"]: rotulo_urgencia(str(ordem.get("urgencia") or "baixa"), txt),
                 txt["rafael_tech_col_window"]: str(ordem.get("janela_prevista") or "—"),
